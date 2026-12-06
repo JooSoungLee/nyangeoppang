@@ -1,0 +1,613 @@
+// 화면: 위 돈·단추, 목표 카드, 몰려오기, 아래 탭(가게·메뉴·꾸미기·고양이), 창(이야기책·오늘·상점·설정)
+(function () {
+  const D = NG.DATA, G = NG.G, A = NG.ART, S = NG.SCENE, AU = NG.AUDIO, PF = NG.PLATFORM;
+  const UI = (NG.UI = { tab: 'shop' });
+  const $ = (q, r) => (r || document).querySelector(q);
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  UI.esc = esc;
+  const ic = (name, cls) => `<img class="ic ${cls || ''}" src="${A.icon(name, 2)}" alt="">`;
+  let game = null;
+  const st = () => game.s, rtm = () => game.rt;
+
+  const MENU_ABOUT = {
+    pat: '가장 기본. 할머니 손님이 좋아해요.',
+    cream: '달콤한 슈크림. 아이 손님이 좋아한대요.',
+    goguma: '포근한 겨울 맛. 비싸도 잘 팔려요.',
+    choco: '학생 손님들이 줄을 서요.',
+    pizza: '치즈가 몰래 개발한 신메뉴. 제일 비싸요.',
+  };
+  const STAGE_TEXT = ['겁이 많아 손님이 오면 숨어요', '살짝 고개를 내밀어요', '혼자서 주문을 받아요 · 단골을 기억해요', '씩씩한 가게 얼굴 · 붕어빵 값 +5%'];
+
+  // ── 시작 ─────────────────────────────
+  UI.init = function (g) {
+    game = g;
+    document.querySelectorAll('img[data-icon]').forEach((im) => { im.src = A.icon(im.dataset.icon, 2); im.alt = ''; });
+    // 위 단추
+    document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); UI.open(b.dataset.open); }));
+    // 탭
+    document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); UI.setTab(b.dataset.tab); }));
+    // 아래 목록 (누르고 있으면 계속 사요)
+    const panel = $('#panel');
+    let hold = null;
+    const stopHold = () => { if (hold) { clearTimeout(hold.t); clearInterval(hold.iv); hold = null; } };
+    panel.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-act="up"]'); if (!b) return;
+      e.preventDefault(); stopHold();
+      const id = b.dataset.id;
+      if (!UI.act('up', id)) return;
+      hold = { t: setTimeout(() => { hold.iv = setInterval(() => { if (!UI.act('up', id, true)) stopHold(); }, 110); }, 380) };
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => panel.addEventListener(ev, stopHold));
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]'); if (!b || b.dataset.act === 'up') return;
+      UI.act(b.dataset.act, b.dataset.id, false, b);
+    });
+    $('#goal').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b) { UI.act(b.dataset.act, b.dataset.id, false, b); return; }
+      if (e.target.closest('.piggy')) UI.piggyInfo();
+    });
+    $('#bRush').addEventListener('click', () => UI.act('rush'));
+    UI.setTab('shop');
+  };
+
+  // ── 할 일 처리 ─────────────────────────────
+  UI.act = function (act, id, repeat, btn) {
+    const s = st(), rt = rtm();
+    if (act === 'up') {
+      if (!G.buyUp(s, rt, id)) { if (!repeat) AU.fx('sad'); return false; }
+      AU.fx('buy'); UI.dirty = true; game.save(); return true;
+    }
+    if (act === 'menu') {
+      if (!G.buyMenu(s, id)) return AU.fx('sad');
+      AU.fx('unlock'); const m = D.MENUS.find((q) => q.id === id);
+      UI.toast(`새 메뉴: ${m.name} 붕어빵! 손님들이 골라 사 가요.`);
+      UI.dirty = true; game.save(); return true;
+    }
+    if (act === 'decor') {
+      if (!G.buyDecor(s, id)) return AU.fx('sad');
+      AU.fx('unlock'); const m = D.DECOR.find((q) => q.id === id);
+      UI.toast(`${m.name}${NG.josa(m.name, '을', '를')} 들여놨어요!`);
+      UI.dirty = true; game.save(); return true;
+    }
+    if (act === 'pos') {
+      const [pos, cat] = id.split(':');
+      G.setPos(s, rt, pos, cat); AU.fx('meow'); UI.dirty = true; game.save();
+      if (cat === 'kongi' && pos === 'counter' && s.courage.stage === 0) UI.toast('콩이가 주문대에 섰어요. 처음엔 숨어도 괜찮아요. 손님을 만날수록 용기가 생겨요.');
+      return true;
+    }
+    if (act === 'kongiCounter') { G.setPos(s, rt, 'counter', 'kongi'); AU.fx('meow'); UI.dirty = true; game.save(); UI.toast('콩이가 주문대에 섰어요! 이제 손님을 받을 때마다 저금통이 차요.'); return true; }
+    if (act === 'tab') { UI.setTab(id); if (btn) UI.flash(id === 'menu' ? 'cream' : id === 'decor' ? 'stove' : null); return true; }
+    if (act === 'equip') {
+      const [slot, cos] = id.split(':');
+      s.cos.equip[slot] = s.cos.equip[slot] === cos ? null : cos;
+      AU.fx('ui'); UI.dirty = true; game.save(); return true;
+    }
+    if (act === 'tryon') { UI.tryOn(id); return true; }
+    if (act === 'callHaru') { game.callHaru(); return true; }
+    if (act === 'bike') { game.buyBike(); return true; }
+    if (act === 'rush') { game.rush(); return true; }
+    if (act === 'shopItem') { UI.open('shop'); return true; }
+    return false;
+  };
+  UI.flash = function (id) {
+    if (!id) return;
+    setTimeout(() => { const el = $(`#panel [data-row="${id}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); } }, 60);
+  };
+
+  // ── 매 순간 ─────────────────────────────
+  let shownMoney = 0, slowT = 0, panelSig = '';
+  UI.tick = function (dt) {
+    const s = st();
+    shownMoney = shownMoney + (s.money - shownMoney) * Math.min(1, dt * 8);
+    if (Math.abs(s.money - shownMoney) < 1) shownMoney = s.money;
+    $('#money').textContent = NG.fmt(shownMoney);
+    slowT -= dt;
+    if (slowT > 0) return;
+    slowT = 0.25;
+    $('#rate').textContent = '분당 ' + NG.fmt(G.incomePerMin(s));
+    renderGoal(); renderBoost(); renderBadges();
+    const sig = panelSignature();
+    if (UI.dirty || sig !== panelSig) { panelSig = sig; UI.dirty = false; renderPanel(); }
+  };
+
+  // ── 목표 카드 ─────────────────────────────
+  function goalInfo() {
+    const s = st(), now = NG.now();
+    const kongiAt = s.pos.counter === 'kongi';
+    const counterBtn = kongiAt ? null : { act: 'kongiCounter', text: '콩이를 주문대로' };
+    if (!s.story.prologue) return null;
+    if (G.canBuyBike(s)) return { icon: 'bike', title: '빨간 자전거를 살 수 있어요!', sub: '콩이 저금통이 꽉 찼어요', btn: { act: 'bike', text: '자전거 사러 가기', hot: true } };
+    if (s.story.chapterDone) {
+      const nv = G.nextVisit(s);
+      const left = (nv.readyAt - now) / 1000;
+      return { icon: 'heart', title: left > 0 ? '하루가 또 놀러 와요' : '하루가 오고 있어요!', sub: left > 0 ? `${NG.fmtTime(left)} 뒤 · 2장 「봄」 준비 중` : '조금만 기다려 주세요', time: left > 0 };
+    }
+    const nv = G.nextVisit(s);
+    if (!nv) {
+      const pct = Math.floor((s.piggy / D.BIKE_COST) * 100);
+      return { icon: 'piggy', title: '저금통을 채워요', sub: kongiAt ? `다 차면 하루에게 자전거를 사 줄 수 있어요 (${pct}%)` : '콩이가 주문대에 있어야 저금통이 차요', btn: counterBtn };
+    }
+    const v = nv.visit;
+    const title = `다음 이야기 「${v.title}」`;
+    const left = (nv.readyAt - now) / 1000;
+    if (!nv.met) {
+      const r = v.req;
+      let sub = v.hint, btn = null;
+      if (r.menu) btn = { act: 'tab', id: 'menu', text: '메뉴 보기' };
+      if (r.decor) { const d = D.DECOR.find((q) => q.id === r.decor); sub = `하루가 추워 보여요. ${d.name}${NG.josa(d.name, '을', '를')} 들여 볼까요? (${NG.fmt(d.cost)})`; btn = { act: 'tab', id: 'decor', text: '꾸미기 보기' }; }
+      if (r.stage === 1) { sub = kongiAt ? `콩이가 손님을 만나며 용기를 내는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage1}명)` : '콩이를 주문대에 세워 손님을 만나게 해 주세요'; btn = counterBtn; }
+      if (r.stage === 2) {
+        if (s.courage.ready) sub = '콩이가 무언가 결심했어요… 가게를 20분쯤 비웠다가 다시 와 보세요.';
+        else { sub = kongiAt ? `콩이가 혼자 주문 받을 용기를 모으는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage2}명)` : '콩이를 주문대에 세워 주세요'; btn = counterBtn; }
+      }
+      if (r.piggy) { const pct = Math.floor((s.piggy / D.BIKE_COST) * 100); sub = kongiAt ? `콩이 저금통이 ${Math.round(r.piggy * 100)}%가 되면 하루가 와요 (지금 ${pct}%)` : '콩이가 주문대에 있어야 저금통이 차요'; btn = counterBtn; }
+      if (left > 0) sub = `⏱ ${NG.fmtTime(left)} · ` + sub;
+      return { icon: 'lock', title, sub, btn };
+    }
+    if (left > 0) {
+      const can = G.canCallHaru(s) && left > 600;
+      return { icon: 'clock', title, sub: `하루가 오기까지 ${NG.fmtTime(left)}`, time: true, btn: can ? { act: 'callHaru', text: s.iap.adFree ? '1시간 당기기' : '▶ 1시간 당기기', ad: !s.iap.adFree } : null };
+    }
+    return { icon: 'heart', title: '하루가 오고 있어요!', sub: `「${v.title}」` };
+  }
+  let goalSig = '';
+  function renderGoal() {
+    const s = st();
+    const g = goalInfo();
+    const el = $('#goal');
+    el.hidden = !g;
+    if (!g) return;
+    const sig = JSON.stringify(g);
+    if (sig !== goalSig) {
+      goalSig = sig;
+      const b = g.btn ? `<button class="btn sm ${g.btn.hot ? 'hot' : ''}" data-act="${g.btn.act}" data-id="${g.btn.id || ''}">${g.btn.ad ? ic('ad', 'sm') : ''}${esc(g.btn.text)}</button>` : '';
+      $('.g-row', el).innerHTML = `${ic(g.icon, 'g-ic')}<div class="g-main"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>${b}`;
+    }
+    const pct = NG.clamp(s.piggy / D.BIKE_COST, 0, 1);
+    $('.piggy .bar i', el).style.width = (pct * 100).toFixed(1) + '%';
+    $('.piggy .p-txt', el).textContent = s.story.bikeBought ? '자전거를 선물했어요 ♥' : `콩이 저금통 ${NG.fmtNum(s.piggy)} / ${NG.fmtNum(D.BIKE_COST)}원`;
+    $('.piggy', el).classList.toggle('off', s.pos.counter !== 'kongi' && !s.story.bikeBought);
+  }
+  UI.piggyInfo = function () {
+    const s = st();
+    UI.modal(`<h2>${ic('piggy')} 콩이 저금통</h2>
+      <p>콩이는 하루가 갖고 싶어 하던 <b>빨간 자전거(30만 원)</b>를 사 주려고 돈을 모으고 있어요.</p>
+      <p>콩이가 <b>주문대</b>에서 손님을 받을 때마다 조금씩 모여요. 용기가 커질수록 더 많이 모여요.</p>
+      <p class="muted">지금: 용기 ${s.courage.stage}단계 · 손님 한 명당 ${D.PIGGY.base[s.courage.stage]}원${G.visitDone(s, 'v7') ? ' × 1.5' : ''}</p>
+      ${s.pos.counter !== 'kongi' ? '<button class="btn wide" data-close data-act-g="kongiCounter">콩이를 주문대로</button>' : ''}`, { onAct: (a) => a === 'kongiCounter' && UI.act('kongiCounter') });
+  };
+
+  // ── 몰려오기 단추 ─────────────────────────────
+  function renderBoost() {
+    const s = st(), now = NG.now();
+    const b = $('#bRush');
+    const on = s.rush.until > now, cd = s.rush.cdUntil > now;
+    let t, sub = '';
+    if (on) { t = '손님이 몰려오는 중'; sub = fmtClock((s.rush.until - now) / 1000); }
+    else if (s.rush.coupons > 0) { t = `쿠폰으로 손님 몰려오기 ×${D.RUSH.mul}`; sub = `${s.rush.coupons}장`; }
+    else if (cd) { t = '손님 몰려오기'; sub = `${fmtClock((s.rush.cdUntil - now) / 1000)} 뒤에 다시`; }
+    else { t = `${s.iap.adFree ? '' : '▶ 광고 보고 '}손님 몰려오기 ×${D.RUSH.mul}`; sub = '3분'; }
+    b.disabled = on || (cd && s.rush.coupons <= 0);
+    const html = `${ic(s.rush.coupons > 0 && !on ? 'ticket' : 'rush')}<span>${esc(t)}</span><small>${esc(sub)}</small>`;
+    if (b._h !== html) { b._h = html; b.innerHTML = html; }
+  }
+  const fmtClock = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+
+  // ── 알림 점 ─────────────────────────────
+  function renderBadges() {
+    const s = st();
+    const unread = Object.values(s.letters).some((l) => !l.read);
+    const newDex = Object.keys(s.dex).some((k) => s.dex[k] > 0 && !(s.tut.dexSeen || []).includes(k));
+    $('[data-open="book"] .dot').hidden = !(unread || newDex || s.tut.newSecret);
+    const claim = s.attend.pending || s.daily.quests.some((q) => !q.claimed && G.questInfo(s, q).done) || (!s.daily.bonusClaimed && s.daily.quests.length && s.daily.quests.every((q) => q.claimed));
+    $('[data-open="today"] .dot').hidden = !claim;
+    $('[data-open="shop"] .dot').hidden = !!s.tut.shopSeen;
+  }
+
+  // ── 아래 목록 ─────────────────────────────
+  UI.setTab = function (t) {
+    UI.tab = t;
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    UI.dirty = true; $('#panel').scrollTop = 0;
+  };
+  function panelSignature() {
+    const s = st();
+    const t = UI.tab;
+    if (t === 'shop') return t + Object.keys(D.UPGRADES).map((id) => s.lv[id] + (G.canUp(s, id) ? 'y' : 'n')).join(',');
+    if (t === 'menu') return t + D.MENUS.map((m) => (s.menus.includes(m.id) ? 'o' : s.money >= m.cost ? 'y' : 'n')).join('');
+    if (t === 'decor') return t + D.DECOR.map((m) => (G.has(s, m.id) ? 'o' : s.money >= m.cost ? 'y' : 'n')).join('') + JSON.stringify(s.cos);
+    if (t === 'cats') return t + JSON.stringify(s.pos) + s.courage.stage + Math.floor(s.courage.meets) + JSON.stringify(s.cos) + s.secrets.mochi;
+    return t;
+  }
+  function upEffect(id, lv) {
+    const e = D.eff;
+    if (id === 'mold') return [`틀 ${e.molds(lv)}개`, `${e.molds(lv + 1)}개`];
+    if (id === 'heat') return [`한 판 ${e.bakeTime(lv).toFixed(1)}초`, `${e.bakeTime(lv + 1).toFixed(1)}초`];
+    if (id === 'tray') return [`진열장 ${e.trayCap(lv)}개`, `${e.trayCap(lv + 1)}개`];
+    if (id === 'sign') return [`손님 ${e.custInterval(lv).toFixed(1)}초마다`, `${e.custInterval(lv + 1).toFixed(1)}초마다`];
+    if (id === 'dough') return [`붕어빵 값 ×${e.priceMul(lv).toFixed(2)}`, `×${e.priceMul(lv + 1).toFixed(2)}`];
+    return ['', ''];
+  }
+  function renderPanel() {
+    const s = st();
+    const p = $('#panel');
+    let h = '';
+    if (UI.tab === 'shop') {
+      for (const id of Object.keys(D.UPGRADES)) {
+        const u = D.UPGRADES[id], lv = s.lv[id], max = lv >= u.max;
+        const [a, b] = upEffect(id, lv);
+        const cost = G.upCost(s, id);
+        h += `<div class="item ${max ? 'max' : G.canUp(s, id) ? 'can' : ''}" data-row="${id}">${ic(u.icon)}
+          <div class="it-main"><b>${esc(u.name)} <small>Lv.${lv}${max ? ' (최고)' : '/' + u.max}</small></b><span>${max ? esc(a) : `${esc(a)} → <em>${esc(b)}</em>`}</span></div>
+          ${max ? '<span class="done">최고 단계</span>' : `<button class="buy" data-act="up" data-id="${id}">${NG.fmt(cost)}</button>`}</div>`;
+      }
+      h += `<p class="tip">단추를 꾹 누르고 있으면 계속 올려요.</p>`;
+    }
+    if (UI.tab === 'menu') {
+      for (const m of D.MENUS) {
+        const own = s.menus.includes(m.id);
+        h += `<div class="item ${own ? 'max' : s.money >= m.cost ? 'can' : ''}" data-row="${m.id}"><img class="ic bread" src="${A.breadIcon(m.fill, !own && s.money < m.cost)}" alt="">
+          <div class="it-main"><b>${esc(m.name)} 붕어빵 <small>${NG.fmt(m.price)}</small></b><span>${esc(MENU_ABOUT[m.id] || '')}</span></div>
+          ${own ? '<span class="done">파는 중</span>' : `<button class="buy" data-act="menu" data-id="${m.id}">${NG.fmt(m.cost)}</button>`}</div>`;
+      }
+      h += `<p class="tip">메뉴가 늘면 손님이 비싼 붕어빵을 더 자주 골라요.</p>`;
+    }
+    if (UI.tab === 'decor') {
+      for (const m of D.DECOR) {
+        const own = G.has(s, m.id);
+        h += `<div class="item ${own ? 'max' : s.money >= m.cost ? 'can' : ''}" data-row="${m.id}"><img class="ic deco" src="${A.decorIcon(m.id)}" alt="">
+          <div class="it-main"><b>${esc(m.name)}</b><span>${esc(m.about)}</span></div>
+          ${own ? '<span class="done">들여놨어요</span>' : `<button class="buy" data-act="decor" data-id="${m.id}">${NG.fmt(m.cost)}</button>`}</div>`;
+      }
+      h += `<h3 class="sub">리어카 모양 바꾸기</h3>`;
+      for (const id of ['xmas', 'starry', 'goldsign']) {
+        const c = D.COSMETICS[id], own = s.cos.owned.includes(id);
+        const slot = id === 'goldsign' ? 'sign' : 'theme';
+        const on = s.cos.equip[slot] === id;
+        h += `<div class="item ${own ? 'can' : ''}"><img class="ic deco" src="${A.decorIcon(id)}" alt="">
+          <div class="it-main"><b>${esc(c.name)}</b><span>${own ? (on ? '지금 쓰는 중' : '가지고 있어요') : '상점에서 살 수 있어요 · 먼저 입어 볼 수 있어요'}</span></div>
+          ${own ? `<button class="buy ${on ? 'ghost' : ''}" data-act="equip" data-id="${slot}:${id}">${on ? '벗기' : '쓰기'}</button>` : `<button class="buy ghost" data-act="tryon" data-id="${id}">입어 보기</button>`}</div>`;
+      }
+    }
+    if (UI.tab === 'cats') {
+      for (const id of ['kongi', 'mochi', 'cheese']) {
+        const c = D.CATS[id];
+        const at = Object.keys(s.pos).find((q) => s.pos[q] === id);
+        const chips = ['left', 'counter', 'right'].map((q) => `<button class="chip ${at === q ? 'on' : ''}" data-act="pos" data-id="${q}:${id}">${D.POS[q]}</button>`).join('');
+        let extra = '';
+        if (id === 'kongi') {
+          const st2 = s.courage.stage;
+          const goal = st2 === 0 ? D.COURAGE.stage1 : st2 === 1 ? D.COURAGE.stage2 : st2 === 2 ? D.COURAGE.stage3 : 0;
+          const pct = goal ? Math.min(100, (s.courage.meets / goal) * 100) : 100;
+          extra = `<div class="courage"><span>용기 ${st2}단계 · ${STAGE_TEXT[st2]}</span><div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div>
+            <small>${goal ? `주문대에서 손님 ${Math.floor(s.courage.meets)} / ${goal}명` : '다 컸어요!'}${s.courage.ready ? ' · 무언가 결심했어요…' : ''}</small></div>`;
+        }
+        if (id === 'mochi') extra = `<small class="muted">${G.has(s, 'cushion') ? '방석 덕에 오래 깨어 있어요' : '20초 일하고 10초 졸아요'}${s.secrets.mochi ? ' · 앞발이 파래요…?' : ''}</small>`;
+        if (id === 'cheese') extra = `<small class="muted">${G.has(s, 'plate') ? '시식 접시를 먹어요' : '가끔 진열장의 붕어빵을 몰래 먹어요'}</small>`;
+        const outfits = Object.entries(D.COSMETICS).filter(([, v]) => v.cat === id);
+        const oh = outfits.map(([oid, v]) => {
+          const own = s.cos.owned.includes(oid), on = s.cos.equip[id] === oid;
+          const nm = esc(v.name.replace(/^(콩이|모찌|치즈) /, ''));
+          if (own) return `<button class="chip ${on ? 'on' : ''}" data-act="equip" data-id="${id}:${oid}">${on ? '✓ ' : ''}${nm}</button>`;
+          if (!v.product) return `<span class="chip ghost">${nm} · ${esc(v.how)}</span>`;
+          return `<button class="chip ghost" data-act="tryon" data-id="${oid}">${nm} 입어 보기</button>`;
+        }).join('');
+        h += `<div class="catcard"><img class="portrait" src="${A.catIcon(id, s.cos.equip[id])}" alt="">
+          <div class="cc-main"><b>${c.name}</b><p>${esc(c.desc)}</p>${extra}<div class="chips">${chips}</div>${oh ? `<div class="chips outfits">${oh}</div>` : ''}</div></div>`;
+      }
+      h += `<p class="tip">자리를 누르면 서로 바꿔요. 콩이가 주문대에 있어야 저금통이 차요.</p>`;
+    }
+    p.innerHTML = h;
+  }
+
+  // ── 창 (모달) ─────────────────────────────
+  const stack = [];
+  UI.modalOpen = () => stack.length > 0;
+  UI.modal = function (html, opts) {
+    opts = opts || {};
+    const el = document.createElement('div');
+    el.className = 'modal ' + (opts.cls || '');
+    el.innerHTML = `<div class="m-box">${opts.noX ? '' : '<button class="m-x" aria-label="닫기">✕</button>'}${html}</div>`;
+    document.body.appendChild(el);
+    stack.push({ el, opts });
+    requestAnimationFrame(() => el.classList.add('show'));
+    el.addEventListener('click', (e) => {
+      if ((e.target === el && !opts.noBackdrop) || e.target.closest('.m-x')) { UI.close(el); return; }
+      const a = e.target.closest('[data-act-g]');
+      if (a && opts.onAct) opts.onAct(a.dataset.actG, a.dataset.id, a);
+      if (e.target.closest('[data-close]')) UI.close(el);
+    });
+    return el;
+  };
+  UI.close = function (el) {
+    const i = stack.findIndex((m) => m.el === el); if (i < 0) return;
+    const m = stack.splice(i, 1)[0];
+    m.el.classList.remove('show'); setTimeout(() => m.el.remove(), 160);
+    if (m.opts.onClose) m.opts.onClose();
+  };
+  UI.closeTop = function () { if (!stack.length) return false; UI.close(stack[stack.length - 1].el); return true; };
+  UI.closeAll = function () { while (stack.length) UI.close(stack[stack.length - 1].el); };
+
+  UI.open = function (what) {
+    if (what === 'book') return openBook('story');
+    if (what === 'today') return openToday();
+    if (what === 'shop') return openShop();
+    if (what === 'settings') return openSettings();
+  };
+
+  // ── 이야기책 ─────────────────────────────
+  function openBook(tab) {
+    const el = UI.modal(`<h2>${ic('book')} 이야기책</h2><div class="btabs">
+      <button data-bt="story">이야기</button><button data-bt="dex">손님</button><button data-bt="letters">편지</button><button data-bt="secrets">비밀</button></div><div class="bbody"></div>`, { cls: 'tall' });
+    const body = $('.bbody', el);
+    const show = (t) => {
+      el.querySelectorAll('[data-bt]').forEach((b) => b.classList.toggle('on', b.dataset.bt === t));
+      body.innerHTML = { story: bookStory, dex: bookDex, letters: bookLetters, secrets: bookSecrets }[t]();
+      body.scrollTop = 0;
+      if (t === 'dex') { st().tut.dexSeen = Object.keys(st().dex).filter((k) => st().dex[k] > 0); }
+      if (t === 'secrets') st().tut.newSecret = false;
+    };
+    el.querySelectorAll('[data-bt]').forEach((b) => b.addEventListener('click', () => { AU.fx('page'); show(b.dataset.bt); }));
+    body.addEventListener('click', (e) => {
+      const r = e.target.closest('[data-replay]'); if (r) { UI.close(el); game.replay(r.dataset.replay); return; }
+      const d = e.target.closest('[data-dex]'); if (d) { dexDetail(d.dataset.dex); return; }
+      const l = e.target.closest('[data-letter]'); if (l) { readLetter(l.dataset.letter); setTimeout(() => show('letters'), 50); }
+    });
+    show(tab);
+  }
+  function bookStory() {
+    const s = st(), now = NG.now();
+    let h = `<div class="chap"><b>${esc(D.CHAPTERS[0].title)}</b><span>${esc(D.CHAPTERS[0].sub)}</span></div><ul class="vlist">`;
+    h += `<li class="seen"><span>프롤로그 · 비 오는 밤</span><button class="btn sm ghost" data-replay="prologue">다시 보기</button></li>`;
+    D.VISITS.forEach((v, i) => {
+      if (G.visitDone(s, v.id)) h += `<li class="seen"><span>${i + 1}. ${esc(v.title)}</span><button class="btn sm ghost" data-replay="${v.id}">다시 보기</button></li>`;
+      else if (i === s.story.visit) {
+        const nv = G.nextVisit(s);
+        const left = nv && nv.readyAt ? (nv.readyAt - now) / 1000 : 0;
+        h += `<li class="next"><span>${i + 1}. ${esc(v.title)}</span><small>${left > 0 ? '⏱ ' + NG.fmtTime(left) + ' 뒤' : nv && nv.met ? '곧 와요!' : '조건이 남았어요'}</small></li>`;
+      } else h += `<li class="locked">${ic('lock', 'sm')}<span>${i + 1}. ???</span></li>`;
+    });
+    h += s.story.chapterDone ? `<li class="seen"><span>끝. 빨간 자전거</span><button class="btn sm ghost" data-replay="finale">다시 보기</button></li>` : `<li class="locked">${ic('lock', 'sm')}<span>끝. ???</span></li>`;
+    h += '</ul>';
+    for (const c of D.CHAPTERS.slice(1)) {
+      const open = s.story.chapterDone && c.id === 2;
+      h += `<div class="chap tease ${open ? '' : 'locked'}"><img src="${teaserURL(c.id)}" alt=""><div><b>${esc(c.title)}</b><span>${open ? esc(c.sub) : '???'}</span><small>${esc(open ? '본편은 준비 중이에요. 업데이트를 기다려 주세요.' : c.locked)}</small>${open ? `<button class="btn sm ghost" data-replay="tease2">예고 보기</button>` : ''}</div></div>`;
+    }
+    return h;
+  }
+  function teaserURL(n) {
+    return A.toURL('teaser' + n, 160, 150, (x) => {
+      A.PANELS['tease' + n](x, 1, 0);
+      if (!st().story.chapterDone || n === 3) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(20,16,30,.82)'; x.fillRect(0, 0, 160, 150); }
+    });
+  }
+  function bookDex() {
+    const s = st();
+    const met = D.CUSTOMERS.filter((c) => s.dex[c.id] > 0).length;
+    let h = `<p class="muted">만난 손님 ${met} / ${D.CUSTOMERS.length} · 기념품 ${s.gifts.length}개 (하나마다 붕어빵 값 +1%)</p><div class="dex">`;
+    for (const c of D.CUSTOMERS) {
+      const n = s.dex[c.id] || 0;
+      const reg = n >= D.REGULAR_AT;
+      const fresh = n > 0 && !(s.tut.dexSeen || []).includes(c.id);
+      h += `<button class="dx ${n ? '' : 'unknown'} ${c.rare ? 'rare' : ''}" data-dex="${c.id}"><img src="${A.custIcon(c.id, n > 0)}" alt=""><b>${n ? esc(c.name) : '???'}</b><small>${n ? (reg ? '★ 단골' : n + '번') : c.rare ? '희귀' : ''}</small>${s.gifts.includes(c.id) ? `<i class="gift">${ic('gift', 'xs')}</i>` : ''}${fresh ? '<i class="new">새</i>' : ''}</button>`;
+    }
+    return h + '</div>';
+  }
+  function dexDetail(id) {
+    const s = st(), c = D.CUSTOMERS.find((q) => q.id === id), n = s.dex[id] || 0;
+    const hint = c.night ? '눈 오는 밤에만 온대요.' : c.rare ? '아주 가끔 와요. 가게가 유명해질수록 자주 와요.' : '가게를 열어 두면 언젠가 와요.';
+    if (!n) { UI.modal(`<h2>??? 손님</h2><div class="dx-big"><img src="${A.custIcon(id, false)}" alt=""></div><p>${esc(hint)}</p>`); return; }
+    UI.modal(`<h2>${esc(c.name)}</h2><div class="dx-big"><img src="${A.custIcon(id, true)}" alt=""></div>
+      <p class="muted">${n}번 왔어요${n >= D.REGULAR_AT ? ' · ★ 단골' : ` · ${D.REGULAR_AT}번 오면 단골이 돼요`}</p>
+      <p>· ${esc(c.lines[0])}</p><p>${n >= D.REGULAR_AT ? '· ' + esc(c.lines[1]) : `<span class="muted">· 단골이 되면 이야기가 하나 더 열려요 (${n}/${D.REGULAR_AT})</span>`}</p>
+      <p>${s.gifts.includes(id) ? `${ic('gift', 'sm')} 기념품: <b>${esc(c.gift)}</b> (붕어빵 값 +1%)` : '<span class="muted">가끔 기념품을 두고 가요.</span>'}</p>`);
+  }
+  function bookLetters() {
+    const s = st();
+    const order = ['l1', 'l2', 'l3', 'l4', 'l5', 'grandma', 'mania', 'dev'];
+    let h = '<div class="letters">';
+    for (const id of order) {
+      const L = s.letters[id], d = D.LETTERS[id];
+      if (L) h += `<button class="lt ${L.read ? '' : 'unread'}" data-letter="${id}">${ic('letter')}<b>${esc(d.title)}</b><small>${esc(d.from)}</small>${L.read ? '' : '<i class="dot"></i>'}</button>`;
+      else if (id !== 'dev') h += `<div class="lt sealed">${ic('lock', 'sm')}<b>???</b><small>아직 안 온 편지</small></div>`;
+    }
+    return h + '</div>';
+  }
+  function readLetter(id) {
+    const s = st(), d = D.LETTERS[id];
+    s.letters[id].read = true; game.save();
+    AU.fx('letter');
+    UI.modal(`<div class="paper"><b>${esc(d.title)}</b><p>${esc(d.body).replace(/\n/g, '<br>')}</p><small>- ${esc(d.from)}</small></div>`, { cls: 'letter' });
+  }
+  function bookSecrets() {
+    const s = st();
+    const HINTS = { mochi: ['잠든 고양이를 살살 쓰다듬으면…?', '그림 그리는 손님이 단골이 되면…', '1장이 끝나면…'], cheese: ['주문대 위에 가끔 뭔가 놓여 있어요.', '한 번 더 찾아보세요.', '요리사 손님이 단골이 되면…'] };
+    let h = '';
+    for (const key of ['mochi', 'cheese']) {
+      const sec = D.SECRETS[key], got = s.secrets[key];
+      h += `<div class="secret"><b>${ic('secret', 'sm')} ${got ? esc(sec.title) : '???'} <small>${got}/3</small></b><ol>`;
+      sec.parts.forEach((p, i) => { h += i < got ? `<li>${esc(p)}</li>` : `<li class="muted">??? <small>${esc(HINTS[key][i])}</small></li>`; });
+      h += '</ol></div>';
+    }
+    return h;
+  }
+
+  // ── 오늘 (출석·할 일) ─────────────────────────
+  function openToday() {
+    const s = st();
+    G.refreshDaily(s);
+    const el = UI.modal(`<h2>${ic('cal')} 오늘</h2><div class="tbody"></div>`, { cls: 'tall' });
+    const body = $('.tbody', el);
+    const draw = () => {
+      let h = '<h3 class="sub">출석 선물 (7일)</h3><div class="attend">';
+      D.ATTEND.forEach((r, i) => {
+        const day = i + 1;
+        const got = day < s.attend.count || (day === s.attend.count && !s.attend.pending);
+        const today = day === s.attend.count && s.attend.pending;
+        const icn = r.type === 'money' ? 'coin' : r.type === 'rush' ? 'ticket' : 'gift';
+        h += `<div class="ad ${got ? 'got' : ''} ${today ? 'today' : ''} ${day === 7 ? 'big' : ''}"><small>${day}일</small>${ic(icn)}<span>${r.type === 'rush' ? '쿠폰 ' + r.n : r.type === 'money' ? r.min + '분치' : '방울 목걸이'}</span>${got ? '<i>✓</i>' : ''}</div>`;
+      });
+      h += '</div>';
+      if (s.attend.pending) h += `<button class="btn wide hot" data-t="attend">오늘 선물 받기</button>`;
+      h += '<h3 class="sub">오늘의 할 일</h3>';
+      s.daily.quests.forEach((q, i) => {
+        const info = G.questInfo(s, q);
+        h += `<div class="quest ${q.claimed ? 'claimed' : ''}"><div><b>${esc(info.text)}</b><div class="bar"><i style="width:${((info.prog / q.n) * 100).toFixed(0)}%"></i></div><small>${info.def.money ? NG.fmt(Math.max(0, info.prog)) : Math.max(0, info.prog)} / ${info.def.money ? NG.fmt(q.n) : q.n} · 보상 ${NG.fmt(q.reward)}</small></div>
+          ${q.claimed ? '<span class="done">받음</span>' : `<button class="btn sm" data-t="q" data-i="${i}" ${info.done ? '' : 'disabled'}>받기</button>`}</div>`;
+      });
+      const all = s.daily.quests.every((q) => q.claimed);
+      h += `<div class="quest bonus"><div><b>세 개 다 하면</b><small>손님 몰려오기 쿠폰 1장</small></div>${s.daily.bonusClaimed ? '<span class="done">받음</span>' : `<button class="btn sm" data-t="bonus" ${all ? '' : 'disabled'}>받기</button>`}</div>`;
+      h += '<p class="tip">할 일은 매일 자정(한국 시간)에 바뀌어요.</p>';
+      body.innerHTML = h;
+    };
+    body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      if (b.dataset.t === 'attend') { const r = G.claimAttend(s); if (r) { AU.fx('gift'); UI.toast(r.r.type === 'money' ? `출석 선물 ${NG.fmt(r.amount)}!` : r.r.type === 'rush' ? `손님 몰려오기 쿠폰 ${r.r.n}장!` : '콩이 방울 목걸이를 받았어요! 고양이 탭에서 걸어 줄 수 있어요.'); } }
+      if (b.dataset.t === 'q') { const m = G.claimQuest(s, Number(b.dataset.i)); if (m) { AU.fx('buy'); UI.toast(`+${NG.fmt(m)}`); } }
+      if (b.dataset.t === 'bonus') { if (G.claimDailyBonus(s)) { AU.fx('gift'); UI.toast('손님 몰려오기 쿠폰 1장!'); } }
+      game.save(); draw();
+    });
+    draw();
+  }
+
+  // ── 상점 (인앱 결제) ─────────────────────────
+  function openShop() {
+    const s = st();
+    s.tut.shopSeen = true;
+    const el = UI.modal(`<h2>${ic('shop')} 냥어빵 상점</h2><p class="muted">혼자 만드는 게임이에요. 사 주시면 2장을 더 빨리 만들 수 있어요.</p><div class="sbody"></div>
+      ${PF.native ? '<button class="btn ghost wide" data-s="restore">예전에 산 것 다시 받기</button>' : ''}`, { cls: 'tall' });
+    const body = $('.sbody', el);
+    const draw = () => {
+      let h = '';
+      for (const p of D.PRODUCTS) {
+        const owned = p.type === 'once' && ownsProduct(s, p.id);
+        const pic = productPic(p);
+        const tryBtn = p.cosmetic && !owned ? `<button class="btn sm ghost" data-s="try" data-id="${p.cosmetic}">입어 보기</button>` : '';
+        h += `<div class="prod ${owned ? 'owned' : ''}">${p.badge ? `<i class="badge">${esc(p.badge)}</i>` : ''}<img class="pp" src="${pic}" alt="">
+          <div class="pm"><b>${esc(p.name)}</b><span>${esc(p.about)}</span><div class="pb">${tryBtn}${owned ? '<span class="done">가지고 있어요 ✓</span>' : `<button class="btn sm hot" data-s="buy" data-id="${p.id}">${esc(PF.price(p.id))}</button>`}</div></div></div>`;
+      }
+      body.innerHTML = h;
+    };
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-s]'); if (!b) return;
+      if (b.dataset.s === 'try') { UI.close(el); UI.tryOn(b.dataset.id); return; }
+      if (b.dataset.s === 'buy') { b.disabled = true; const ok = await PF.buy(b.dataset.id); if (ok) { game.grant(b.dataset.id); draw(); } else b.disabled = false; }
+      if (b.dataset.s === 'restore') { const list = await PF.restore(); if (list === null) UI.toast('다시 받기를 하지 못했어요.'); else { list.forEach((id) => game.grant(id, true)); UI.toast(list.length ? `${list.length}개를 다시 받았어요.` : '다시 받을 것이 없어요.'); draw(); } }
+    });
+    draw();
+  }
+  function ownsProduct(s, id) {
+    if (id === 'remove_ads') return s.iap.adFree;
+    if (id === 'supporter') return s.iap.supporter;
+    const p = D.PRODUCTS.find((q) => q.id === id);
+    return p && p.cosmetic ? s.cos.owned.includes(p.cosmetic) : false;
+  }
+  UI.ownsProduct = ownsProduct;
+  function productPic(p) {
+    if (p.cosmetic) { const c = D.COSMETICS[p.cosmetic]; if (c.cat) return A.catIcon(c.cat, p.cosmetic); return A.decorIcon(p.cosmetic); }
+    if (p.id === 'remove_ads') return A.icon('ad', 3);
+    if (p.id === 'supporter') return A.catIcon('kongi', 'scarf');
+    if (p.id === 'tip') return A.breadIcon('#f3dc8a');
+    return A.icon('star', 3);
+  }
+
+  // 입어 보기: 20초 동안 장면에 미리 보여 줘요
+  let tryTimer = null;
+  UI.tryOn = function (cos) {
+    const c = D.COSMETICS[cos];
+    const prod = D.PRODUCTS.find((p) => p.cosmetic === cos || (cos === 'goldsign' && p.id === 'supporter'));
+    S.preview = c.cat ? { cat: c.cat, cos } : c.theme ? { theme: cos } : { sign: cos };
+    const bar = $('#tryBar');
+    bar.hidden = false;
+    bar.innerHTML = `<span>${esc(c.name)} 입어 보는 중</span>${prod ? `<button class="btn sm hot" data-tb="buy">${esc(PF.price(prod.id))}</button>` : ''}<button class="btn sm ghost" data-tb="stop">그만</button>`;
+    bar.onclick = async (e) => {
+      const b = e.target.closest('[data-tb]'); if (!b) return;
+      if (b.dataset.tb === 'buy') { const ok = await PF.buy(prod.id); if (ok) { game.grant(prod.id); const slot = c.cat || (c.theme ? 'theme' : 'sign'); st().cos.equip[slot] = cos; } }
+      endTry();
+    };
+    clearTimeout(tryTimer); tryTimer = setTimeout(endTry, 20000);
+    AU.fx('gift');
+    window.scrollTo(0, 0);
+  };
+  function endTry() { S.preview = null; $('#tryBar').hidden = true; clearTimeout(tryTimer); UI.dirty = true; }
+
+  // ── 설정 ─────────────────────────────
+  function openSettings() {
+    const s = st();
+    const el = UI.modal(`<h2>${ic('gear')} 설정</h2>
+      <label class="tog"><span>${ic('music', 'sm')} 배경음악</span><input type="checkbox" data-k="music" ${s.settings.music ? 'checked' : ''}></label>
+      <label class="tog"><span>${ic('sfx', 'sm')} 효과음</span><input type="checkbox" data-k="sfx" ${s.settings.sfx ? 'checked' : ''}></label>
+      ${PF.native ? `<label class="tog"><span>${ic('clock', 'sm')} 하루가 오면 알림</span><input type="checkbox" data-k="notify" ${s.settings.notify !== false ? 'checked' : ''}></label>` : ''}
+      <div class="links"><button class="btn ghost wide" data-g="privacy">개인정보처리방침</button><button class="btn ghost wide" data-g="credits">만든 사람·글꼴</button><button class="btn ghost wide danger" data-g="reset">처음부터 다시 하기</button></div>
+      <p class="muted center">냥어빵 v${D.VERSION}</p>`);
+    el.addEventListener('change', (e) => {
+      const k = e.target.dataset.k; if (!k) return;
+      s.settings[k] = e.target.checked;
+      if (k === 'music') AU.setMusic(e.target.checked);
+      if (k === 'sfx') AU.setSfx(e.target.checked);
+      if (k === 'notify' && e.target.checked) PF.askNotify();
+      game.save();
+    });
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-g]'); if (!b) return;
+      if (b.dataset.g === 'privacy') UI.modal('<h2>개인정보처리방침</h2><iframe class="doc" src="privacy.html"></iframe>', { cls: 'tall' });
+      if (b.dataset.g === 'credits') UI.modal(`<h2>만든 사람</h2><p>기획·그림·음악·코드: 냥어빵 (혼자 만들었어요)</p><p>도트 그림과 8비트 음악은 모두 코드로 직접 만들었어요.</p><p>글꼴: 갈무리 Galmuri (SIL Open Font License 1.1, quiple)</p><p class="muted">이 게임은 실제 사람·가게와 관계없는 이야기예요.</p>`);
+      if (b.dataset.g === 'reset') {
+        UI.confirm('처음부터 다시 할까요?', '가게·이야기·도감이 모두 지워져요. 산 아이템은 상점의 "다시 받기"로 되찾을 수 있어요.', '지우고 다시 하기', () => {
+          UI.confirm('정말 지울까요?', '되돌릴 수 없어요.', '네, 지울래요', () => game.reset());
+        });
+      }
+    });
+  }
+  UI.confirm = function (title, text, yes, onYes) {
+    UI.modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row2"><button class="btn ghost" data-close>그만두기</button><button class="btn danger" data-close data-act-g="yes">${esc(yes)}</button></div>`, { onAct: (a) => a === 'yes' && onYes() });
+  };
+
+  // ── 돌아왔을 때 ─────────────────────────────
+  UI.returnCard = function (r, onDone) {
+    const s = st();
+    const who = Object.entries(r.who).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const newOnes = who.filter(([id]) => s.dex[id] === r.who[id]);
+    const capped = r.awaySec > r.cappedSec + 60;
+    const el = UI.modal(`<h2>가게를 비운 동안</h2><p class="muted">${NG.fmtTime(r.awaySec)} 동안 고양이들이 가게를 지켰어요</p>
+      <div class="ret"><div class="big">${ic('coin')} +${NG.fmt(r.money)}</div><small>손님 ${NG.fmtNum(r.served)}명${r.piggy > 0 ? ` · 콩이 저금통 +${NG.fmtNum(r.piggy)}원` : ''}</small></div>
+      ${who.length ? `<div class="who">${who.map(([id, n]) => `<div class="w"><img src="${A.custIcon(id, true)}" alt=""><small>${esc(D.CUSTOMERS.find((c) => c.id === id).name)} ${n}</small>${newOnes.some(([q]) => q === id) ? '<i class="new">새</i>' : ''}</div>`).join('')}</div>` : ''}
+      ${r.gifts.length ? `<p>${ic('gift', 'sm')} 기념품을 두고 간 손님이 있어요!</p>` : ''}
+      ${capped ? `<p class="muted">가게는 ${s.iap.supporter ? 12 : 8}시간까지만 장사해요.${s.iap.supporter ? '' : ' (단골 응원 팩: 12시간)'}</p>` : ''}
+      <div class="row2"><button class="btn ghost" data-close>받기</button><button class="btn hot" data-act-g="double">${s.iap.adFree ? '' : ic('ad', 'sm')}2배로 받기</button></div>`,
+    { noBackdrop: true, noX: true, onClose: onDone, onAct: async (a, id, b) => {
+      if (a !== 'double') return;
+      b.disabled = true;
+      const ok = s.iap.adFree || (await PF.rewarded('번 돈 2배'));
+      if (ok) { s.money += r.money; s.totalEarned += r.money; AU.fx('buy'); UI.toast(`+${NG.fmt(r.money)} 더!`); game.save(); }
+      UI.close(el);
+    } });
+    AU.fx('coin');
+  };
+
+  // ── 짧은 알림 ─────────────────────────────
+  let toastQ = [], toastOn = false;
+  UI.toast = function (text, icon) {
+    toastQ.push({ text, icon });
+    if (!toastOn) nextToast();
+  };
+  function nextToast() {
+    if (NG.STORY && NG.STORY.playing) { toastOn = true; setTimeout(nextToast, 600); return; } // 이야기 중엔 기다렸다가
+    const t = toastQ.shift(); if (!t) { toastOn = false; return; }
+    toastOn = true;
+    const el = $('#toast');
+    el.innerHTML = (t.icon ? ic(t.icon, 'sm') : '') + `<span>${esc(t.text)}</span>`;
+    el.classList.add('show');
+    setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 220); }, Math.min(4200, 1600 + t.text.length * 45));
+  }
+
+  // ── 처음 하는 사람 도움말 (손가락 표시) ─────────
+  UI.hint = function (target, text) {
+    const h = $('#hint');
+    if (!target) { h.hidden = true; UI.hintFor = null; return; }
+    UI.hintFor = text;
+    h.hidden = false; h.textContent = text;
+    h.dataset.pos = target;
+  };
+})();

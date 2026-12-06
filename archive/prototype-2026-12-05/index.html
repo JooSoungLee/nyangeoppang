@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>골목 붕어빵 (시험판)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app" id="app">
+  <header class="hud">
+    <div class="hud-name">
+      <b>골목 붕어빵</b>
+      <span id="dayLabel">영업 1일째</span>
+    </div>
+    <div class="coin"><i class="coin-ico" aria-hidden="true"></i><span id="coins">0냥</span></div>
+  </header>
+
+  <div class="scene-wrap" id="sceneWrap">
+    <div class="awning" aria-hidden="true"></div>
+    <div class="shop-sign" id="shopSign" aria-hidden="true" hidden>따끈한 붕어빵</div>
+    <div class="scene" id="scene">
+      <div class="menu-board" aria-hidden="true">팥 붕어빵 300냥<br>슈크림 붕어빵 300냥</div>
+      <div class="lamp" aria-hidden="true"></div>
+
+      <!-- 고양이 세 자리: 굽기 둘, 주문 받기 하나. 자리 안의 고양이는 game.js가 넣어요 -->
+      <div class="slot" id="slot-bake0" style="left: 14px"></div>
+      <div class="slot" id="slot-bake1" style="left: 84px"></div>
+      <div class="slot" id="slot-order" style="left: 178px"></div>
+
+      <div class="grill" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="counter" aria-hidden="true"></div>
+      <div class="tray" id="tray" aria-label="쌓인 붕어빵"></div>
+      <div class="floor" aria-hidden="true"></div>
+      <div id="customers"></div>
+      <div id="bubbles"></div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-top">
+      <span class="today">오늘 번 돈 <b id="today">+0냥</b></span>
+      <button class="btn-diary" id="openDiary" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/></svg>
+        영업 일지
+      </button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+</main>
+
+<!-- 고양이 자리 바꾸기 -->
+<div class="sheet-bg" id="assignBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="assignName">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="who">
+      <div class="who-face" id="assignFace"></div>
+      <div>
+        <h2 id="assignName">콩이</h2>
+        <span class="tag" id="assignTag"></span>
+      </div>
+    </div>
+    <dl class="traits" id="assignTraits"></dl>
+    <p class="q">어떤 일을 맡길까요?</p>
+    <div class="choices" id="assignChoices"></div>
+    <p class="note" id="assignNote"></p>
+    <button class="btn-pri" id="assignOk" type="button">이렇게 맡기기</button>
+    <button class="btn-link" id="assignCancel" type="button">닫기</button>
+  </div>
+</div>
+
+<!-- 영업 일지 -->
+<div class="sheet-bg" id="diaryBg" hidden>
+  <div class="sheet diary" role="dialog" aria-modal="true" aria-labelledby="diaryTitle">
+    <div class="diary-head">
+      <h2 id="diaryTitle">영업 일지</h2>
+      <button class="btn-link" id="diaryClose" type="button">닫기</button>
+    </div>
+    <div class="tabs" id="diaryTabs"></div>
+    <ol class="entries" id="diaryList"></ol>
+  </div>
+</div>
+
+<!-- 돌아왔을 때 -->
+<div class="modal-bg" id="returnBg" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="returnTitle">
+    <h2 id="returnTitle">다녀오셨어요!</h2>
+    <p class="sub" id="returnSub"></p>
+    <div class="receipt" id="returnRows"></div>
+    <div class="moment-call" id="returnMoment" hidden>
+      <div class="peek-mini" aria-hidden="true"><img src="assets/cats/kongi-peek.png" alt=""></div>
+      <div><b>콩이가 보여 줄 게 있대요</b><span>계산대 뒤에서 빼꼼 기다리고 있어요</span></div>
+    </div>
+    <button class="btn-pri" id="returnOk" type="button">영업하기</button>
+  </div>
+</div>
+
+<!-- 고비 장면 -->
+<div class="moment" id="moment" hidden>
+  <div class="moment-stage">
+    <span class="first-tag">처음 있는 일</span>
+    <div class="spot" aria-hidden="true"></div>
+    <div class="m-bubble m-kongi">어, 어제도 오셨죠…?<br>팥 두 개 맞으시죠?</div>
+    <div class="m-bubble m-kid">와, 기억하네!</div>
+    <div class="m-cat" aria-hidden="true">
+      <img class="m-scared" src="assets/cats/kongi-scared.png" alt="">
+      <img class="m-peek" src="assets/cats/kongi-peek.png" alt="">
+      <img class="m-hooray" src="assets/cats/kongi-hooray.png" alt="">
+    </div>
+    <div class="m-counter" aria-hidden="true"></div>
+    <div class="m-kid-fig cust kid" aria-hidden="true"><i class="head"></i><i class="body"></i></div>
+  </div>
+  <div class="moment-card">
+    <h2>콩이가 처음으로<br>혼자 주문을 받았어요</h2>
+    <div class="talent">
+      <span>새로 알게 된 재능</span>
+      <b>손님 기억하기</b>
+      <p>숨어 있는 동안 손님들을 몰래 지켜봤대요. 한 번 온 손님의 주문을 기억해요.</p>
+    </div>
+    <p class="saved">영업 일지에 남았어요</p>
+    <button class="btn-pri" id="momentOk" type="button">계속하기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+# 구글 플레이에 올리는 법
+
+> 지금 상태 (2026-12-06): 앱은 빌드되고, 광고·결제는 **구글 시험용 값**으로 연결돼 있어요. 아래 "출시 전에 바꿀 것"을 하고 Play Console에 올리면 돼요.
+
+## 1. 앱 빌드하기
+
+이 PC에는 JDK 21과 안드로이드 SDK가 `%USERPROFILE%\android-dev`에 깔려 있어요 (다른 PC는 맨 아래 "새 PC").
+
+```powershell
+# 프로젝트 폴더에서 (PowerShell)
+npm ci                 # 처음 한 번
+npm run sync           # www/ 를 앱 안으로 복사 (웹 파일을 고칠 때마다)
+
+cd android
+$env:JAVA_HOME = "$env:USERPROFILE\android-dev\jdk"
+$env:ANDROID_HOME = "$env:USERPROFILE\android-dev\sdk"
+.\gradlew.bat assembleDebug     # 휴대폰 시험용 APK
+.\gradlew.bat bundleRelease     # 플레이 스토어에 올릴 AAB
+```
+
+| 만든 파일 | 위치 | 어디에 |
+|---|---|---|
+| 시험용 APK | `android/app/build/outputs/apk/debug/app-debug.apk` | 내 휴대폰에 바로 깔기 |
+| 출시용 AAB | `android/app/build/outputs/bundle/release/app-release.aab` | Play Console에 올리기 |
+| 출시용 APK | `android/app/build/outputs/apk/release/app-release.apk` | (서명된 APK, 필요할 때만) |
+
+- **Git Bash에서 `gradlew.bat`을 부르면 "not recognized"로 실패해요.** PowerShell에서 실행하기
+- 플레이에 새 판을 올릴 때마다 `android/app/build.gradle`의 `versionCode`를 1씩 올리고 `versionName`도 바꾸기 (같은 번호는 다시 못 올려요)
+
+### 휴대폰에 시험용 APK 깔기
+- 방법 1: APK 파일을 휴대폰으로 옮겨서(카톡 나에게 보내기·USB) 눌러 설치. "출처를 알 수 없는 앱 허용"을 물으면 허용
+- 방법 2: 휴대폰 개발자 옵션 → USB 디버깅 켜고 USB 연결 → `%USERPROFILE%\android-dev\sdk\platform-tools\adb.exe install -r app-debug.apk`
+
+## 2. 서명 열쇠 (절대 잃어버리지 않기)
+
+- 열쇠: `%USERPROFILE%\android-dev\nyangeoppang-release.jks`
+- 비밀번호: `%USERPROFILE%\android-dev\nyangeoppang-signing.properties` (빌드가 자동으로 읽어요, `android/app/build.gradle` 맨 위)
+- **둘 다 저장소에 올리지 않아요** (`.gitignore`). 대신 **두 곳 이상에 따로 보관하기** (USB, 개인 클라우드 등)
+- Play Console에서 **"Play 앱 서명"을 쓰기** (기본값). 그러면 이 열쇠는 "업로드 키"가 되고, 잃어버려도 Google에 업로드 키 재설정을 요청할 수 있어요
+- 다른 PC에서 빌드하려면 두 파일을 같은 위치에 복사하거나, `NYANG_SIGNING` 환경 변수에 properties 파일 경로를 넣기. properties 안의 `storeFile` 경로도 그 PC에 맞게
+
+## 3. 출시 전에 바꿀 것
+
+### 3-1. 광고 (AdMob)
+1. https://admob.google.com 에서 앱 추가 (Android, 아직 스토어에 없음으로) → **앱 ID** (`ca-app-pub-…~…`)
+2. 광고 단위 → **보상형** 하나 만들기 → **광고 단위 ID** (`ca-app-pub-…/…`)
+3. 두 곳 고치기
+   - `www/js/data.js` `D.ADMOB`: `appId`, `rewarded`, `testing: false`
+   - `android/app/src/main/res/values/strings.xml` `admob_app_id`
+4. `npm run sync` 후 다시 빌드
+- **내 광고를 내가 여러 번 누르지 않기** (계정 정지 사유). 시험은 `testing: true`일 때만
+- 스토어에 올린 뒤 AdMob에서 앱을 스토어와 연결하기
+- 한국 이용자만이면 동의 창(GDPR)은 없어도 되지만, 유럽에도 내면 AdMob "개인 정보 보호 및 메시지"에서 동의 메시지를 만들어야 해요
+
+### 3-2. 인앱 상품 (Play Console → 수익 창출 → 제품 → 인앱 상품)
+- 상품을 만들려면 **결제 권한이 들어간 AAB를 한 번 올려야** 해요 (내부 테스트 트랙에 올리면 됨)
+- 아래 ID를 **똑같이** 만들기 (`www/js/data.js` `D.PRODUCTS`와 같아야 함). 이름·설명은 그대로 붙여 넣어도 돼요
+
+| 상품 ID | 이름 | 값(안) |
+|---|---|---|
+| `remove_ads` | 광고 없이 보상 받기 | 3,900원 |
+| `supporter` | 단골 응원 팩 | 6,900원 |
+| `outfit_kongi` | 콩이 빨간 목도리 | 1,900원 |
+| `outfit_mochi` | 모찌 베레모 | 1,900원 |
+| `outfit_cheese` | 치즈 요리사 모자 | 1,900원 |
+| `theme_xmas` | 크리스마스 리어카 | 2,900원 |
+| `theme_starry` | 별빛 리어카 | 2,900원 |
+| `tip` | 만든 사람에게 붕어빵 사 주기 | 1,200원 (소비성: 여러 번 살 수 있음) |
+
+- 게임 화면의 값은 Play에서 받아 온 값으로 바뀌어요 (못 받으면 위 값)
+- 결제 시험: Play Console → 설정 → **라이선스 테스트**에 내 구글 계정을 넣으면 돈이 안 나가는 시험 결제가 돼요
+
+### 3-3. 그 밖에
+- `www/privacy.html` 맨 아래 **문의 이메일** 칸 채우기 (지금은 `[문의 이메일을 적어 주세요]`)
+- 바꾼 뒤 저장소에 push하면 개인정보처리방침 주소도 같이 바뀌어요 (아래 4번)
+
+## 4. 개인정보처리방침 주소
+
+Play Console에 주소가 꼭 필요해요. 이 저장소는 GitHub Pages로 공개돼 있어서 바로 쓸 수 있어요.
+
+- 개인정보처리방침: `https://joosounglee.github.io/nyangeoppang/www/privacy.html`
+- 웹에서 해 보기: `https://joosounglee.github.io/nyangeoppang/` (웹판은 광고·결제가 "시험용" 화면이에요)
+
+## 5. Play Console 순서
+
+1. **개발자 계정** 만들기: https://play.google.com/console (등록비 25달러, 한 번만). 신원 확인에 며칠 걸릴 수 있어요
+2. **앱 만들기**: 이름 "냥어빵", 기본 언어 한국어, 게임, 무료
+3. **앱 콘텐츠** (왼쪽 메뉴 "정책 → 앱 콘텐츠")
+   - 개인정보처리방침: 위 4번 주소
+   - 광고: **예, 광고가 있음**
+   - 앱 액세스: 제한 없음 (로그인 없음)
+   - 콘텐츠 등급: 설문 작성 (폭력·공포 없음, 사용자끼리 소통 없음, **디지털 구매 있음**)
+   - 타겟층: **13세 이상**을 권해요. 13세 미만을 넣으면 "가족 정책" 대상이 돼서 광고 설정(어린이용 광고만)과 심사가 까다로워져요
+   - 데이터 보안: 게임 자체는 아무것도 보내지 않고, **AdMob이 모으는 것만** 적으면 돼요. AdMob 공식 안내(https://developers.google.com/admob/android/privacy/play-data-disclosure)를 보고 그대로 체크 (기기 ID·앱 상호작용·진단 등, 암호화 전송 예, 삭제 요청 방법은 광고 ID 재설정)
+   - 광고 ID: **예, 광고에 사용**
+4. **스토어 등록정보**: `docs/store-listing.md`의 글 + `store/` 그림
+   - 앱 아이콘 `store/icon-512.png`, 그래픽 이미지 `store/feature-1024x500.png`, 휴대폰 스크린샷 `store/screens/*.png` (1080×1920)
+5. **테스트 → 출시**
+   - **내부 테스트**: AAB 올리고 나(와 몇 명)에게 바로 깔아 보기. 광고·결제·알림을 실제 휴대폰에서 확인
+   - **비공개 테스트**: 2023년 11월 뒤에 만든 **개인 개발자 계정은 12명 이상이 14일 연속** 비공개 테스트에 참여해야 프로덕션(전체 공개)을 신청할 수 있어요. 시험하는 사람은 테스트 링크로 참여한 뒤 앱을 지우지 않고 가끔 열면 돼요
+   - 14일이 지나면 "프로덕션 액세스 신청" → 심사 (보통 며칠)
+
+## 6. 실제 휴대폰에서만 확인할 수 있는 것
+- 보상형 광고가 나오고 끝까지 보면 보상을 받는지 (시험용 ID면 "Test Ad"가 떠요)
+- 결제 창 → 받기 → 앱 껐다 켜도 남아 있는지, "구매 복원"
+- 알림 허락 창, 가게를 비운 뒤 알림이 오는지
+- 뒤로 가기 두 번 누르면 꺼지는지, 앱을 내렸다 올리면 "그동안 온 손님" 카드
+- 글씨·버튼이 작은 화면(360px 폭)에서 잘리지 않는지
+
+## 7. 새 PC에서
+1. Node 20 이상, `npm ci`
+2. JDK 21 (Adoptium Temurin) → `%USERPROFILE%\android-dev\jdk`
+3. Android 명령줄 도구 → `%USERPROFILE%\android-dev\sdk\cmdline-tools\latest`, 그다음 `sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"` (세미콜론이 든 이름은 cmd에서 쪼개지니 `--package_file=목록.txt`로)
+4. `android/local.properties`에 `sdk.dir=C\:/Users/<이름>/android-dev/sdk` (역슬래시를 쓰면 "파일 이름 구문이 잘못되었습니다" 오류. 슬래시로)
+5. 서명 열쇠 두 파일 복사 (위 2번)

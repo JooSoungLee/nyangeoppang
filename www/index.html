@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1824">
+<meta name="description" content="겁 많은 고양이 콩이가 붕어빵을 팔아 하루에게 빨간 자전거를 사 주는 이야기. 도트 방치형 게임 냥어빵.">
+<title>냥어빵</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="money"><img data-icon="coin"><div><b id="money">0원</b><small id="rate">분당 0원</small></div></div>
+    <div class="hud-btns">
+      <button class="hb" data-open="today"><img data-icon="cal"><span>오늘</span><i class="dot" hidden></i></button>
+      <button class="hb" data-open="book"><img data-icon="book"><span>이야기책</span><i class="dot" hidden></i></button>
+      <button class="hb" data-open="shop"><img data-icon="shop"><span>상점</span><i class="dot" hidden></i></button>
+      <button class="hb" data-open="settings"><img data-icon="gear"><span>설정</span></button>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint" hidden></div>
+    <div id="tryBar" hidden></div>
+  </div>
+  <section id="goal" hidden>
+    <div class="g-row"></div>
+    <div class="piggy"><img data-icon="piggy"><div class="bar"><i></i></div><span class="p-txt"></span><img data-icon="bike"></div>
+  </section>
+  <section id="boost"><button id="bRush" class="btn boost"></button></section>
+  <main id="panel"></main>
+  <nav id="tabs">
+    <button data-tab="shop"><img data-icon="flame"><span>가게</span></button>
+    <button data-tab="menu"><img data-icon="mold"><span>메뉴</span></button>
+    <button data-tab="decor"><img data-icon="star"><span>꾸미기</span></button>
+    <button data-tab="cats"><img data-icon="cat"><span>고양이</span></button>
+  </nav>
+</div>
+
+<div id="story" class="story" hidden>
+  <div class="st-top"><span class="st-title"></span><button class="st-skip">건너뛰기 ▸▸</button></div>
+  <div class="st-stage"></div>
+  <div class="st-box"><div class="st-name"></div><div class="st-text"></div><div class="st-next" hidden>▼</div></div>
+</div>
+
+<div id="title" hidden>
+  <div class="t-logo">냥어빵</div>
+  <div class="t-sub">겁쟁이 고양이의 붕어빵 가게</div>
+  <div class="t-tap">화면을 누르면 시작해요</div>
+  <div class="t-foot">소리를 켜면 더 좋아요 ♪</div>
+</div>
+
+<div id="toast"></div>
+
+<script src="js/vendor/capacitor.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/platform.js"></script>
+<script src="js/story.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>@font-face { font-family: 'Galmuri11'; src: url('../www/fonts/Galmuri11-Bold.woff2'); font-weight: 700; }</style>
+</head><body>
+<!-- 스토어 스크린샷 틀: 게임 화면 사진 위에 한 줄 문구를 얹어 1080×1920으로 만들어요 (tools/store-shots.mjs가 씀) -->
+<script>
+function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+async function frame(b64, lines) {
+  const W = 1080, H = 1920, TOP = 330;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  // 바탕: 게임과 같은 밤하늘 + 작은 별
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a2140'); g.addColorStop(0.35, '#1b1824'); g.addColorStop(1, '#141119');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  let seed = lines.join('').length * 97 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#c9cbe8';
+  for (let i = 0; i < 40; i++) { const s = rnd() < 0.2 ? 9 : 6; x.fillRect(Math.floor(rnd() * W / 3) * 3, Math.floor(rnd() * TOP / 3) * 3, s, s); }
+  // 문구 (두 줄까지)
+  x.textAlign = 'center'; x.lineJoin = 'round';
+  const big = lines.length > 1 ? 74 : 84;
+  lines.forEach((t, i) => {
+    const y = (lines.length > 1 ? 150 : 195) + i * (big + 26);
+    let px = big; x.font = `700 ${px}px Galmuri11`;
+    while (x.measureText(t).width > W - 120 && px > 40) { px -= 2; x.font = `700 ${px}px Galmuri11`; }
+    x.lineWidth = 16; x.strokeStyle = '#0d0b13'; x.strokeText(t, W / 2, y);
+    x.fillStyle = i === 0 ? '#f4cf78' : '#ffffff'; x.fillText(t, W / 2, y);
+  });
+  // 게임 화면 (틀 안에)
+  const img = await loadImg('data:image/png;base64,' + b64);
+  const ah = H - TOP - 40, aw = Math.round(ah * img.width / img.height);
+  const ax = Math.round((W - aw) / 2), ay = TOP;
+  x.fillStyle = '#0d0b13'; x.fillRect(ax - 12, ay - 12, aw + 24, ah + 24);
+  x.fillStyle = '#4a3f66'; x.fillRect(ax - 6, ay - 6, aw + 12, ah + 12);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(img, ax, ay, aw, ah);
+  return c.toDataURL('image/png').split(',')[1];
+}
+window.FRAME = frame;
+document.fonts.load('700 80px Galmuri11', '냥어빵').then(() => { document.body.dataset.ready = 1; });
+</script>
+</body></html>

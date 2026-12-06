@@ -1,0 +1,27 @@
+{
+  "name": "nyangeoppang",
+  "version": "0.1.0",
+  "private": true,
+  "description": "냥어빵: 겁쟁이 고양이의 붕어빵 가게 (도트 방치형 게임)",
+  "scripts": {
+    "sim": "node tools/sim.mjs 21",
+    "shot": "node tools/shot.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "sync": "npm run vendor && npx cap sync android",
+    "apk": "npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "aab": "npx cap sync android && cd android && gradlew.bat bundleRelease",
+    "vendor": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/js/vendor/capacitor.js')\""
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor-community/admob": "^9.0.0",
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capgo/native-purchases": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}

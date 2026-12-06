@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>@font-face { font-family: 'Galmuri11'; src: url('../www/fonts/Galmuri11-Bold.woff2'); font-weight: 700; }</style>
+</head><body>
+<!-- 앱 아이콘·알림 아이콘·스플래시·스토어 그림을 게임 그림 코드로 그려요 (tools/make-icons.mjs가 열어서 씀) -->
+<script src="../www/js/util.js"></script>
+<script src="../www/js/data.js"></script>
+<script src="../www/js/core.js"></script>
+<script src="../www/js/art.js"></script>
+<script>
+const A = NG.ART, R = A.R;
+// 40×40 작은 그림: 차양 + 콩이 얼굴 + 붕어빵
+function iconLow(bg) {
+  const c = A.canvas(40, 40), x = c.getContext('2d');
+  if (bg) {
+    R(x, 0, 0, 40, 40, '#1b1824');
+    for (const [a, b] of [[4, 14], [35, 12], [31, 30], [6, 33], [20, 36]]) R(x, a, b, 1, 1, '#c9cbe8');
+    A.disc(x, 20, 23, 15, '#2b2538'); A.disc(x, 20, 23, 12, '#342c42');
+  }
+  for (let i = 0; i < 40; i++) { R(x, i, 0, 1, 8, Math.floor(i / 5) % 2 ? '#f3e6cf' : '#d9504a'); const m = i % 5; if (m >= 1 && m <= 3) R(x, i, 8, 1, 1, Math.floor(i / 5) % 2 ? '#f3e6cf' : '#d9504a'); }
+  const cat = A.cat('kongi', 'open');
+  x.drawImage(cat, 0, 6 + 2, 32, 18, 4, 11, 32, 18);
+  // 붕어빵 안고 있기
+  x.drawImage(A.fish('#f3dc8a'), 14, 27);
+  R(x, 12, 28, 3, 3, '#a7abb5'); R(x, 25, 28, 3, 3, '#a7abb5'); R(x, 12, 30, 3, 1, '#7a7f8b'); R(x, 25, 30, 3, 1, '#7a7f8b');
+  return c;
+}
+function scaled(src, size, pad) {
+  const c = A.canvas(size, size), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  const inner = Math.round(size * (1 - 2 * (pad || 0)));
+  const o = Math.round((size - inner) / 2);
+  x.drawImage(src, o, o, inner, inner);
+  return c.toDataURL();
+}
+function roundIcon(size) {
+  const c = A.canvas(size, size), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.beginPath(); x.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); x.clip();
+  x.drawImage(iconLow(true), 0, 0, size, size);
+  return c.toDataURL();
+}
+// 알림 아이콘: 흰 고양이 얼굴 실루엣
+function notifIcon(size) {
+  const c = A.canvas(size, size), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  const sil = A.silhouette(A.cat('kongi', 'open'), '#ffffff');
+  x.drawImage(sil, 2, 6 + 2, 28, 16, size * 0.06, size * 0.2, size * 0.88, size * 0.5);
+  return c.toDataURL();
+}
+function splash(w, h) {
+  const c = A.canvas(w, h), x = c.getContext('2d');
+  x.fillStyle = '#1b1824'; x.fillRect(0, 0, w, h);
+  x.imageSmoothingEnabled = false;
+  const s = Math.round(Math.min(w, h) / 3.2);
+  x.drawImage(iconLow(false), (w - s) / 2, h / 2 - s * 0.75, s, s);
+  x.font = `700 ${Math.round(s * 0.28)}px Galmuri11`; x.textAlign = 'center'; x.fillStyle = '#f4cf78';
+  x.fillText('냥어빵', w / 2, h / 2 + s * 0.55);
+  return c.toDataURL();
+}
+// 스토어 대표 그림 1024×500
+function feature() {
+  const W = 1024, H = 500;
+  const c = A.canvas(W, H), x = c.getContext('2d');
+  const low = A.canvas(256, 125), l = low.getContext('2d');
+  // 밤하늘 + 벽
+  const bands = ['#121430', '#151733', '#191b3c', '#1e1f45', '#24244e'];
+  bands.forEach((b, i) => R(l, 0, i * 8, 256, 8, b));
+  R(l, 0, 40, 256, 85, '#4a3438'); for (let y = 40; y < 104; y += 5) { R(l, 0, y, 256, 1, '#3a282c'); const off = ((y - 40) / 5) % 2 ? 4 : 0; for (let q = off; q < 256; q += 9) R(l, q, y, 1, 5, '#3a282c'); }
+  R(l, 0, 104, 256, 21, '#2e2a3a'); for (let q = 0; q < 256; q++) if ((q * 7) % 5 < 3) R(l, q, 103, 1, 1, '#e9eef5');
+  for (const [a, b] of [[10, 6], [40, 14], [70, 4], [110, 11], [150, 7], [200, 19], [230, 5], [244, 26]]) R(l, a, b, 1, 1, '#c9cbe8');
+  for (let y = -5; y <= 5; y++) for (let q = -5; q <= 5; q++) if (q * q + y * y <= 25 && (q + 2) * (q + 2) + (y - 1) * (y - 1) > 16) R(l, 30 + q, 14 + y, 1, 1, '#f4ecc8');
+  l.save(); l.translate(96, -6);
+  A.drawCart(l, { night: true, decor: ['lights', 'stove'], cats: { left: 'mochi', counter: 'kongi', right: 'cheese' }, eyes: { kongi: 'open', mochi: 'blink', cheese: 'happy' }, menus: ['pat', 'cream', 'goguma'] }, 0.3);
+  l.restore();
+  l.drawImage(A.cust('haru', 0), 96 + 80 - 15, 125 - 36 - 3);
+  A.snow(l, 2.3, 70, 0.8);
+  x.imageSmoothingEnabled = false; x.drawImage(low, 0, 0, W, H);
+  // 글씨
+  const t = (s, px, X, Y, fill, stroke) => { x.font = `700 ${px}px Galmuri11`; x.textAlign = 'left'; x.lineJoin = 'round'; x.lineWidth = px * 0.25; x.strokeStyle = stroke; x.strokeText(s, X, Y); x.fillStyle = fill; x.fillText(s, X, Y); };
+  t('냥어빵', 92, 40, 230, '#f4cf78', '#2a2530');
+  t('겁쟁이 고양이의', 34, 46, 300, '#ffffff', '#2a2530');
+  t('붕어빵 가게', 34, 46, 346, '#ffffff', '#2a2530');
+  x.font = '700 30px Galmuri11'; x.textAlign = 'center'; x.fillStyle = '#a83a3a'; x.fillText('냥어빵', 704, 196);
+  return c.toDataURL();
+}
+window.ICON = { iconLow, scaled, roundIcon, notifIcon, splash, feature, full: (s) => scaled(iconLow(true), s, 0), fg: (s) => scaled(iconLow(false), s, 0.19) };
+document.fonts.load('700 40px Galmuri11', '냥어빵').then(() => { document.body.dataset.ready = 1; });
+</script>
+</body></html>
