@@ -19,7 +19,7 @@
   ST.play = function (list, opts) {
     opts = opts || {};
     return new Promise((res) => {
-      lines = list; idx = 0; done = res; ST.playing = true;
+      lines = list; idx = 0; done = res; ST.playing = true; S.stage = null;
       titleEl.textContent = opts.title || '';
       el.querySelector('.st-skip').hidden = opts.noSkip === true;
       el.hidden = false; el.classList.add('show');
@@ -38,6 +38,16 @@
       S.panel = ln.panel; S.panelK = k;
     } else S.panel = null;
     if (ln.act !== undefined) S.act = ln.act;
+    // 이 장면에서만 쓰는 무대 (고양이 자리·이야기 속 손님). 손님은 걷던 자리를 이어 가요
+    if (ln.stage !== undefined) {
+      if (!ln.stage) S.stage = null;
+      else {
+        const prev = S.stage || {};
+        const nx = Object.assign({}, prev, ln.stage);
+        if (ln.stage.cust) nx.cust = prev.cust && prev.cust.type === ln.stage.cust.type ? Object.assign(prev.cust, ln.stage.cust) : Object.assign({}, ln.stage.cust);
+        S.stage = nx;
+      }
+    }
     const sp = D.SPEAKERS[ln.who] || D.SPEAKERS.narr;
     nameEl.textContent = sp.name; nameEl.hidden = !sp.name; nameEl.style.color = sp.color || '';
     textEl.classList.toggle('narr', ln.who === 'narr');
@@ -65,7 +75,7 @@
   function finish() {
     if (!ST.playing) return;
     ST.playing = false;
-    S.panel = null; S.act = null;
+    S.panel = null; S.act = null; S.stage = null;
     el.classList.remove('show'); el.hidden = true;
     homeHost.insertBefore(cvEl, homeHost.firstChild); S.resize();
     AU.play(lastMusic && lastMusic !== 'story' && lastMusic !== 'finale' ? lastMusic : 'shop');

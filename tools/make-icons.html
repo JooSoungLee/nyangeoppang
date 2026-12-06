@@ -7,22 +7,23 @@
 <script src="../www/js/data.js"></script>
 <script src="../www/js/core.js"></script>
 <script src="../www/js/art.js"></script>
+<script src="../www/js/art-hd.js"></script>
 <script>
 const A = NG.ART, R = A.R;
-// 40×40 작은 그림: 차양 + 콩이 얼굴 + 붕어빵
+// 40×40 칸 그림 (실제 그림판은 4배라 고양이·붕어빵이 촘촘해요): 차양 + 콩이 얼굴 + 붕어빵
 function iconLow(bg) {
-  const c = A.canvas(40, 40), x = c.getContext('2d');
+  const HD = A.HD, c = A.canvas(40 * HD, 40 * HD), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false; x.setTransform(HD, 0, 0, HD, 0, 0);
   if (bg) {
     R(x, 0, 0, 40, 40, '#1b1824');
     for (const [a, b] of [[4, 14], [35, 12], [31, 30], [6, 33], [20, 36]]) R(x, a, b, 1, 1, '#c9cbe8');
     A.disc(x, 20, 23, 15, '#2b2538'); A.disc(x, 20, 23, 12, '#342c42');
   }
   for (let i = 0; i < 40; i++) { R(x, i, 0, 1, 8, Math.floor(i / 5) % 2 ? '#f3e6cf' : '#d9504a'); const m = i % 5; if (m >= 1 && m <= 3) R(x, i, 8, 1, 1, Math.floor(i / 5) % 2 ? '#f3e6cf' : '#d9504a'); }
-  const cat = A.cat('kongi', 'open');
-  x.drawImage(cat, 0, 6 + 2, 32, 18, 4, 11, 32, 18);
+  A.putPart(x, A.cat('kongi', 'open'), 0, 6 + 2, 32, 18, 4, 11);
   // 붕어빵 안고 있기
-  x.drawImage(A.fish('#f3dc8a'), 14, 27);
-  R(x, 12, 28, 3, 3, '#a7abb5'); R(x, 25, 28, 3, 3, '#a7abb5'); R(x, 12, 30, 3, 1, '#7a7f8b'); R(x, 25, 30, 3, 1, '#7a7f8b');
+  A.put(x, A.fish('#f3dc8a'), 14, 27);
+  A.put(x, A.paw('kongi'), 10.5, 27.5); A.put(x, A.paw('kongi'), 23.5, 27.5);
   return c;
 }
 function scaled(src, size, pad) {
@@ -44,8 +45,9 @@ function roundIcon(size) {
 function notifIcon(size) {
   const c = A.canvas(size, size), x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
-  const sil = A.silhouette(A.cat('kongi', 'open'), '#ffffff');
-  x.drawImage(sil, 2, 6 + 2, 28, 16, size * 0.06, size * 0.2, size * 0.88, size * 0.5);
+  const sil = A.silhouette(A.cat('kongi', 'open'), '#ffffff'); sil.lw = 32; sil.lh = 30;
+  x.imageSmoothingEnabled = true;
+  A.putPart(x, sil, 2, 6 + 2, 28, 16, size * 0.06, size * 0.2, size * 0.88, size * 0.5);
   return c.toDataURL();
 }
 function splash(w, h) {
@@ -62,7 +64,8 @@ function splash(w, h) {
 function feature() {
   const W = 1024, H = 500;
   const c = A.canvas(W, H), x = c.getContext('2d');
-  const low = A.canvas(256, 125), l = low.getContext('2d');
+  const low = A.canvas(256 * A.HD, 125 * A.HD), l = low.getContext('2d');
+  l.imageSmoothingEnabled = false; l.setTransform(A.HD, 0, 0, A.HD, 0, 0);
   // 밤하늘 + 벽
   const bands = ['#121430', '#151733', '#191b3c', '#1e1f45', '#24244e'];
   bands.forEach((b, i) => R(l, 0, i * 8, 256, 8, b));
@@ -73,7 +76,7 @@ function feature() {
   l.save(); l.translate(96, -6);
   A.drawCart(l, { night: true, decor: ['lights', 'stove'], cats: { left: 'mochi', counter: 'kongi', right: 'cheese' }, eyes: { kongi: 'open', mochi: 'blink', cheese: 'happy' }, menus: ['pat', 'cream', 'goguma'] }, 0.3);
   l.restore();
-  l.drawImage(A.cust('haru', 0), 96 + 80 - 15, 125 - 36 - 3);
+  A.put(l, A.cust('haru', 0), 96 + 80 - 15, 125 - 36 - 3);
   A.snow(l, 2.3, 70, 0.8);
   x.imageSmoothingEnabled = false; x.drawImage(low, 0, 0, W, H);
   // 글씨

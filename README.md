@@ -33,7 +33,7 @@
 
 ## 만든 방법
 
-- **그림**: 전부 코드로 그린 도트 (`www/js/art.js`). 160×150 작은 캔버스에 그리고 화면에 맞춰 키워요
+- **그림**: 전부 코드로 그린 도트 (`www/js/art.js` 배경·이야기 그림, `www/js/art-hd.js` 고양이·사람·붕어빵·리어카). 장면 좌표는 160×150, 실제로는 4배 촘촘하게 그려요
 - **음악·효과음**: Web Audio로 직접 만든 8비트 (`www/js/audio.js`)
 - **글꼴**: [갈무리 Galmuri](https://github.com/quiple/galmuri) (SIL Open Font License 1.1)
 - **앱**: [Capacitor](https://capacitorjs.com) 9. 번들러 없이 `<script>` 파일 여러 개가 `window.NG` 하나를 나눠 써요
@@ -46,7 +46,7 @@
 | `www/` | 게임 전부 (앱 안에 그대로 들어가요) |
 | `www/js/data.js` | 숫자·이야기·손님·상품 (게임을 고칠 때 제일 먼저 볼 곳) |
 | `www/js/core.js` | 규칙 (굽기·손님·돈·비운 동안 계산) |
-| `www/js/scene.js` · `art.js` | 장면 그리기 · 도트 그림 |
+| `www/js/scene.js` · `art.js` · `art-hd.js` | 장면 그리기 · 도트 그림 |
 | `www/js/ui.js` · `story.js` · `main.js` | 화면 · 이야기 상자 · 시작과 저장 |
 | `www/js/platform.js` | 광고·결제·알림 연결 (웹에서는 시험용 화면) |
 | `www/privacy.html` | 개인정보처리방침 |

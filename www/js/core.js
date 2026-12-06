@@ -199,8 +199,11 @@
       if (cc === 'kongi' && !front.met) {
         front.met = true;
         G.addMeet(s, rt);
-        if (s.courage.stage === 0) { km.mood = 'hide'; km.moodT = 2.6; }
-        else if (s.courage.stage === 1) { km.mood = 'peek'; km.moodT = 1.2; }
+        // 손님 앞에선 숨지 않고 얼굴이 빨개져요 (숨는 건 하루가 올 때만)
+        if (front.haru) { km.mood = 'hide'; km.moodT = 3; }
+        else if (s.courage.stage === 0) { km.mood = 'fluster'; km.moodT = 2.8; }
+        else if (s.courage.stage === 1) { km.mood = 'shy'; km.moodT = 1.6; }
+        if (!front.haru) ev(rt, 'kongiHello', { stage: s.courage.stage });
       }
       if (front.haru && !rt.quiet) { front.state = 'story'; ctr.phase = 'story'; ev(rt, 'haruFront', { id: front.id }); }
     }
@@ -240,10 +243,10 @@
     return true;
   }
 
-  G.addMeet = function (s, rt) {
+  G.addMeet = function (s, rt, amount) {
     const c = s.courage;
-    c.meets += G.has(s, 'step') ? 1.5 : 1;
-    s.stats.kongiMeets++;
+    if (amount) c.meets += amount;
+    else { c.meets += G.has(s, 'step') ? 1.5 : 1; s.stats.kongiMeets++; }
     if (c.stage === 0 && c.meets >= D.COURAGE.stage1) { c.stage = 1; ev(rt, 'stage', { stage: 1 }); }
     if (c.stage === 1 && !c.ready && c.meets >= D.COURAGE.stage2) { c.ready = true; ev(rt, 'ready'); }
     if (c.stage === 2 && c.meets >= D.COURAGE.stage3) { c.stage = 3; ev(rt, 'stage', { stage: 3 }); }
@@ -371,12 +374,22 @@
     if (m.p < 1) m.p = Math.min(1, m.p + 0.3);
     m.flash = 0.18; s.stats.taps++;
   };
+  // 쓰다듬기: 고양이마다 하는 일이 있어요. 돌려주는 글씨를 고양이 위에 띄워요
+  G.PET_CD = 12; // 같은 고양이는 12초에 한 번만 효과
   G.petCat = function (s, rt, cat) {
     s.stats.pets++;
     if (cat === 'mochi' && rt.cats.mochi.asleep && s.secrets.mochi === 0) {
       s.secrets.mochiTaps++;
       if (s.secrets.mochiTaps >= 3) { s.secrets.mochi = 1; ev(rt, 'secret', { key: 'mochi', part: 1 }); }
+      if (s.secrets.mochi === 0) return { text: '쿨… (앞발이 왜 파랗지?)' };
     }
+    rt.petCd = rt.petCd || {};
+    if ((rt.petCd[cat] || 0) > rt.t) return { text: '골골…' };
+    rt.petCd[cat] = rt.t + G.PET_CD;
+    if (cat === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; return { text: '모찌가 깼어요!', good: 1 }; }
+    if (cat === 'cheese' && !G.has(s, 'plate')) { rt.cats.cheese.eatT = Math.min(rt.cats.cheese.eatT + 25, 120); return { text: '치즈가 꾹 참아요', good: 1 }; }
+    if (cat === 'kongi' && s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) { G.addMeet(s, rt, 0.5); return { text: '용기가 조금 생겼어요', good: 1 }; }
+    return { text: '골골…' };
   };
   G.tapNotebook = function (s, rt) {
     if (!rt.notebook) return;

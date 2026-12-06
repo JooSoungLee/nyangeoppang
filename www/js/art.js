@@ -24,76 +24,7 @@
       for (let i = 0; i < r.length; i++) { const c = pal[r[i]]; if (c) R(x, px + i, py + j, 1, 1, c); }
     }
   });
-  const mirror = (rows) => rows.map((r) => r + [...r].reverse().join(''));
-  const toArr = (rows) => rows.map((r) => r.split(''));
-  const fromArr = (rows) => rows.map((r) => r.join(''));
-
-  // ── 고양이 (앞모습, 32×24 + 모자 자리 6) ─────────
-  const CAT_BASE = toArr(mirror([
-    '................', '................', '.....o..........', '....opo.........',
-    '....oppo........', '...oppggoooooooo', '...opgggggggdgdg', '..ogggggggggdgdg',
-    '..ogggggggggggdg', '..oddgggeegggggg', '..oggggeweeggggg', '..oddggeeeeggggg',
-    '..ogggggeegggggg', '..ogbbgggggglllp', '..ogggggggggllol', '...ogggggggllllo',
-    '....ogggggllllll', '.....oooooolllll', '.....oggggglllll', '....ogggggglllll',
-    '....ogdgggglllll', '...oggdggggllll.', '...ogggggggllll.', '...ogggggggllll.',
-  ]));
-  CAT_BASE[10][23] = 'e'; CAT_BASE[10][22] = 'w';
-  // 몸 아래 줄 정리
-  for (let y = 18; y < 24; y++) for (let x = 0; x < 32; x++) if (CAT_BASE[y][x] === '.' && x > 4 && x < 27) CAT_BASE[y][x] = 'g';
-  const EYE_COLS = [[7, 8, 9, 10], [21, 22, 23, 24]];
-  function catRows(eyes) {
-    const g = CAT_BASE.map((r) => r.slice());
-    if (eyes === 'open') return g;
-    for (let y = 9; y <= 12; y++) for (let x = 0; x < 32; x++) if ('ew'.includes(g[y][x])) g[y][x] = 'g';
-    if (eyes === 'blink') for (const cols of EYE_COLS) for (const x of cols) g[11][x] = 'o';
-    if (eyes === 'happy') for (const [a, b, c, d] of EYE_COLS) { g[10][b] = 'o'; g[10][c] = 'o'; g[11][a] = 'o'; g[11][d] = 'o'; }
-    if (eyes === 'sad') for (const [a, b, c, d] of EYE_COLS) { g[11][a] = 'o'; g[11][b] = 'e'; g[11][c] = 'e'; g[11][d] = 'o'; g[10][b] = 'w'; g[12][b] = 'o'; g[12][c] = 'o'; }
-    if (eyes === 'tight') for (const [a, b, c, d] of EYE_COLS) { g[10][a] = 'o'; g[11][b] = 'o'; g[11][c] = 'o'; g[10][d] = 'o'; }
-    return g;
-  }
-  A.CAT_PAL = {
-    kongi: { o: '#3b3440', g: '#a7abb5', d: '#7a7f8b', l: '#eceef1', p: '#f19aa8', b: '#f6b9c2', e: '#2a2530', w: '#ffffff' },
-    mochi: { o: '#4a4250', g: '#f4f1ea', d: '#e4ddd0', l: '#ffffff', p: '#f19aa8', b: '#f6c3ca', e: '#2a2530', w: '#ffffff' },
-    cheese: { o: '#4a3030', g: '#f2a85b', d: '#cf7a32', l: '#fbe6c8', p: '#f19aa8', b: '#f6b9a2', e: '#2a2530', w: '#ffffff' },
-  };
-  A.CAT_H = 30; A.CAT_TOP = 6; // 모자 자리
-  A.cat = function (id, eyes, cos) {
-    return A.cached(`cat:${id}:${eyes}:${cos || ''}`, 32, 30, (x) => {
-      grid(x, fromArr(catRows(eyes || 'open')), 0, 6, A.CAT_PAL[id]);
-      drawCos(x, cos, id);
-    });
-  };
-  function drawCos(x, cos, id) {
-    if (!cos) return;
-    const T = 6;
-    if (cos === 'bell') {
-      R(x, 6, T + 17, 20, 1, '#c0392b'); R(x, 7, T + 18, 18, 1, '#a02c22');
-      R(x, 15, T + 18, 2, 3, '#f2c94c'); R(x, 14, T + 19, 4, 1, '#f2c94c'); R(x, 15, T + 18, 1, 1, '#fff3b0'); R(x, 15, T + 20, 2, 1, '#a8781e');
-    }
-    if (cos === 'scarf') {
-      R(x, 5, T + 16, 22, 3, '#d9504a'); R(x, 5, T + 16, 22, 1, '#ef7a6a');
-      for (let i = 6; i < 26; i += 3) R(x, i, T + 17, 1, 1, '#b23a34');
-      R(x, 20, T + 19, 4, 5, '#d9504a'); R(x, 20, T + 23, 4, 1, '#f3e6cf'); R(x, 21, T + 19, 1, 4, '#b23a34');
-    }
-    if (cos === 'beret') {
-      ell(x, 13, T + 4, 9, 2, '#2f4f8a'); ell(x, 13, T + 3, 8, 2, '#3a5fa0'); R(x, 12, T + 0, 2, 2, '#2f4f8a'); R(x, 8, T + 3, 4, 1, '#5b80c4');
-    }
-    if (cos === 'chefhat') {
-      R(x, 9, 0, 14, 8, '#ffffff'); disc(x, 11, 2, 3, '#ffffff'); disc(x, 20, 2, 3, '#ffffff'); disc(x, 16, 1, 3, '#ffffff');
-      R(x, 9, 8, 14, 3, '#e9e6df'); R(x, 9, 10, 14, 1, '#c9c4ba'); R(x, 21, 1, 2, 7, '#e9e6df');
-    }
-  }
-  // 굽는 앞발
-  A.paw = (id) => A.cached('paw:' + id, 5, 3, (x) => grid(x, ['.ooo.', 'oglgo', '.ooo.'], 0, 0, A.CAT_PAL[id]));
-
-  // ── 붕어빵 ─────────────────────────────
-  const FISH = ['..BBBBBB.BB.', '.ByyyyyyBByB', 'ByByyYyyyyB.', 'ByyyYyyYyyB.', '.ByyyyyyBByB', '..BBBBBB.BB.'];
-  A.fish = (fill) => A.cached('fish:' + (fill || ''), 12, 6, (x) => {
-    grid(x, FISH, 0, 0, { B: '#6b3f1d', y: '#e8a64a', Y: '#c97f2c' });
-    if (fill) { R(x, 4, 2, 2, 2, fill); R(x, 6, 3, 1, 1, fill); }
-  });
-  const MINI = ['.BBBB.B', 'ByyyyBy', 'ByYyyBy', '.BBBB.B'];
-  A.mini = (shade) => A.cached('mini:' + shade, 7, 4, (x) => grid(x, MINI, 0, 0, shade === 'raw' ? { B: '#c9a46a', y: '#f3dcae', Y: '#e6c48c' } : { B: '#6b3f1d', y: '#e8a64a', Y: '#c97f2c' }));
+  // 고양이·앞발·붕어빵·사람·리어카는 art-hd.js (4배 촘촘한 그림)
 
   // ── 손님 (뒷모습, 30×36, 발끝 y=35) ─────────────
   const SKIN = '#f2c9a5', SKIN_D = '#d9a888';
@@ -188,42 +119,13 @@
     let m = silCache.get(src); if (!m) { m = {}; silCache.set(src, m); }
     if (!m[color]) {
       const c = A.canvas(src.width, src.height), x = c.getContext('2d');
+      c.lw = src.lw; c.lh = src.lh;
       x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, src.width, src.height);
       m[color] = c;
     }
     return m[color];
   };
-  // 뒷모습 고양이 (떠나는 장면)
-  A.catBack = (col) => A.cached('catBack:' + col, 16, 16, (x) => grid(x, [
-    '..o........o....', '.ogo......ogo...', '.oggo....oggo...', '.ogggooooggggo..', 'ogggggggggggggo.', 'ogggggggggggggo.',
-    '.ogggggggggggo..', '..ogggggggggo...', '.ogggggggggggo..', 'ogggggggggggggo.', 'ogggggggggggggo.', 'ogggggggggggggoo',
-    'ogggggggggggggogo', '.ogggggggggggo.go', '..ooo.....ooo.go.', '..............o..',
-  ], 0, 0, { o: '#2a2530', g: col }));
-
-  // ── 앞모습 사람 (이야기 그림용) ─────────────────
-  const KID_FRONT = mirror([
-    '.......o', '......oW', '....oooo', '...orrrr', '..orrrrr', '..oRRRRR', '..ohhhhh',
-    '..ohssss', '..ossess', '..osbsss', '...osssm', '....osss', '...orrrr', '..orrrrr',
-    '..occccc', '.occcccc', '.occcccc', '.osccccc', '.occcccc', '..oCCCCC', '..ojjjjj',
-    '..ojjjjo', '..ojjjjo', '..okkkko', '..oooooo',
-  ]);
-  const PEOPLE_PAL = {
-    o: '#2a2530', r: '#d9504a', R: '#a83a3a', s: '#f6d2b4', h: '#4a3426', c: '#5b7fbf', C: '#46659b',
-    j: '#3d4a6b', k: '#2b2433', m: '#c0605a', W: '#f3e6cf', e: '#2a2530', b: '#f6b9c2',
-    v: '#9a7ab8', V: '#7a5a98', H: '#3a2a22', y: '#f4cf78', w: '#ffffff',
-  };
-  A.kidFront = (happy) => A.cached('kidF:' + (happy ? 1 : 0), 16, 25, (x) => {
-    const g = toArr(KID_FRONT);
-    if (happy) { for (const c of [4, 11]) { g[8][c] = 's'; g[7][c] = 'o'; } }
-    grid(x, fromArr(g), 0, 0, PEOPLE_PAL);
-  });
-  const MOM_FRONT = mirror([
-    '.....ooo', '...ooHHH', '..oHHHHH', '..oHHHHH', '.oHHHsss', '.oHHssss', '.oHHsess', '.oHHsbss',
-    '.oHHosss', '.oHH.oss', '.oHH..os', '..oH.ovv', '...ovvvv', '..ovvvvv', '..ovvvvv', '.ovvvVvv',
-    '.ovvvVvv', '.osvvVvv', '.ovvvVvv', '..ovvVvv', '..ovvvvv', '..ojjjjj', '..ojjjjj', '..ojjjjo',
-    '..ojjjjo', '..ojjjjo', '..ojjjjo', '..okkkko', '..oooooo',
-  ]);
-  A.momFront = () => A.cached('momF', 16, 29, (x) => grid(x, MOM_FRONT, 0, 0, PEOPLE_PAL));
+  // 떠나는 콩이 뒷모습(catBack)·하루(kidFront)·엄마(momFront)는 art-hd.js에 있어요 (촘촘한 도트)
 
   // ── 리어카 꾸밈 그림 (장면·아이콘 둘 다 씀) ─────────
   A.stove = (x, px, py, t) => {
@@ -263,6 +165,7 @@
   // ── 이야기 그림 (160×150) ─────────────────────
   // k: 같은 그림 안에서 몇 번째 줄인지, t: 시간(초)
   A.PANELS = {};
+  const sil = (src, col) => { const c = A.silhouette(src, col); c.lw = src.lw; c.lh = src.lh; return c; };
   const P = A.PANELS;
   const W = 160, H = 150;
   function snow(x, t, n, alpha) {
@@ -284,11 +187,8 @@
     R(x, 0, y0, W, y1 - y0, base);
     for (let y = y0; y < y1; y += 5) { R(x, 0, y, W, 1, line); const off = ((y - y0) / 5) % 2 ? 4 : 0; for (let k = off; k < W; k += 9) R(x, k, y, 1, 5, line); }
   }
-  const KONGI_SMALL = () => A.cat('kongi', 'open');
   function catAt(x, id, eyes, px, py, clipH) {
-    const c = A.cat(id, eyes);
-    const h = clipH || 30;
-    x.drawImage(c, 0, 0, 32, h, px, py, 32, h);
+    A.putPart(x, A.cat(id, eyes), 0, 0, 32, clipH || 30, px, py);
   }
   P.rain = (x, t, k) => {
     nightSky(x, 0, 40);
@@ -304,12 +204,17 @@
     catAt(x, 'kongi', k === 0 ? 'sad' : 'open', 52 + sh, 98, 30);
     // 하루
     if (k >= 1) {
-      x.drawImage(A.kidFront(true), 88, 102);
-      // 내려놓은 우산
-      R(x, 108, 124, 18, 2, '#5b7fbf'); R(x, 106, 122, 4, 3, '#5b7fbf'); R(x, 124, 120, 1, 5, '#3b3540');
+      // 우산을 내려놓고 콩이 곁에
+      R(x, 112, 125, 22, 2, '#5b7fbf'); R(x, 110, 123, 4, 3, '#5b7fbf'); R(x, 112, 125, 22, 1, '#7d9ed6'); R(x, 132, 120, 1, 6, '#3b3540');
+      A.put(x, A.kidFront(true, 2), 80, 78);
     } else {
-      x.drawImage(A.kidFront(false), 118, 102);
-      ell(x, 126, 98, 12, 4, '#5b7fbf'); R(x, 125, 98, 1, 10, '#3b3540');
+      A.put(x, A.kidFront(false, 2), 110, 78);
+      // 우산
+      x.fillStyle = '#3b3540'; x.fillRect(125.75, 70, 0.5, 26);
+      x.fillStyle = '#2e2a40'; x.beginPath(); x.ellipse(126, 70, 18.5, 6.5, 0, Math.PI, 0); x.fill();
+      x.fillStyle = '#5b7fbf'; x.beginPath(); x.ellipse(126, 70, 18, 6, 0, Math.PI, 0); x.fill();
+      x.fillStyle = '#7d9ed6'; x.beginPath(); x.ellipse(122, 70, 11, 5.2, 0, Math.PI, Math.PI * 1.6); x.lineTo(122, 70); x.fill();
+      x.fillStyle = '#3f5a8c'; for (let i = 0; i < 5; i++) x.fillRect(108 + i * 9, 69.5, 1, 0.75);
     }
     // 비
     x.fillStyle = 'rgba(160,180,230,.55)';
@@ -326,32 +231,30 @@
     R(x, 126, 52, 3, 58, '#3a2a22'); R(x, 116, 40, 22, 12, '#f2c879'); R(x, 116, 50, 22, 2, '#d9a84e');
     // 러그
     ell(x, 80, 132, 52, 8, '#a8524a'); ell(x, 80, 132, 46, 6, '#c0605a');
-    x.drawImage(A.kidFront(true), 70, 98);
+    A.put(x, A.kidFront(true, 2), 64, 62);
     // 안긴 콩이
-    const c = A.cat('kongi', k === 0 ? 'happy' : 'blink');
-    x.drawImage(c, 0, 6, 32, 18, 64, 103, 24, 14);
-    if (Math.floor(t * 2) % 2 === 0) heart(x, 96, 92 - ((t * 6) % 10));
+    A.putPart(x, A.cat('kongi', k === 0 ? 'happy' : 'blink'), 0, 6, 32, 20, 64, 88, 32, 20);
+    if (Math.floor(t * 2) % 2 === 0) heart(x, 99, 74 - ((t * 6) % 10));
     snowIn(x, t, 21, 23, 38, 34);
   };
   function snowIn(x, t, rx, ry, rw, rh) {
     for (let i = 0; i < 12; i++) { const y = ry + ((i * 11 + t * 8) % rh); const px = rx + ((i * 17) % rw); R(x, px, y, 1, 1, '#e9eef5'); }
   }
-  function heart(x, px, py) { grid(x, ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], px, py, { r: '#f19aa8' }); }
-  A.heart = heart;
+  const heart = (x, px, py) => A.heart(x, px, py); // 하트 그림은 art-hd.js
   P.baby = (x, t, k) => {
     R(x, 0, 0, W, H, '#c9b8a8'); for (let px = 0; px < W; px += 10) R(x, px, 0, 1, 110, '#bba897');
     R(x, 0, 110, W, 40, '#9a7a5a'); R(x, 0, 110, W, 2, '#7a5a3a');
     // 아기 침대
     R(x, 20, 84, 56, 4, '#f3e6cf'); R(x, 20, 112, 56, 3, '#e0cfa8'); for (let px = 22; px < 76; px += 6) R(x, px, 88, 2, 24, '#f3e6cf');
     R(x, 18, 80, 4, 38, '#e0cfa8'); R(x, 74, 80, 4, 38, '#e0cfa8');
-    ell(x, 48, 104, 18, 6, '#a8c8e8'); disc(x, 38, 98, 5, '#f6d2b4'); R(x, 36, 98, 1, 1, '#2a2530'); R(x, 40, 98, 1, 1, '#2a2530');
+    A.put(x, A.babyHD(k >= 1), 32, 93);
     if (k >= 1) { // 콜록
       const p = (t * 1.5) % 1;
       for (let i = 0; i < 3; i++) { const a = 1 - ((p + i * 0.33) % 1); x.fillStyle = `rgba(150,150,160,${a * 0.7})`; disc(x, 52 + i * 8 + Math.round((1 - a) * 6), 82 - Math.round((1 - a) * 10), 2 + i, x.fillStyle); }
     }
     // 멀찍이 콩이
     catAt(x, 'kongi', k >= 2 ? 'sad' : 'open', 112, 92, 30);
-    if (k >= 1) x.drawImage(A.kidFront(false), 90, 106);
+    if (k >= 1) A.put(x, A.kidFront(false, 2), 80, 64);
   };
   P.leave = (x, t, k) => {
     nightSky(x, 0, 70); moon(x, 130, 18);
@@ -365,7 +268,7 @@
     const px = 100 + Math.min(20, t * 3);
     x.save(); x.globalAlpha = 0.95;
     const step = Math.floor(t * 4) % 2;
-    x.drawImage(A.catBack('#7a7f8b'), Math.round(px), 104 - step);
+    A.put(x, A.catBack('#8e939f'), px, 104 - step);
     x.restore();
     snow(x, t, 30, 0.7);
   };
@@ -384,7 +287,9 @@
     R(x, 40, 30, 62, 80, '#f8f4ea'); R(x, 40, 30, 62, 1, '#ffffff'); R(x, 100, 30, 2, 80, '#e0d8c8');
     R(x, 68, 28, 4, 4, '#c9ccd3');
     const c = A.cat('kongi', 'open');
-    x.drawImage(A.cached('posterCat', 32, 30, (q) => { q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(80,80,90,.45)'; q.fillRect(0, 0, 32, 30); }), 0, 6, 32, 20, 55, 48, 32, 20);
+    const pc = A.cached('posterCat', c.width, c.height, (q) => { q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(80,80,90,.45)'; q.fillRect(0, 0, c.width, c.height); });
+    pc.lw = 32; pc.lh = 30;
+    A.putPart(x, pc, 0, 6, 32, 20, 55, 48);
     for (let i = 0; i < 4; i++) R(x, 47, 78 + i * 6, 48 - (i % 2) * 10, 1, '#8a8296');
     for (const [px, py] of [[44, 104], [92, 104]]) for (let i = 0; i < 5; i++) R(x, px + i * 2, py, 1, 6, '#b8b0a8');
   };
@@ -395,7 +300,7 @@
     // 문
     const open = k >= 2;
     R(x, 92, 58, 40, 70, '#2a1d20');
-    if (open) { R(x, 95, 61, 34, 67, '#ffd98a'); R(x, 96, 62, 32, 66, '#fff0c0'); if (k >= 3) x.drawImage(A.silhouette(A.kidFront(false), '#7a5a40'), 104, 100); R(x, 95, 61, 6, 67, '#6a4434'); }
+    if (open) { R(x, 95, 61, 34, 67, '#ffd98a'); R(x, 96, 62, 32, 66, '#fff0c0'); if (k >= 3) A.put(x, A.silhouette(A.kidFront(false, 2), '#7a5a40'), 96, 77); R(x, 95, 61, 6, 67, '#6a4434'); }
     else { R(x, 95, 61, 34, 67, '#6a4434'); R(x, 124, 92, 3, 3, '#f2c94c'); }
     R(x, 108, 50, 8, 6, '#3b3540'); R(x, 110, 56, 4, 2, '#ffe9a8');
     A.bike(x, 30, 122);
@@ -406,19 +311,17 @@
     R(x, 0, 0, W, H, '#5a3a38');
     disc(x, 80, 80, 70, '#6a4642'); disc(x, 80, 80, 52, '#7a524a'); disc(x, 80, 80, 36, '#8a5e52');
     // 크게 그린 하루와 콩이
-    x.drawImage(A.kidFront(true), 0, 0, 16, 25, 48, 30, 64, 100);
-    const c = A.cat('kongi', k % 2 ? 'blink' : 'happy');
-    x.drawImage(c, 0, 6, 32, 20, 56, 82, 48, 30);
+    A.put(x, A.kidFront(true, 4), 48, 30);
+    A.putPart(x, A.cat('kongi', k % 2 ? 'blink' : 'happy'), 0, 6, 32, 20, 48, 78, 64, 40);
     for (let i = 0; i < 4; i++) { const p = ((t * 0.6 + i * 0.25) % 1); heart(x, 30 + i * 30, 70 - p * 50); }
   };
   P.mom = (x, t, k) => {
     R(x, 0, 0, W, H, '#ffd98a'); R(x, 0, 0, W, 8, '#e8b860');
     R(x, 0, 0, 20, H, '#6a4434'); R(x, 140, 0, 20, H, '#6a4434');
     R(x, 20, 126, 120, 24, '#c98b54');
-    x.drawImage(A.momFront(), 0, 0, 16, 29, 30, 38, 48, 87);
-    x.drawImage(A.kidFront(true), 0, 0, 16, 25, 84, 63, 40, 63);
-    const c = A.cat('kongi', 'happy');
-    x.drawImage(c, 0, 6, 32, 20, 86, 96, 36, 22);
+    A.put(x, A.momFront(3), 30, 38);
+    A.put(x, A.kidFront(true, 2.5), 84, 63);
+    A.putPart(x, A.cat('kongi', 'happy'), 0, 6, 32, 20, 88, 98, 32, 20);
   };
   P.end = (x, t, k) => {
     nightSky(x, 0, 60); moon(x, 132, 16);
@@ -426,7 +329,7 @@
     R(x, 0, 112, W, 38, '#2e2a3a');
     const st = { night: true, decor: ['lights', 'stove'], cats: { left: 'mochi', counter: 'kongi', right: 'cheese' }, eyes: { kongi: 'happy', mochi: 'blink', cheese: 'happy' }, bike: true };
     A.drawCart(x, st, t);
-    x.drawImage(A.cust('haru', 0), 80 - 15, 146 - 35);
+    A.put(x, A.cust('haru', 0), 80 - 15, 146 - 35);
     snow(x, t, 50);
   };
   P.tease2 = (x, t) => {
@@ -436,7 +339,7 @@
     // 이젤과 모찌 실루엣
     R(x, 70, 70, 30, 34, '#e9e0d0'); R(x, 72, 72, 26, 30, '#3a5fa0'); for (let i = 0; i < 8; i++) R(x, 74 + i * 3, 74 + (i * 7) % 24, 2, 2, '#f4ecc8');
     R(x, 84, 104, 2, 30, '#5a4a3a'); R(x, 72, 104, 2, 30, '#5a4a3a'); R(x, 96, 104, 2, 30, '#5a4a3a');
-    x.drawImage(A.silhouette(A.cat('mochi', 'blink'), '#0e0c1e'), 0, 6, 32, 24, 30, 106, 32, 24);
+    A.putPart(x, sil(A.cat('mochi', 'blink'), '#0e0c1e'), 0, 6, 32, 24, 30, 106);
     for (let i = 0; i < 4; i++) { R(x, 20 + i * 10, 140 - i * 2, 2, 2, '#7ea8f0'); R(x, 23 + i * 10, 139 - i * 2, 1, 1, '#7ea8f0'); }
   };
   P.tease3 = (x, t) => {
@@ -446,89 +349,21 @@
     R(x, 24, 56, 112, 60, '#7a4a2c'); R(x, 28, 60, 51, 52, '#f8f0dc'); R(x, 81, 60, 51, 52, '#f8f0dc'); R(x, 79, 60, 2, 52, '#c9b890');
     for (let i = 0; i < 6; i++) { R(x, 33, 68 + i * 7, 40 - (i % 3) * 8, 1, '#8a7a6a'); R(x, 86, 68 + i * 7, 38 - ((i + 1) % 3) * 9, 1, '#8a7a6a'); }
     R(x, 100, 96, 14, 10, '#e8a64a'); R(x, 104, 92, 2, 4, '#d9504a');
-    x.drawImage(A.silhouette(A.cat('cheese', 'open'), '#5a3a20'), 0, 6, 32, 24, 4, 112, 32, 24);
+    A.putPart(x, sil(A.cat('cheese', 'open'), '#5a3a20'), 0, 6, 32, 24, 4, 112);
   };
 
   // ── 리어카 (장면 + 이야기 그림에서 같이 씀) ─────────
   // st: { night, decor[], cats{left,counter,right}, eyes{}, theme, goldsign, bike, offsets{}, cos{} }
   A.CART = { x0: 18, x1: 142, top: 30, counterY: 91, bodyY: 95, catY: 72, catX: { left: 22, counter: 64, right: 106 } };
-  A.drawCartBack = function (x, st, t) {
-    const C = A.CART;
-    const has = (id) => st.decor && st.decor.includes(id);
-    // 기둥
-    R(x, C.x0 + 1, 44, 2, 48, '#7a4a2c'); R(x, C.x1 - 3, 44, 2, 48, '#7a4a2c');
-    // 차양
-    const big = has('awning');
-    const theme = st.theme;
-    let c1 = '#d9504a', c2 = '#f3e6cf';
-    if (big) { c1 = '#3f8a5a'; c2 = '#f3e6cf'; }
-    if (theme === 'xmas') { c1 = '#c0392b'; c2 = '#2f7a4a'; }
-    if (theme === 'starry') { c1 = '#2b3a6b'; c2 = '#3a4a85'; }
-    const ax0 = big ? C.x0 - 6 : C.x0 - 2, ax1 = big ? C.x1 + 6 : C.x1 + 2;
-    for (let px = ax0; px < ax1; px++) {
-      const k = Math.floor((px - ax0) / 8) % 2;
-      const col = k ? c2 : c1;
-      R(x, px, C.top, 1, 13, col);
-      const m = (px - ax0) % 8; if (m >= 1 && m <= 6) R(x, px, C.top + 13, 1, 1, col); if (m >= 2 && m <= 5) R(x, px, C.top + 14, 1, big ? 2 : 1, col);
-    }
-    R(x, ax0, C.top, ax1 - ax0, 1, '#3b2a2c'); R(x, ax0, C.top + 12, ax1 - ax0, 1, 'rgba(0,0,0,.18)');
-    for (let px = ax0 + 1; px < ax1 - 1; px += 3) R(x, px, C.top - 1, 2, 1, '#e9eef5');
-    if (theme === 'starry') for (let i = 0; i < 14; i++) R(x, ax0 + 4 + ((i * 37) % (ax1 - ax0 - 8)), C.top + 2 + ((i * 5) % 9), 1, 1, '#f4ecc8');
-    if (theme === 'xmas') for (let px = ax0; px < ax1; px += 4) { R(x, px, C.top + 15 + ((px / 4) % 2), 4, 1, '#2f7a4a'); }
-    // 간판 (글씨는 scene.js가 크게)
-    const gold = st.goldsign;
-    R(x, 58, 47, 44, 11, gold ? '#8a6a1e' : '#4a2c1c'); R(x, 59, 48, 42, 9, gold ? '#f2c94c' : '#f3e6cf');
-    if (gold) { R(x, 60, 48, 6, 1, '#fff6c8'); const sh = Math.floor((t * 20) % 60); if (sh < 40) R(x, 59 + sh, 48, 2, 9, 'rgba(255,255,255,.6)'); }
-    R(x, 64, 44, 1, 3, '#3b2a2c'); R(x, 95, 44, 1, 3, '#3b2a2c');
-    if (theme === 'xmas') { R(x, 92, 44, 8, 3, '#d9504a'); R(x, 98, 42, 3, 2, '#ffffff'); R(x, 92, 46, 9, 1, '#ffffff'); }
-    // 줄전구
-    if (has('lights') || theme === 'xmas') {
-      const cols = theme === 'xmas' ? ['#d9504a', '#3a8f58', '#f2c94c'] : ['#ffd25a', '#f19aa8', '#7ec8e3', '#a8e07a'];
-      for (let px = ax0 + 3, i = 0; px < ax1 - 2; px += 7, i++) {
-        const on = (i + Math.floor(t * 2)) % 3 !== 0;
-        A.bulb(x, px, C.top + 16 + (i % 2), on ? cols[i % cols.length] : '#5a5060');
-        if (on) { x.fillStyle = 'rgba(255,230,150,.10)'; x.fillRect(px - 2, C.top + 15, 6, 6); }
-      }
-    }
-    if (has('radio')) {
-      A.radio(x, C.x1 - 6, 62, t);
-      const p = (t * 0.7) % 1; grid(x, ['.oo', '.o.', 'oo.'], C.x1 - 2 + Math.round(p * 6), 56 - Math.round(p * 10), { o: `rgba(243,230,207,${1 - p})` });
-    }
-  };
-  A.drawCartFront = function (x, st, t) {
-    const C = A.CART;
-    // 조리대
-    R(x, C.x0 - 6, C.counterY, C.x1 - C.x0 + 12, 4, '#d39a64'); R(x, C.x0 - 6, C.counterY, C.x1 - C.x0 + 12, 1, '#e8b884'); R(x, C.x0 - 6, C.counterY + 4, C.x1 - C.x0 + 12, 1, '#4a2c1c');
-    // 몸통
-    R(x, C.x0, C.bodyY + 1, C.x1 - C.x0, 22, '#a8673d');
-    for (let px = C.x0 + 8; px < C.x1; px += 10) R(x, px, C.bodyY + 1, 1, 22, '#8f5533');
-    R(x, C.x0, C.bodyY + 22, C.x1 - C.x0, 2, '#6e3f24'); R(x, C.x0, C.bodyY + 1, 1, 23, '#4a2c1c'); R(x, C.x1 - 1, C.bodyY + 1, 1, 23, '#4a2c1c');
-    // 메뉴판
-    R(x, 50, C.bodyY + 4, 60, 15, '#4a2c1c'); R(x, 51, C.bodyY + 5, 58, 13, '#f3e6cf');
-    const menus = st.menus || ['pat'];
-    menus.forEach((id, i) => {
-      const m = NG.DATA.MENUS.find((q) => q.id === id);
-      x.drawImage(A.mini('done'), 53 + i * 11, C.bodyY + 7);
-      R(x, 55 + i * 11, C.bodyY + 8, 2, 2, m.fill);
-      R(x, 54 + i * 11, C.bodyY + 13, 6, 1, '#8a7a6a');
-    });
-    // 바퀴
-    disc(x, 36, 121, 9, '#2b2433'); disc(x, 36, 121, 7, '#4a4250'); disc(x, 36, 121, 5, '#2e2a3a');
-    const a = t * 2;
-    for (let i = 0; i < 4; i++) { const ang = a + (i * Math.PI) / 4; R(x, 36 + Math.round(Math.cos(ang) * 4), 121 + Math.round(Math.sin(ang) * 4), 1, 1, '#6a6276'); }
-    disc(x, 36, 121, 1, '#8a8296');
-    R(x, C.x1 - 14, C.bodyY + 24, 2, 8, '#4a2c1c');
-    R(x, C.x1, C.bodyY + 10, 10, 2, '#7a4a2c'); R(x, C.x1 + 8, C.bodyY + 10, 2, 4, '#4a2c1c');
-  };
+  // 리어카 그리기(drawCartBack·drawCartFront)는 art-hd.js에 있어요 (촘촘한 도트)
   // 이야기 그림에서 쓰는 간단한 리어카
   A.drawCart = function (x, st, t) {
     const C = A.CART;
     A.drawCartBack(x, st, t);
     for (const pos of ['left', 'counter', 'right']) {
       const id = st.cats[pos]; if (!id) continue;
-      const c = A.cat(id, (st.eyes && st.eyes[id]) || 'open');
       const y = C.catY - A.CAT_TOP;
-      x.drawImage(c, 0, 0, 32, C.counterY - y, C.catX[pos], y, 32, C.counterY - y);
+      A.putPart(x, A.cat(id, (st.eyes && st.eyes[id]) || 'open'), 0, 0, 32, C.counterY - y, C.catX[pos], y);
     }
     A.drawCartFront(x, st, t);
     if (st.decor.includes('stove')) A.stove(x, 2, 100, t);
@@ -585,15 +420,15 @@
     if (!c._url) c._url = c.toDataURL();
     return c._url;
   };
-  A.custIcon = (id, met) => A.toURL('ci:' + id + ':' + (met ? 1 : 0), 30, 36, (x) => {
+  A.custIcon = (id, met) => A.toURL('ci:' + id + ':' + (met ? 1 : 0), 30 * A.HD, 36 * A.HD, (x) => {
     const src = A.cust(id, 0);
-    if (met) x.drawImage(src, 0, 0);
-    else { x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a4458'; x.fillRect(0, 0, 30, 36); }
+    x.drawImage(src, 0, 0);
+    if (!met) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a4458'; x.fillRect(0, 0, src.width, src.height); }
   });
-  A.catIcon = (id, cos) => A.toURL('cat:' + id + ':' + (cos || ''), 32, 24, (x) => x.drawImage(A.cat(id, 'open', cos), 0, 0, 32, 24, 0, 0, 32, 24));
-  A.breadIcon = (fill, locked) => A.toURL('bread:' + fill + (locked ? ':l' : ''), 12, 6, (x) => {
+  A.catIcon = (id, cos) => A.toURL('cat:' + id + ':' + (cos || ''), 32 * A.HD, 28 * A.HD, (x) => { const c = A.cat(id, 'open', cos); x.drawImage(c, 0, 0, c.width, 28 * A.HD, 0, 0, c.width, 28 * A.HD); });
+  A.breadIcon = (fill, locked) => A.toURL('bread:' + fill + (locked ? ':l' : ''), 12 * A.HD, 6 * A.HD, (x) => {
     x.drawImage(A.fish(fill), 0, 0);
-    if (locked) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a4458'; x.fillRect(0, 0, 12, 6); }
+    if (locked) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a4458'; x.fillRect(0, 0, 12 * A.HD, 6 * A.HD); }
   });
   A.decorIcon = (id) => A.toURL('decor:' + id, 18, 18, (x) => {
     if (id === 'step') A.step(x, 2, 6);

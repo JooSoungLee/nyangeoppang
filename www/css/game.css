@@ -103,7 +103,7 @@ b { font-weight: 700; }
 .tip { margin: 8px 2px; font-size: 12px; color: var(--muted); line-height: 1.45; }
 h3.sub { margin: 14px 2px 6px; font-size: 13px; color: var(--yellow); }
 .catcard { display: flex; gap: 10px; padding: 9px; margin-bottom: 7px; background: var(--card); border: 2px solid var(--line); border-radius: 6px; }
-.portrait { width: 64px; height: 48px; flex: none; background: var(--dark); border-radius: 4px; }
+.portrait { width: 64px; height: 56px; flex: none; background: var(--dark); border-radius: 4px; }
 .cc-main { flex: 1; min-width: 0; line-height: 1.4; }
 .cc-main p { margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }

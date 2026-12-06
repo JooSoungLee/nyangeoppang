@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><style>body{margin:0;background:#3a282c}canvas{image-rendering:pixelated}</style></head><body>
+<!-- 새 그림 미리보기: node tools/art-preview.mjs 로 찍어요 -->
+<canvas id="c"></canvas>
+<script src="../www/js/util.js"></script>
+<script src="../www/js/data.js"></script>
+<script src="../www/js/art.js"></script>
+<script src="../www/js/art-hd.js"></script>
+<script>
+const A = NG.ART, cv = document.getElementById('c'), Z = 3;
+cv.width = 1000; cv.height = 1100;
+const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+x.fillStyle = '#4a3438'; x.fillRect(0, 0, cv.width, cv.height);
+const put = (img, px, py, s) => x.drawImage(img, px, py, img.width * s, img.height * s);
+const eyes = ['open', 'blink', 'happy', 'sad', 'tight', 'wide'];
+['kongi', 'mochi', 'cheese'].forEach((id, r) => eyes.forEach((e, c) => put(A.cat(id, e), 10 + c * 162, 10 + r * 128, 1.25)));
+['bell', 'scarf', 'beret', 'chefhat'].forEach((cos, c) => put(A.cat(c === 2 ? 'mochi' : c === 3 ? 'cheese' : 'kongi', 'open', cos), 10 + c * 162, 400, 1.25));
+['raw', 'light', 'golden', 'done'].forEach((s, c) => put(A.mini(s), 10 + c * 90, 560, 2.5));
+put(A.fish(), 400, 560, 2.5); put(A.fish('#7a3b2e'), 540, 560, 2.5); put(A.fish('#f3dc8a'), 680, 560, 2.5); put(A.mini('golden', '#c98bd9'), 820, 560, 2.5);
+[0, 1, 2, 3, 4].forEach((s, c) => put(A.mold(s), 10 + c * 110, 660, 2.5));
+['kongi', 'mochi', 'cheese'].forEach((id, c) => put(A.paw(id), 600 + c * 80, 670, 2.5));
+// 실제 크기(논리 1칸 = 화면 2.4px 정도)
+['kongi', 'mochi', 'cheese'].forEach((id, c) => x.drawImage(A.cat(id, 'open'), 10 + c * 90, 780, 77, 72));
+x.drawImage(A.mini('golden'), 300, 800, 17, 10); x.drawImage(A.mold(3), 330, 800, 22, 17);
+document.body.dataset.ready = 1;
+</script></body></html>

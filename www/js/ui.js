@@ -16,7 +16,7 @@
     choco: '학생 손님들이 줄을 서요.',
     pizza: '치즈가 몰래 개발한 신메뉴. 제일 비싸요.',
   };
-  const STAGE_TEXT = ['겁이 많아 손님이 오면 숨어요', '살짝 고개를 내밀어요', '혼자서 주문을 받아요 · 단골을 기억해요', '씩씩한 가게 얼굴 · 붕어빵 값 +5%'];
+  const STAGE_TEXT = ['손님 앞에서 얼굴이 빨개져 말을 더듬어요', '작은 목소리로 인사해요', '혼자서 주문을 받아요 · 단골을 기억해요', '씩씩한 가게 얼굴 · 붕어빵 값 +5%'];
 
   // ── 시작 ─────────────────────────────
   UI.init = function (g) {
@@ -73,7 +73,7 @@
     if (act === 'pos') {
       const [pos, cat] = id.split(':');
       G.setPos(s, rt, pos, cat); AU.fx('meow'); UI.dirty = true; game.save();
-      if (cat === 'kongi' && pos === 'counter' && s.courage.stage === 0) UI.toast('콩이가 주문대에 섰어요. 처음엔 숨어도 괜찮아요. 손님을 만날수록 용기가 생겨요.');
+      if (cat === 'kongi' && pos === 'counter' && s.courage.stage === 0) UI.toast('콩이가 주문대에 섰어요. 처음엔 더듬어도 괜찮아요. 손님을 만날수록 용기가 생겨요.');
       return true;
     }
     if (act === 'kongiCounter') { G.setPos(s, rt, 'counter', 'kongi'); AU.fx('meow'); UI.dirty = true; game.save(); UI.toast('콩이가 주문대에 섰어요! 이제 손님을 받을 때마다 저금통이 차요.'); return true; }
@@ -360,6 +360,7 @@
     const s = st(), now = NG.now();
     let h = `<div class="chap"><b>${esc(D.CHAPTERS[0].title)}</b><span>${esc(D.CHAPTERS[0].sub)}</span></div><ul class="vlist">`;
     h += `<li class="seen"><span>프롤로그 · 비 오는 밤</span><button class="btn sm ghost" data-replay="prologue">다시 보기</button></li>`;
+    h += `<li class="seen"><span>첫 장사 날</span><button class="btn sm ghost" data-replay="first">다시 보기</button></li>`;
     D.VISITS.forEach((v, i) => {
       if (G.visitDone(s, v.id)) h += `<li class="seen"><span>${i + 1}. ${esc(v.title)}</span><button class="btn sm ghost" data-replay="${v.id}">다시 보기</button></li>`;
       else if (i === s.story.visit) {

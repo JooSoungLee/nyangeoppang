@@ -69,6 +69,7 @@
   async function firstTime() {
     const s = game.s;
     await ST.play(D.PROLOGUE, { title: '프롤로그' });
+    await ST.play(D.FIRST_SHIFT, { title: '첫 장사 날' });
     s.story.prologue = true; s.story.lastVisitAt = NG.now(); s.story.haruDailyAt = NG.now(); s.lastSeen = NG.now();
     G.refreshDaily(s); s.attend.pending = 0; // 첫날 출석은 바로 줘요
     s.money += 300;
@@ -138,7 +139,7 @@
       else if (e.type === 'sad') AU.fx('sad');
       else if (e.type === 'gift') { const c = D.CUSTOMERS.find((x) => x.id === e.cust); AU.fx('gift'); UI.toast(`${c.name} 손님이 ${c.gift}${NG.josa(c.gift, '을', '를')} 두고 갔어요! (붕어빵 값 +1%)`, 'gift'); }
       else if (e.type === 'letter') { AU.fx('letter'); UI.toast('편지가 왔어요! 이야기책에서 읽어 보세요.', 'letter'); }
-      else if (e.type === 'stage') { AU.fx('stage'); UI.toast(e.stage === 1 ? '콩이가 용기를 냈어요! 이제 살짝 고개를 내밀어요.' : '콩이가 씩씩해졌어요! 붕어빵 값 +5%', 'star'); }
+      else if (e.type === 'stage') { AU.fx('stage'); UI.toast(e.stage === 1 ? '콩이가 용기를 냈어요! 이제 작은 목소리로 인사해요.' : '콩이가 씩씩해졌어요! 붕어빵 값 +5%', 'star'); }
       else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5); }
       else if (e.type === 'secret') { AU.fx('secret'); s.tut.newSecret = true; UI.toast(`비밀을 찾았어요! 「${D.SECRETS[e.key].title}」 (${e.part}/3)`, 'secret'); }
       else if (e.type === 'notebook') { AU.fx('ui'); }
@@ -186,7 +187,7 @@
     if (s.pos.counter === 'kongi') return;
     UI.modal(`<h2>콩이를 주문대에 세워 볼까요?</h2>
       <div class="dx-big"><img src="${NG.ART.catIcon('kongi')}" alt=""></div>
-      <p>콩이는 하루에게 들킬까 봐 겁이 나요. 그래도 손님을 만날수록 조금씩 용기가 생겨요.</p>
+      <p>콩이는 손님 앞에만 서면 얼굴이 빨개져서 말을 더듬어요. 그래도 손님을 만날수록 조금씩 용기가 생겨요.</p>
       <p>콩이가 <b>주문대</b>에서 손님을 받을 때마다 <b>저금통</b>이 차요. 다 차면 하루에게 빨간 자전거를 사 줄 수 있어요.</p>
       <button class="btn wide hot" data-close data-act-g="go">콩이를 주문대로</button>`, { onAct: (a) => a === 'go' && UI.act('kongiCounter') });
   }
@@ -226,6 +227,7 @@
   };
   game.replay = function (id) {
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
+    if (id === 'first') return ST.play(D.FIRST_SHIFT, { title: '첫 장사 날' });
     if (id === 'finale') return ST.play(D.FINALE, { music: 'finale', title: '빨간 자전거' });
     if (id === 'tease2') return ST.play(TEASE2, { title: '다음 이야기' });
     const v = D.VISITS.find((x) => x.id === id);
@@ -262,8 +264,9 @@
         G.tapMold(s, rt, h.i); AU.fx('tap');
         s.tut.taps = (s.tut.taps || 0) + 1;
       } else if (h.kind === 'cat') {
-        G.petCat(s, rt, h.id); S.pet(s, h.id); AU.fx('meow');
-        if (Math.random() < 0.35) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
+        const r = G.petCat(s, rt, h.id); S.pet(s, h.id, r); AU.fx('meow');
+        if (r && r.good) AU.fx('ui');
+        else if (Math.random() < 0.35) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
       } else if (h.kind === 'notebook') {
         G.tapNotebook(s, rt);
       } else if (h.kind === 'cust') {

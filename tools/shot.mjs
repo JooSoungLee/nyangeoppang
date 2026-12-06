@@ -31,6 +31,12 @@ for (let i = 0; i < 3; i++) { await tap('document.getElementById("story").click(
 await sleep(900);
 await shot('04-prologue-baby');
 await tap('NG.STORY.skip()');
+// 첫 장사 날: 손님 앞에서 얼굴이 빨개지는 장면까지 넘기고 찍기
+await sleep(500);
+for (let i = 0; i < 9; i++) { await tap('document.getElementById("story").click(); document.getElementById("story").click()'); await sleep(200); }
+await sleep(3000);
+await shot('04b-first-shift');
+await tap('NG.STORY.skip()');
 await sleep(2500);
 await shot('05-game-start');
 // 돈을 넣고 30초 돌려 보기
