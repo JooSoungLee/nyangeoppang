@@ -6,7 +6,7 @@
   const W = 160, H = 150;
   const S = (NG.SCENE = {
     panel: null, panelK: 0, act: null, stage: null, preview: null, tod: 'night',
-    floats: [], parts: [], bubbles: {}, fx: { kongiOff: 0, eatT: 0, happy: {}, haruBang: 0, hop: {}, upT: 0, upId: null }, custTalk: null,
+    line: null, parts: [], zoom: null, paws: [], tapNum: null, fx: { kongiOff: 0, eatT: 0, happy: {}, haruBang: 0, hop: {} },
     view: { top: 0, rows: 150 }, wantRows: 150,
   });
   const HD = A.HD;
@@ -14,6 +14,9 @@
   const L = low.getContext('2d');
   L.imageSmoothingEnabled = false;
   L.setTransform(HD, 0, 0, HD, 0, 0);
+  // 지글지글 풍선은 따로 그려서 글자(용기 막대) 위에 얹어요
+  const zoomCv = A.canvas(W * HD, H * HD), ZL = zoomCv.getContext('2d');
+  ZL.setTransform(HD, 0, 0, HD, 0, 0); ZL.imageSmoothingEnabled = false;
   const q4 = (v) => Math.round(v * HD) / HD; // 촘촘한 칸에 맞추기
   const LIFT = 5; // 고양이를 올려서 얼굴과 앞치마 윗부분까지 보이게 (앞발은 틀 위)
   // 이야기 속 무대(S.stage)가 있으면 그 자리 배치를 써요
@@ -47,10 +50,25 @@
     const r = cv.getBoundingClientRect();
     return { x: (lx / W) * r.width, y: ((ly - S.view.top) / S.view.rows) * r.height, w: r.width, h: r.height };
   };
-  S.catPos = (s, id) => { const p = where(s, id); return p ? { x: A.CART.catX[p] + 16, y: 66 } : null; };
+  // 새 알바 고양이 일자리: 라떼·까망은 창문 안, 나비는 오른쪽 나무 상자 위, 단추는 진열장 앞 길에서
+  const STATION = { latte: { win: 'left', sc: 0.5 }, kkamang: { win: 'right', sc: 0.44 }, nabi: { x: 143.5, y: 89, sc: 0.52 }, danchu: { x: 46, y: 128.5, sc: 0.55 } };
+  function stationAt(id) {
+    const st = STATION[id]; if (!st) return null;
+    if (st.win) { const [px, py, w, h] = A.WIN[st.win]; return { x: px + w / 2 - 16 * st.sc, y: py + h - 30 * st.sc + 4, sc: st.sc, clip: [px, py, w, h] }; }
+    return st;
+  }
+  // 장면에서 고양이 머리 위 자리 (말풍선·하트가 나오는 곳)
+  function anchor(s, id) {
+    const p = where(s, id); if (p) return { x: A.CART.catX[p] + 16, y: 62 };
+    if (!G.hired(s, id) || (S.stage && S.stage.pos)) return null;
+    const st = stationAt(id); return st ? { x: st.x + 16 * st.sc, y: st.y + 2 } : null;
+  }
+  S.catPos = (s, id) => { const a = anchor(s, id); return a ? { x: a.x, y: a.y + 4 } : null; };
+  const stationOn = (s) => !(S.stage && S.stage.pos) && !S.panel;
 
   // ── 배경 (시간대·테마마다 한 번만) ─────────────
-  function bgKey(s) { return [S.tod, theme(s), G.visitDone(s, 'v5') ? 1 : 0, s.story.chapterDone ? 1 : 0].join(':'); }
+  function bgKey(s) { return [S.tod, theme(s), G.visitDone(s, 'v5') ? 1 : 0, shopOf(s)].join(':'); }
+  const shopOf = (s) => (S.preview && S.preview.shop !== undefined ? S.preview.shop : s.shop || 0);
   function theme(s) { return (S.preview && S.preview.theme !== undefined) ? S.preview.theme : s.cos.equip.theme; }
   function drawBg(x, s) {
     const tod = S.tod, th = theme(s);
@@ -74,6 +92,12 @@
       if (d1 <= 25 && d2 > 16) { x.fillStyle = d1 > 21 || d2 < 19 ? '#e2d8a8' : '#f8f0cc'; x.fillRect(138 + q, 10 + y, 0.25, 0.25); }
     }
     if (tod === 'day') { R(x, 18, 8, 14, 3, '#eef4fa'); R(x, 22, 6, 8, 2, '#eef4fa'); R(x, 104, 14, 18, 3, '#eef4fa'); R(x, 109, 12, 9, 2, '#eef4fa'); }
+    // 가게 단계 2부터는 배경이 통째로 바뀌어요 (art-shop.js)
+    if (shopOf(s) >= 2) {
+      if (shopOf(s) < 6) { const roof = tod === 'day' ? '#6a7890' : tod === 'dusk' ? '#3e2e52' : '#1a1a34'; for (const [rx, rw, rh] of [[0, 30, 10], [28, 26, 6], [52, 40, 12], [90, 22, 8], [110, 30, 14], [138, 22, 9]]) R(x, rx, 40 - rh, rw, rh, roof); }
+      A.stageBg(x, shopOf(s), tod);
+      return;
+    }
     // 먼 지붕
     const roof = tod === 'day' ? '#6a7890' : tod === 'dusk' ? '#3e2e52' : '#1a1a34';
     for (const [rx, rw, rh] of [[0, 30, 10], [28, 26, 6], [52, 40, 12], [90, 22, 8], [110, 30, 14], [138, 22, 9]]) R(x, rx, 40 - rh, rw, rh, roof);
@@ -114,7 +138,6 @@
       x.fillStyle = '#e9eef5'; x.fillRect(q, 150 - h2, 0.25, h2);
       x.fillStyle = '#ffffff'; if (Math.sin(q * 3.3) > 0.7) x.fillRect(q, 150 - h2, 0.25, 0.25);
     }
-    if (s.story.chapterDone) A.bike(x, 118, 104); // 1장 뒤: 하루 자전거가 가게 옆에
   }
 
   // ── 한 장면 ─────────────────────────────
@@ -131,16 +154,18 @@
       if (m === 'peek') return 'wide';
       if (m === 'up') return 'happy';
     }
-    const seed = { kongi: 0.3, mochi: 1.7, cheese: 2.9 }[id];
+    const seed = { kongi: 0.3, mochi: 1.7, cheese: 2.9 }[id] ?? id.length * 0.77;
     return ((t + seed) % 3.7) < 0.13 ? 'blink' : 'open';
   }
   function cosOf(s, id) {
     if (S.preview && S.preview.cat === id) return S.preview.cos;
     return s.cos.equip[id];
   }
-  function moldPos(i) {
-    const kk = Math.floor(i / 2);
-    return i % 2 === 0 ? { x: 21 + kk * 9, y: 85 } : { x: 103 + kk * 9, y: 85 };
+  // 틀 자리: 굽는 고양이 앞에 차례로. 혼자일 땐 주문대 고양이 앞에 (1개는 가운데, 2개는 양쪽)
+  function moldPos(s, i) {
+    const bk = G.bakers({ pos: posOf(s) }), seat = bk[i % bk.length], kk = Math.floor(i / bk.length);
+    if (seat === 'counter') return D.eff.molds(s.lv.mold) > 1 ? { x: 69 + kk * 13, y: 85 } : { x: 75.5, y: 85 };
+    return seat === 'left' ? { x: 21 + kk * 9, y: 85 } : { x: 103 + kk * 9, y: 85 };
   }
   S.moldPos = moldPos;
 
@@ -156,8 +181,9 @@
     const th = theme(s);
     const decor = s.decor;
     const sign = (S.preview && S.preview.sign !== undefined) ? S.preview.sign : s.cos.equip.sign;
-    const st = { night: S.tod !== 'day', decor, theme: th, goldsign: sign === 'goldsign', menus: s.menus, noMenu: true };
+    const st = { night: S.tod !== 'day', decor, theme: th, goldsign: sign === 'goldsign', menus: s.menus, noMenu: true, shop: shopOf(s), signTier: D.upLook('sign', s.lv.sign).tier };
     A.drawCartBack(L, st, t);
+    if (stationOn(s)) drawStations(s, rt, t, 'back');
 
     // 고양이
     const tgt = { hide: 13, peek: 7, up: -2, normal: 0, fluster: 1.5, shy: 1, sad: 1 };
@@ -167,9 +193,10 @@
     for (const f in S.fx.hop) if (S.fx.hop[f] > 0) S.fx.hop[f] -= dt;
     const fever = !S.panel && s.fever && s.fever.until > NG.now();
     if (S.fx.eatT > 0) S.fx.eatT -= dt;
-    const PS = posOf(s), asleep = mochiAsleep(rt);
+    const PS = posOf(s), asleep = mochiAsleep(rt), solo = !PS.left && !PS.right;
     for (const pos of ['left', 'counter', 'right']) {
       const id = PS[pos];
+      if (!id) continue; // 빈자리
       let off = 0, dx = 0;
       if (id === 'kongi') {
         off = q4(S.fx.kongiOff) - (G.has(s, 'step') && kMood === 'normal' ? 1 : 0);
@@ -185,10 +212,11 @@
       const y = C.catY - A.CAT_TOP - LIFT + off;
       const hgt = C.counterY - y;
       if (hgt > 0) A.putPart(L, img, 0, 0, 32, hgt, C.catX[pos] + dx, y);
-      // 굽는 앞발
-      if (pos !== 'counter' && !(id === 'mochi' && asleep)) {
+      // 굽는 앞발 (혼자일 땐 주문대에서도 구워요. 얼어붙으면 앞발도 멈춰요)
+      if ((pos !== 'counter' || solo) && !(id === 'mochi' && asleep)) {
         const sp = id === 'mochi' ? 5 : id === 'kongi' ? 2.5 : 3.5;
-        const ph = Math.floor(t * sp) % 2;
+        const frozen = id === 'kongi' && (kMood === 'fluster' || kMood === 'shy' || kMood === 'hide');
+        const ph = frozen ? 0 : Math.floor(t * sp) % 2;
         A.put(L, A.paw(id), C.catX[pos] + 6, 86 - (ph ? 1.5 : 0)); A.put(L, A.paw(id), C.catX[pos] + 20, 86 - (ph ? 0 : 1.5));
       }
       if (id === 'mochi' && asleep) { // 잠든 모찌 앞발 끝이 파래요 (비밀)
@@ -201,20 +229,27 @@
     // 메뉴판은 왼쪽, 가운데는 진열장
     drawMenuBoard(L, s);
     drawCase(L, s, rt, t);
-    // 붕어빵 틀
+    // 반죽 그릇 (반죽 레벨마다 생김새: 나무 주걱 → 항아리 → 전동 반죽기 → 황금 반죽기)
+    drawDough(L, D.upLook('dough', s.lv.dough).tier, t);
+    // 붕어빵 틀 (틀 생김새: 무쇠 → 구리 → 황금) · 불꽃 (화로 생김새: 연탄 → 숯불 → 무쇠 → 푸른 불꽃 → 용암)
     const heatN = 1 + Math.min(3, Math.floor(s.lv.heat / 5));
+    const moldTier = D.upLook('mold', s.lv.mold).tier, heatTier = D.upLook('heat', s.lv.heat).tier;
+    const FLAME = [['#e0583c', '#ffd25a'], ['#f07a2a', '#ffe08a'], ['#e0583c', '#fff3b0'], ['#3a8ad8', '#bfe8ff'], ['#c03aa0', '#ffb0e0']][heatTier];
     rt.molds.forEach((m, i) => {
-      const p = moldPos(i);
+      const p = moldPos(s, i);
       // 무쇠 붕어빵 틀: 반죽(하양) → 노릇 → 황금색으로 익어요
       const q = NG.clamp(m.p, 0, 1);
       const stage = q < 0.3 ? 1 : q < 0.6 ? 2 : q < 0.92 ? 3 : 4;
       L.fillStyle = 'rgba(10,8,14,.45)'; L.fillRect(p.x + 0.5, p.y + 6.5, 8.5, 1);
-      A.put(L, A.mold(stage), p.x, p.y);
+      A.put(L, A.mold(stage, moldTier), p.x, p.y);
+      if (moldTier === 2 && Math.floor(t * 2 + i) % 7 === 0) { L.fillStyle = '#ffffff'; L.fillRect(p.x + 1 + ((t * 9 + i * 3) % 7), p.y + 1, 0.5, 0.5); }
       // 틀 밑에서 날름거리는 불꽃 (불 세기가 오르면 늘어요)
       for (let f = 0; f < heatN; f++) {
         const fx2 = p.x + 1.5 + (f + 0.5) * (6 / heatN), fl = 1 + 0.75 * ((Math.sin(t * 17 + i * 2.1 + f * 1.7) + 1) / 2) + (fever ? 0.5 : 0);
-        L.fillStyle = '#e0583c'; L.fillRect(q4(fx2 - 0.5), q4(p.y + 7.5 - fl), 1, fl);
-        L.fillStyle = '#ffd25a'; L.fillRect(q4(fx2 - 0.25), q4(p.y + 7.5 - fl * 0.55), 0.5, fl * 0.55);
+        const fl2 = fl * (heatTier >= 2 ? 1.25 : 1);
+        L.fillStyle = FLAME[0]; L.fillRect(q4(fx2 - 0.5), q4(p.y + 7.5 - fl2), 1, fl2);
+        L.fillStyle = FLAME[1]; L.fillRect(q4(fx2 - 0.25), q4(p.y + 7.5 - fl2 * 0.55), 0.5, fl2 * 0.55);
+        if (heatTier >= 1 && Math.random() < dt * 1.5) S.parts.push({ kind: 'spark', x: fx2, y: p.y + 6, vy: -10, vx: NG.rand(-3, 3), t: 0, life: 0.5 });
       }
       // 굽는 정도 막대: 다 구워지면 반짝 (진열장이 꽉 차면 기다려요)
       const done = m.p >= 1;
@@ -231,13 +266,16 @@
     if (rt.molds.length) { R(L, 18, 91, 3, 1, '#7a4a2c'); }
     // 꾸미기
     if (G.has(s, 'plate')) A.plate(L, 98, 86);
-    if (G.has(s, 'cushion')) { const mp = where(s, 'mochi'); R(L, C.catX[mp] + 25, C.counterY - 3, 6, 3, '#f19aa8'); R(L, C.catX[mp] + 25, C.counterY - 3, 6, 1, '#f6b9c2'); R(L, C.catX[mp] + 30, C.counterY, 1, 2, '#f2c94c'); }
+    if (G.has(s, 'cushion') && where(s, 'mochi')) { const mp = where(s, 'mochi'); R(L, C.catX[mp] + 25, C.counterY - 3, 6, 3, '#f19aa8'); R(L, C.catX[mp] + 25, C.counterY - 3, 6, 1, '#f6b9c2'); R(L, C.catX[mp] + 30, C.counterY, 1, 2, '#f2c94c'); }
     if (rt.notebook) {
       R(L, 58, 86, 6, 5, '#7a4a2c'); R(L, 59, 87, 4, 3, '#f3e6cf'); R(L, 61, 87, 1, 3, '#a8673d');
       if (Math.floor(t * 3) % 2) { R(L, 57, 84, 1, 1, '#fff6d6'); R(L, 65, 85, 1, 1, '#fff6d6'); }
     }
     if (G.has(s, 'stove')) A.stove(L, 2, 100, t);
     if (th === 'xmas') A.tree(L, 152, 112, t);
+    // 리어카 옆 빨간 자전거: 부품을 살 때마다 조립돼요 (1장 뒤엔 리본 단 하루 자전거)
+    if (!S.panel) { if (s.story.chapterDone) A.bike(L, -1, 142); else A.bikeBuildAt(L, s.bike || 0, -2, 126); }
+    if (stationOn(s)) drawStations(s, rt, t, 'front');
 
     // 손님 (뒤에 선 사람부터)
     const cs = rt.customers.slice().sort((a, b) => b.x - a.x);
@@ -270,14 +308,20 @@
       const kp = where(s, 'kongi');
       A.grid(L, ['.o.', 'owo', 'owo', 'owo', '.o.', 'owo', '.o.'], C.catX[kp] + 15, 60 + Math.round(S.fx.kongiOff), { o: '#2a2530', w: '#ffffff' });
     }
+    // 틀을 누르면: 앞발 도장 + 지글지글 굽는 붕어빵을 잠깐 크게
+    drawPaws(L, s, dt);
+    ZL.clearRect(0, 0, W, H);
+    drawZoom(ZL, s, rt, t, dt);
     // 입자
     for (const p of S.parts) {
+      if (p.g) p.vy += p.g * dt;
       p.t += dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
       const a = 1 - p.t / p.life;
       if (p.kind === 'heart') { L.globalAlpha = Math.max(0, a); A.heart(L, q4(p.x), q4(p.y)); L.globalAlpha = 1; }
       else if (p.kind === 'z') { L.globalAlpha = Math.max(0, a); A.grid(L, ['ooo', '..o', '.o.', 'ooo'], Math.round(p.x), Math.round(p.y), { o: '#e9eef5' }); L.globalAlpha = 1; }
       else if (p.kind === 'spark') { R(L, p.x, p.y, 1, 1, `rgba(255,240,180,${Math.max(0, a)})`); }
       else if (p.kind === 'puff') { const al = Math.max(0, a) * 0.9, gr = 1 + p.t * 1.2; L.fillStyle = `rgba(255,255,255,${al})`; L.fillRect(q4(p.x - gr / 2), q4(p.y), q4(gr * 1.5), 1); L.fillRect(q4(p.x - gr / 4), q4(p.y - 0.75), q4(gr), 0.75); }
+      else if (p.kind === 'note') { L.globalAlpha = Math.max(0, a); A.grid(L, ['..oo', '..o.', '..o.', 'ooo.', 'oo..'], Math.round(p.x), Math.round(p.y), { o: '#fff3b0' }); L.globalAlpha = 1; }
       else if (p.kind === 'coin') { R(L, p.x, p.y, 2, 2, '#f2c94c'); R(L, p.x, p.y, 1, 1, '#fff3b0'); }
       else if (p.kind === 'bread') { const k2 = NG.clamp(p.t / p.life, 0, 1); const bx = NG.lerp(p.x0, p.x1, k2), by = NG.lerp(p.y0, p.y1, k2) - Math.sin(k2 * Math.PI) * 8; A.put(L, A.mini('golden'), q4(bx), q4(by)); }
     }
@@ -287,10 +331,56 @@
     if (fever && Math.random() < 0.5) S.parts.push({ kind: 'spark', x: 20 + Math.random() * 120, y: 62 + Math.random() * 30, vy: -8, t: 0, life: 0.7 });
     if (rushing && Math.random() < 0.4) S.parts.push({ kind: 'spark', x: Math.random() * W, y: 100 + Math.random() * 45, vy: -10, t: 0, life: 0.8 });
     // 잠든 모찌 zZ
-    if (asleep && Math.random() < dt * 0.8) { const mp = where(s, 'mochi'); S.parts.push({ kind: 'z', x: C.catX[mp] + 24, y: 70, vx: 3, vy: -6, t: 0, life: 2.2 }); }
-    A.snow(L, t, 46, 0.8);
+    if (asleep && where(s, 'mochi') && Math.random() < dt * 0.8) { const mp = where(s, 'mochi'); S.parts.push({ kind: 'z', x: C.catX[mp] + 24, y: 70, vx: 3, vy: -6, t: 0, life: 2.2 }); }
+    if (!A.noSnow(shopOf(s))) A.snow(L, t, 46, 0.8);
     present(s, t, rt);
   };
+  // 새 알바 고양이 그리기. back: 창문 안 (라떼·까망), front: 나무 상자 위 나비, 길에 선 단추
+  function drawStations(s, rt, t, layer) {
+    for (const id of s.hired) {
+      const st = stationAt(id); if (!st) continue;
+      if ((layer === 'back') !== !!st.clip) continue;
+      let off = 0;
+      if (S.fx.hop[id] > 0) off -= q4(Math.sin((1 - S.fx.hop[id] / 0.35) * Math.PI) * 1.5);
+      const img = A.cat(id, catEyes(id, t, s, rt));
+      if (st.clip) {
+        const [px, py, w, h] = st.clip;
+        L.save(); L.beginPath(); L.rect(px, py, w, h); L.clip();
+        A.put(L, img, q4(st.x), q4(st.y + off), st.sc);
+        if (id === 'latte') { // 반죽 그릇을 젓는 라떼
+          L.fillStyle = '#c9ccd3'; L.fillRect(px + w / 2 - 3.5, py + h - 3, 7, 3); L.fillStyle = '#f3e6cf'; L.fillRect(px + w / 2 - 3, py + h - 3.5, 6, 1);
+          const k = Math.sin(t * 6) * 1.2; L.fillStyle = '#a8673d'; L.fillRect(px + w / 2 + k, py + h - 7, 0.6, 4);
+        } else { // 봉투 접는 까망
+          L.fillStyle = '#c9a06a'; L.fillRect(px + w - 5.5, py + h - 6, 4, 6); L.fillStyle = '#a8804a'; L.fillRect(px + w - 5.5, py + h - 6, 4, 0.75);
+          L.fillStyle = '#e8c890'; L.fillRect(px + 1.5, py + h - 2 - (Math.floor(t * 2) % 2), 5, 1);
+        }
+        L.restore();
+        continue;
+      }
+      if (id === 'nabi') { // 나무 상자 + 노래
+        R(L, 144, 104, 16, 8, '#8a5533'); L.fillStyle = '#a8673d'; L.fillRect(144, 104, 16, 0.75); L.fillStyle = '#6e3f24'; L.fillRect(144, 107.75, 16, 0.5); L.fillRect(151.75, 104, 0.5, 8);
+        if (Math.random() < 0.012) S.parts.push({ kind: 'note', x: st.x + 4, y: st.y + 2, vx: -5, vy: -7, t: 0, life: 1.8 });
+      }
+      A.put(L, img, q4(st.x), q4(st.y + off), st.sc);
+      if (id === 'danchu') { // 붕어빵 쟁반
+        const ty = st.y + 20 * st.sc + off;
+        L.fillStyle = '#8a8f9a'; L.fillRect(st.x + 1, ty + 1.75, 15.5, 0.75); L.fillStyle = '#d8dbe2'; L.fillRect(st.x + 0.5, ty + 1.25, 16.5, 0.75);
+        for (let i = 0; i < 2; i++) A.put(L, A.mini('golden'), st.x + 2 + i * 7, ty - 2.5);
+      }
+    }
+  }
+  // 반죽 그릇 (리어카 왼쪽 끝 조리대 위)
+  function drawDough(x, tier, t) {
+    if (tier === 0) { R(x, 13, 87, 5, 4, '#e8eef0'); x.fillStyle = '#f3e6cf'; x.fillRect(13.5, 86.5, 4, 1); x.fillStyle = '#a8673d'; x.fillRect(16, 82, 0.75, 6); x.fillStyle = '#c98b54'; x.fillRect(15.6, 81, 1.5, 2); return; }
+    if (tier === 1) { x.fillStyle = '#5a341e'; x.fillRect(12.5, 84, 6, 7); x.fillStyle = '#8a5533'; x.fillRect(13, 84.5, 5, 6); x.fillStyle = '#a8673d'; x.fillRect(13, 84.5, 1, 6); x.fillStyle = '#3b2418'; x.fillRect(12, 83.5, 7, 1); x.fillStyle = '#f3e6cf'; x.fillRect(13, 83, 5, 0.75); return; }
+    const gold = tier >= 3;
+    const b = gold ? ['#f2c94c', '#fff0a0', '#c99a2e'] : ['#c9ccd3', '#eef0f4', '#8a8f9a'];
+    x.fillStyle = b[2]; x.fillRect(12.5, 89.5, 6, 1.5); x.fillRect(16.5, 80, 2, 10);
+    x.fillStyle = b[0]; x.fillRect(13, 80, 5.5, 2.5); x.fillStyle = b[1]; x.fillRect(13, 80, 5.5, 0.6);
+    x.fillStyle = '#e8eef0'; x.fillRect(12.5, 85.5, 4, 4); x.fillStyle = '#f3e6cf'; x.fillRect(13, 85, 3, 1);
+    const k = Math.floor(t * 8) % 2; x.fillStyle = b[2]; x.fillRect(14 + k * 0.5, 82.5, 0.5, 3.5);
+    if (gold && Math.floor(t * 3) % 4 === 0) { x.fillStyle = '#ffffff'; x.fillRect(14, 80.5, 0.5, 0.5); }
+  }
 
   function orderBubble(cx, menu) {
     const bx = Math.round(cx) + 3, by = 104;
@@ -311,8 +401,10 @@
   function drawCase(x, s, rt, t) {
     const C = A.CART;
     const x0 = 64, y0 = C.bodyY + 2, w = 36, h = 18;
-    A.caseHD(x, x0, y0, w, h, S.tod === 'day', t);
-    const cap = D.eff.trayCap(s.lv.tray);
+    const caseTier = D.upLook('tray', s.lv.tray).tier;
+    A.caseHD(x, x0, y0, w, h, S.tod === 'day', t, caseTier);
+    if (caseTier === 2 && Math.floor(t * 3) % 5 === 0) { x.fillStyle = '#ffffff'; x.fillRect(x0 + ((t * 20) % w), y0, 0.75, 0.75); }
+    const cap = G.trayCap(s);
     const n = Math.min(s.tray, 15);
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / 5), col = i % 5;
@@ -320,6 +412,54 @@
     }
     A.caseGlassHD(x, x0, y0, w, h);
     S.caseFull = s.tray >= cap;
+  }
+
+  // ── 틀 누르기 손맛 ─────────────────
+  // 앞발 힘 생김새: 말랑(분홍) → 꾹꾹(주황) → 번개(노랑, 불똥) → 황금(금빛, 반짝)
+  const PAW_C = ['#ffb3c6', '#ff9a4a', '#ffe14d', '#f2c94c'];
+  function disc(L, cx, cy, r, col) {
+    L.fillStyle = col;
+    for (let y = -r; y <= r; y += 0.25) { const w = Math.sqrt(Math.max(0, r * r - y * y)); L.fillRect(q4(cx - w), q4(cy + y), q4(w * 2), 0.25); }
+  }
+  function drawPaws(L, s, dt) {
+    for (const pw of S.paws) {
+      pw.t += dt;
+      const p = moldPos(s, pw.i);
+      L.globalAlpha = NG.clamp(1 - pw.t / pw.life, 0, 1);
+      A.grid(L, ['o.o.o', '.....', '.ooo.', '.ooo.'], Math.round(p.x + 2), Math.round(p.y + 1), { o: PAW_C[pw.tier] });
+      L.globalAlpha = 1;
+    }
+    S.paws = S.paws.filter((pw) => pw.t < pw.life);
+  }
+  function drawZoom(L, s, rt, t, dt) {
+    const z = S.zoom; if (!z) return;
+    z.t += dt;
+    const m = rt.molds[z.i];
+    if (z.t >= z.life || !m) { S.zoom = null; return; }
+    const p = moldPos(s, z.i), q = NG.clamp(m.p, 0, 1), stage = q < 0.3 ? 1 : q < 0.6 ? 2 : q < 0.92 ? 3 : 4;
+    const k = z.t / z.life, pop = k < 0.12 ? 0.55 + 0.45 * (k / 0.12) : 1 + 0.06 * Math.max(0, 1 - z.t * 8);
+    const tier = D.upLook('paw', s.lv.paw).tier, ring = PAW_C[tier];
+    const cx = NG.clamp(p.x + 4.5, 16, W - 16), cy = p.y - 17, rad = 14 * pop;
+    L.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+    // 말풍선 꼬리 + 둥근 창
+    L.fillStyle = ring; L.fillRect(q4(p.x + 3.5), q4(cy + rad - 0.5), 2, 2.5); L.fillRect(q4(p.x + 4), q4(cy + rad + 2), 1, 1);
+    disc(L, cx, cy, rad + 1, ring); disc(L, cx, cy, rad, '#2e2228');
+    disc(L, cx, cy + 1.5, rad * 0.7, 'rgba(255,140,60,.18)'); // 불빛
+    // 틀 속 붕어빵을 크게 (부들부들 떨려요)
+    const sc = 2.75 * pop, img = A.mold(stage, D.upLook('mold', s.lv.mold).tier);
+    A.put(L, img, q4(cx - 4.5 * sc + Math.sin(t * 47) * 0.2), q4(cy - 3.5 * sc), sc);
+    // 지글지글: 기름 거품이 톡톡 터지고 김이 올라와요
+    for (let j = 0; j < 7; j++) {
+      const ph = (t * 2.7 + j * 0.173) % 1, bx = cx - 9 + ((j * 37) % 18), by = cy - 4 + ((j * 23) % 9);
+      const r = 0.25 + ph * 0.75;
+      L.fillStyle = `rgba(255,250,228,${0.9 * (1 - ph)})`; L.fillRect(q4(bx), q4(by - ph * 1.5), q4(r), q4(r));
+    }
+    for (let j = 0; j < 3; j++) {
+      const ph = (t * 1.5 + j * 0.33) % 1;
+      L.fillStyle = `rgba(245,245,250,${0.65 * (1 - ph)})`; L.fillRect(q4(cx - 5 + j * 5 + Math.sin(t * 6 + j) * 0.75), q4(cy - 8 - ph * 5), 0.75, 1.75);
+    }
+    if (stage === 4 && Math.floor(t * 8) % 2) { L.fillStyle = '#ffffff'; L.fillRect(q4(cx + 7), q4(cy - 5), 0.75, 0.75); L.fillRect(q4(cx - 8), q4(cy + 3), 0.5, 0.5); }
+    L.globalAlpha = 1;
   }
 
   // ── 화면에 옮기고 글씨 쓰기 ─────────────────
@@ -330,16 +470,75 @@
     if (stroke) { X.lineJoin = 'round'; X.lineWidth = Math.max(2, px * dpr * 0.28); X.strokeStyle = stroke; X.strokeText(str, x, y); }
     X.fillStyle = fill; X.fillText(str, x, y);
   }
+  // 간판을 가리지 않게: 글자 상자(장면 좌표)가 간판에 겹치면 가까운 옆으로 비켜요
+  function dodge(x0, y0, w, h) {
+    const R = A.CART.sign;
+    if (R && x0 < R.x1 && x0 + w > R.x0 && y0 < R.y1 && y0 + h > R.y0) {
+      const left = R.x0 - 1 - w, right = R.x1 + 1;
+      const goLeft = x0 + w / 2 <= (R.x0 + R.x1) / 2;
+      x0 = goLeft ? (left >= 1 ? left : right) : right + w <= W - 1 ? right : left;
+    }
+    return NG.clamp(x0, 1, W - 1 - w);
+  }
+  // 말풍선: 꼬리 끝(lx, ly)이 말하는 쪽. 상자가 비켜나도 꼬리는 말하는 쪽을 가리켜요
   function bubble(str, lx, ly, px, bg, ink) {
     X.font = `${Math.round(px * dpr)}px Galmuri11, 'Malgun Gothic', sans-serif`;
-    const tw = X.measureText(str).width, pad = 6 * dpr;
+    const tw = X.measureText(str).width, pad = 6 * dpr, tail = 6 * dpr;
     const bw = tw + pad * 2, bh = px * dpr + pad * 1.4;
-    let bx = lx * k - bw / 2; const by = (ly - S.view.top) * k - bh;
-    bx = NG.clamp(bx, 4 * dpr, cv.width - bw - 4 * dpr);
+    const bx = dodge(lx - bw / k / 2, ly - (tail + bh) / k, bw / k, bh / k) * k;
+    // 간판 옆으로 비켜났으면: 상자를 고양이 머리 높이까지 내리고, 꼬리는 말하는 고양이 귀 쪽으로
+    const side = lx * k < bx + 9 * dpr ? -1 : lx * k > bx + bw - 9 * dpr ? 1 : 0;
+    const by = (ly - S.view.top) * k - bh - (side ? 0 : tail);
     X.fillStyle = bg || 'rgba(255,255,255,.96)'; X.strokeStyle = ink || '#2a2530'; X.lineWidth = 2 * dpr;
     rrect(bx, by, bw, bh, 6 * dpr); X.fill(); X.stroke();
-    X.beginPath(); X.moveTo(lx * k - 4 * dpr, by + bh - 1); X.lineTo(lx * k, by + bh + 6 * dpr); X.lineTo(lx * k + 4 * dpr, by + bh - 1); X.fill();
+    const base = NG.clamp(lx * k, bx + 9 * dpr, bx + bw - 9 * dpr);
+    const tip = side ? lx * k - side * 8 * k : base, ty = by + bh + (side ? 4 * k : tail);
+    X.beginPath(); X.moveTo(base - 4 * dpr, by + bh - 1.5 * dpr); X.lineTo(tip, ty); X.lineTo(base + 4 * dpr, by + bh - 1.5 * dpr); X.fill();
+    X.beginPath(); X.moveTo(base - 4 * dpr, by + bh); X.lineTo(tip, ty); X.lineTo(base + 4 * dpr, by + bh); X.stroke();
     X.fillStyle = ink || '#2a2530'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(str, bx + pad, by + bh / 2);
+  }
+  // 장면 위쪽, 간판 위 빈자리의 가운데 (큰 글자 자리)
+  function bandY(hl) {
+    const R = A.CART.sign, top = S.view.top;
+    return Math.max(top + hl / 2 + 1, Math.min((top + R.y0) / 2, R.y0 - hl / 2 - 1));
+  }
+  // 장면 글자 한 칸 그리기
+  function drawLine(s, rt, L) {
+    X.globalAlpha = NG.clamp((1 - L.t / L.life) * 3, 0, 1); // 끝에 살짝 사라져요
+    if (L.kind === 'big') {
+      txt(L.text, 80, bandY((L.size * dpr) / k) - Math.min(L.t, 0.6) * 3, L.size, L.color, L.stroke || '#2a2530');
+    } else if (L.kind === 'say') {
+      const a = anchor(s, L.cat);
+      if (a) bubble(L.text, a.x, a.y, 10);
+    } else if (L.kind === 'cust') {
+      const c = rt.customers.find((q) => q.id === L.id);
+      if (c) bubble(L.text, c.x, 112, 10); else L.t = L.life;
+    } else {
+      let x = L.x;
+      if (L.cat) { const a = anchor(s, L.cat); if (a) x = a.x; }
+      const y = L.y - L.t * L.rise;
+      X.font = `${Math.round(L.size * dpr)}px Galmuri11, 'Malgun Gothic', sans-serif`;
+      const w = X.measureText(L.text).width / k + 2, hl = (L.size * dpr) / k;
+      txt(L.text, dodge(x - w / 2, y - hl / 2, w, hl) + w / 2, y, L.size, L.color, '#2a2530');
+    }
+    X.globalAlpha = 1;
+  }
+  // 콩이 머리 위 용기 막대 (언제나). 단계 사이에서 얼마나 왔는지
+  function courageBar(s) {
+    if (S.stage || (NG.STORY && NG.STORY.playing)) return;
+    const kp = where(s, 'kongi'); if (!kp) return;
+    const c = s.courage, T = [0, D.COURAGE.stage1, D.COURAGE.stage2, D.COURAGE.stage3];
+    const f = c.stage >= 3 || c.ready ? 1 : NG.clamp((c.meets - T[c.stage]) / (T[c.stage + 1] - T[c.stage]), 0, 1);
+    const cx = A.CART.catX[kp] + 16, yc = (65.6 + S.fx.kongiOff - S.view.top) * k;
+    X.font = `${Math.round(8 * dpr)}px Galmuri9, Galmuri11, sans-serif`;
+    const label = `용기 ${c.stage}`;
+    const tw = X.measureText(label).width, bw = 12 * k, bh = Math.max(3 * dpr, 1.4 * k), gap = 3 * dpr, px = 4 * dpr, py = 3 * dpr;
+    const total = tw + gap + bw, x0 = cx * k - total / 2;
+    X.fillStyle = 'rgba(20,16,30,.78)'; rrect(x0 - px, yc - bh / 2 - py, total + px * 2, bh + py * 2, 4 * dpr); X.fill();
+    X.fillStyle = '#f3e6cf'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(label, x0, yc + 0.5 * dpr);
+    const bx = x0 + tw + gap;
+    X.fillStyle = '#3e3850'; X.fillRect(bx, yc - bh / 2, bw, bh);
+    X.fillStyle = c.ready ? '#ffd25a' : '#9be38a'; X.fillRect(bx, yc - bh / 2, bw * f, bh);
   }
   function rrect(x, y, w, h, r) { X.beginPath(); X.moveTo(x + r, y); X.arcTo(x + w, y, x + w, y + h, r); X.arcTo(x + w, y + h, x, y + h, r); X.arcTo(x, y + h, x, y, r); X.arcTo(x, y, x + w, y, r); X.closePath(); }
 
@@ -356,61 +555,69 @@
     const C = A.CART;
     // 간판
     const gold = (S.preview && S.preview.sign !== undefined ? S.preview.sign : s.cos.equip.sign) === 'goldsign';
-    txt('냥어빵', 80, 52.5, 11, gold ? '#7a4a10' : '#a83a3a');
+    const sTier = D.upLook('sign', s.lv.sign).tier;
+    if (gold) txt('냥어빵', 80, 52.5, 11, '#7a4a10');
+    else if (sTier === 1) txt('냥어빵', 80, 52.5, 11, '#ffe0f2', '#ff4fa3');
+    else if (sTier >= 2) txt('냥어빵', 80, 52.5, 11, sTier === 3 ? `hsl(${Math.floor(t * 90) % 360},90%,70%)` : '#ffd25a', '#2a2530');
+    else txt('냥어빵', 80, 52.5, 11, '#a83a3a');
     if (S.caseFull && rt.molds.length) txt('가득!', 82, C.bodyY + 1, 9, '#fff3b0', '#2a2530');
-    // 떠오르는 글씨
-    for (const f of S.floats) {
-      f.t += 1 / 60;
-      const a = 1 - f.t / f.life; if (a <= 0) continue;
-      X.globalAlpha = Math.min(1, a * 1.5);
-      txt(f.text, f.x, f.y - f.t * f.rise, f.size || 10, f.color || '#fff3b0', '#2a2530');
-      X.globalAlpha = 1;
+    courageBar(s);
+    if (S.zoom) X.drawImage(zoomCv, 0, S.view.top * HD, W * HD, S.view.rows * HD, 0, 0, cv.width, cv.height);
+    // 누를 때 번 돈 (지글지글 풍선 위로 살짝 떠올라요)
+    if (S.tapNum) {
+      const n = S.tapNum; n.t += 1 / 60;
+      if (n.t > 0.75 || !rt.molds[n.i]) S.tapNum = null;
+      else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, '#ffe14d', '#2a2530'); }
     }
-    S.floats = S.floats.filter((f) => f.t < f.life);
-    // 생각 풍선 (얼어붙은 콩이에겐 응원 풍선이 먼저)
+    // 장면 글자는 한 번에 하나만. 얼어붙은 콩이의 응원 풍선이 먼저예요 (큰 글자만 잠깐 덮어요)
+    const L = S.line && S.line.t < S.line.life ? S.line : null;
+    if (S.line) { S.line.t += 1 / 60; if (!L) S.line = null; }
+    const big = !!(L && L.kind === 'big');
     const shy = rt.counter.shy && s.pos.counter === 'kongi' && !S.panel && !S.stage;
-    for (const id in S.bubbles) {
-      const b = S.bubbles[id]; b.t -= 1 / 60; if (b.t <= 0) { delete S.bubbles[id]; continue; }
-      if (shy && id === 'kongi') continue;
-      bubble(b.text, C.catX[where(s, id)] + 16, 66, 10);
-    }
-    if (shy) {
+    if (shy && !big) {
       const pulse = 1 + 0.08 * Math.sin(t * 9);
-      bubble('톡! 응원해 주세요', C.catX.counter + 16, 63 - Math.abs(Math.sin(t * 5)) * 1.5, 10 * pulse, '#fff0f3', '#d9556e');
-    }
-    if (S.custTalk) {
-      const ct = S.custTalk; ct.t -= 1 / 60;
-      const c = rt.customers.find((q) => q.id === ct.id);
-      if (ct.t <= 0 || !c) S.custTalk = null; else bubble(ct.text, c.x, 112, 10);
-    }
-    // 몰려오기·신바람은 아래 단추 줄에 시간이 나와요. 장면엔 짧게만
+      bubble('톡! 응원해 주세요', C.catX.counter + 16, 61 - Math.abs(Math.sin(t * 5)) * 1.5, 10 * pulse, '#fff0f3', '#d9556e');
+    } else if (L) drawLine(s, rt, L);
+    // 몰려오기·신바람은 아래 단추 줄에 시간이 나와요. 장면엔 짧게만 (큰 글자가 뜨면 잠깐 비켜요)
     const vt = S.view.top;
-    if (s.fever && s.fever.until > NG.now()) txt('신바람 타임! 굽기 ×2', 80, vt + 6, 11, '#ffd25a', '#2a2530');
-    else if (s.rush.until > NG.now()) txt(`손님 몰려오는 중 ×${D.RUSH.mul}`, 80, vt + 6, 10, '#ffe08a', '#2a2530');
-    if (S.preview) txt('입어 보는 중', 80, vt + 16, 10, '#ffffff', '#c0392b');
-    // 업그레이드를 사면: 분당 얼마 늘었는지 크게
-    if (S.fx.upT > 0) {
-      S.fx.upT -= 1 / 60;
-      const a = Math.min(1, S.fx.upT * 2);
-      X.globalAlpha = a;
-      txt(S.fx.upText, 80, vt + 22 - (1.6 - S.fx.upT) * 4, 14, '#9be38a', '#1f2a1a');
-      X.globalAlpha = 1;
+    if (!big) {
+      if (s.fever && s.fever.until > NG.now()) txt('신바람 타임! 굽기 ×2', 80, bandY((11 * dpr) / k), 11, '#ffd25a', '#2a2530');
+      else if (s.rush.until > NG.now()) txt(`손님 몰려오는 중 ×${D.RUSH.mul}`, 80, bandY((10 * dpr) / k), 10, '#ffe08a', '#2a2530');
     }
+    if (S.preview) txt('입어 보는 중', 80, vt + S.view.rows - 6, 10, '#ffffff', '#c0392b');
   }
 
   // ── 일 생겼을 때 ─────────────────────────────
-  S.float = (text, x, y, opts) => S.floats.push(Object.assign({ text, x, y, t: 0, life: 1.3, rise: 14 }, opts || {}));
-  S.say = (cat, text, sec) => { S.bubbles = {}; S.bubbles[cat] = { text, t: sec || 3.2 }; };
+  // 장면 글자 한 칸: 중요도(pri)가 같거나 높으면 바꿔 끼우고, 낮으면 버려요
+  // 1 동전 · 2 혼잣말 · 3 누른 것에 대한 대답 · 4 큰 글자(신바람·업그레이드·목표)
+  function show(o) {
+    const cur = S.line;
+    if (cur && cur.t < cur.life && cur.pri > o.pri) return false;
+    S.line = Object.assign({ t: 0, life: 1.3, rise: 0, size: 10, color: '#fff3b0', pri: 1 }, o);
+    return true;
+  }
+  S.float = (text, x, y, opts) => show(Object.assign({ kind: 'float', text, x, y, rise: 14 }, opts || {}));
+  S.say = (cat, text, sec, pri) => show({ kind: 'say', cat, text, life: sec || 3.2, pri: pri || 2 });
+  S.talk = (id, text, sec) => show({ kind: 'cust', id, text, life: sec || 2.8, pri: 3 });
+  S.big = (text, color, opts) => show(Object.assign({ kind: 'big', text, color, size: 14, life: 1.6, pri: 4 }, opts || {}));
   S.onEvent = function (s, rt, e) {
     const C = A.CART;
     if (e.type === 'coin') {
-      if (S.floats.length < 8) S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
-      if (e.pig) S.float('+' + e.pig, NG.clamp(e.x, 20, 140) + 10, 104, { color: '#f6b9c2', size: 9, life: 1.1 });
+      S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
       if (e.regular) S.parts.push({ kind: 'heart', x: e.x - 2, y: 110, vy: -12, t: 0, life: 1.2 });
     }
     if (e.type === 'eat') { S.fx.eatT = 1.6; }
+    if (e.type === 'tap') {
+      const p = moldPos(s, e.i), tier = D.upLook('paw', s.lv.paw).tier;
+      // 동전이 톡 튀어나와요
+      for (let j = 0; j < 3; j++) if (S.parts.length < 90) S.parts.push({ kind: 'coin', x: p.x + 3.5, y: p.y - 1, vx: NG.rand(-16, 16), vy: NG.rand(-36, -24), g: 100, t: 0, life: 0.6 });
+      if (tier >= 2) for (let j = 0; j < 2; j++) S.parts.push({ kind: 'spark', x: p.x + 4.5 + NG.rand(-3, 3), y: p.y + 2, vx: NG.rand(-12, 12), vy: NG.rand(-18, -8), t: 0, life: 0.4 });
+      if (S.zoom && S.zoom.i === e.i && S.zoom.t > 0.12) S.zoom.t = 0.12; else S.zoom = { i: e.i, t: 0, life: 0.85 };
+      S.paws.push({ i: e.i, t: 0, life: 0.35, tier }); if (S.paws.length > 6) S.paws.shift();
+      S.tapNum = { text: '+' + NG.fmt(e.amount), i: e.i, t: 0 };
+    }
     if (e.type === 'bake') {
-      const p = moldPos(e.i);
+      const p = moldPos(s, e.i);
       for (let i = 0; i < 2; i++) S.parts.push({ kind: 'spark', x: p.x + 4 + i * 2, y: p.y - 1, vy: -14, vx: (i - 0.5) * 8, t: 0, life: 0.5 });
       // 다 구운 붕어빵이 진열장으로 쏙
       if (S.parts.length < 60) S.parts.push({ kind: 'bread', x0: p.x + 2, y0: p.y - 1, x1: 74 + Math.random() * 16, y1: A.CART.bodyY + 9, x: p.x, y: p.y, t: 0, life: 0.5 });
@@ -418,12 +625,12 @@
     if (e.type === 'cheer') {
       const kp = where(s, 'kongi');
       for (let i = 0; i < 4; i++) S.parts.push({ kind: 'heart', x: A.CART.catX[kp] + 8 + i * 4, y: 68, vx: (i - 1.5) * 6, vy: -16, t: 0, life: 1.1 });
-      S.float('힘내, 콩이!', A.CART.catX[kp] + 16, 62, { color: '#ffd0da', size: 11, life: 1.4, rise: 8 });
+      S.float('힘내, 콩이!', 0, 62, { cat: 'kongi', color: '#ffd0da', size: 11, life: 1.4, rise: 8, pri: 3 });
       S.fx.hop.kongi = 0.35;
     }
     if (e.type === 'fever') {
       for (let i = 0; i < 24; i++) S.parts.push({ kind: 'heart', x: 20 + Math.random() * 120, y: 70 + Math.random() * 30, vx: NG.rand(-8, 8), vy: NG.rand(-22, -10), t: 0, life: 1.4 });
-      S.float('신바람 타임!', 80, S.view.top + 30, { color: '#ffd25a', size: 16, life: 2.2, rise: 6 });
+      S.big('신바람 타임!', '#ffd25a', { size: 16, life: 2.2 });
     }
     if (e.type === 'gift') { for (let i = 0; i < 8; i++) S.parts.push({ kind: 'spark', x: e.x + NG.rand(-6, 6), y: 120 + NG.rand(-8, 8), vy: -18, t: 0, life: 1 }); }
     if (e.type === 'thought' && !S.panel) S.say(e.cat, e.text, 3.4);
@@ -437,17 +644,15 @@
   };
   // 업그레이드 연출: 산 것과 관계있는 곳이 반짝 + 분당 수입 증가
   S.upFx = function (s, id, gain) {
-    S.fx.upT = 1.6;
-    S.fx.upText = gain > 0 ? `분당 +${NG.fmt(gain)}!` : '좋아졌어요!';
+    S.big(gain > 0 ? `분당 +${NG.fmt(gain)}!` : '좋아졌어요!', '#9be38a', { stroke: '#1f2a1a' });
     const C = A.CART;
-    const spots = { heat: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(i)) : []), mold: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(i)) : []), tray: () => [{ x: 72, y: C.bodyY + 4 }, { x: 88, y: C.bodyY + 4 }], sign: () => [{ x: 64, y: 50 }, { x: 88, y: 50 }], dough: () => [{ x: 30, y: C.bodyY + 6 }, { x: 44, y: C.bodyY + 6 }] };
+    const spots = { heat: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(s, i)) : []), mold: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(s, i)) : []), tray: () => [{ x: 72, y: C.bodyY + 4 }, { x: 88, y: C.bodyY + 4 }], sign: () => [{ x: 64, y: 50 }, { x: 88, y: 50 }], dough: () => [{ x: 30, y: C.bodyY + 6 }, { x: 44, y: C.bodyY + 6 }] };
     for (const p of (spots[id] || spots.dough)()) for (let i = 0; i < 3; i++) S.parts.push({ kind: 'spark', x: p.x + 2 + Math.random() * 6, y: p.y + Math.random() * 4, vx: NG.rand(-6, 6), vy: NG.rand(-16, -8), t: 0, life: 0.7 });
   };
   S.pet = function (s, id, msg) {
-    const pos = Object.keys(s.pos).find((p) => s.pos[p] === id);
     S.fx.happy[id] = 1.0; S.fx.hop[id] = 0.35;
-    S.parts.push({ kind: 'heart', x: A.CART.catX[pos] + 13, y: 66, vy: -14, t: 0, life: 1.1 });
-    if (msg) S.float(msg.text || msg, NG.clamp(A.CART.catX[pos] + 16, 34, 126), 64, { color: msg.good ? '#fff3b0' : '#ffd0da', size: 10, life: 1.8, rise: 10 });
+    // 하트가 쌓이면 하트 막대로 하트가 날아가요(UI.flyHeart). 안 쌓일 땐 깡충 뛰는 것만
+    if (msg && msg.text) S.float(msg.text, 0, 64, { cat: id, color: msg.good ? '#fff3b0' : '#ffd0da', size: 10, life: 1.8, rise: 10, pri: 3 });
   };
 
   // ── 누른 곳 찾기 ─────────────────────────────
@@ -456,12 +661,18 @@
     if (rt.notebook && p.x >= 54 && p.x <= 68 && p.y >= 80 && p.y <= 95) return { kind: 'notebook' };
     let best = null, bd = 1e9;
     rt.molds.forEach((m, i) => {
-      const q = moldPos(i); const dx = p.x - (q.x + 4.5), dy = p.y - (q.y + 3);
+      const q = moldPos(s, i); const dx = p.x - (q.x + 4.5), dy = p.y - (q.y + 3);
       const d = dx * dx + dy * dy; if (d < bd && Math.abs(dx) < 8 && Math.abs(dy) < 9) { bd = d; best = { kind: 'mold', i }; }
     });
     if (best) return best;
     for (const pos of ['left', 'counter', 'right']) {
+      if (!s.pos[pos]) continue;
       if (p.x >= C.catX[pos] + 2 && p.x <= C.catX[pos] + 30 && p.y >= 62 && p.y <= 92) return { kind: 'cat', id: s.pos[pos] };
+    }
+    for (const id of s.hired) {
+      const st = stationAt(id); if (!st) continue;
+      const w = 32 * st.sc, h = 30 * st.sc;
+      if (p.x >= st.x && p.x <= st.x + w && p.y >= st.y && p.y <= st.y + h) return { kind: 'cat', id };
     }
     for (const c of rt.customers) if (!c.haru && Math.abs(p.x - c.x) < 8 && p.y > 108 && p.y < 148) return { kind: 'cust', c };
     if (p.x >= 64 && p.x <= 100 && p.y >= 96 && p.y <= 115) return { kind: 'case' };

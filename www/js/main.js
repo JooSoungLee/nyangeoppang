@@ -8,7 +8,10 @@
 
   // ── 저장 ─────────────────────────────
   function load() {
-    try { const raw = localStorage.getItem(D.SAVE_KEY); if (raw) return fill(G.newState(), JSON.parse(raw)); } catch (e) { console.warn('불러오기 실패', e); }
+    try {
+      const raw = localStorage.getItem(D.SAVE_KEY);
+      if (raw) { const o = JSON.parse(raw); const v = o.v || 1; return migrate(fill(G.newState(), o), v); }
+    } catch (e) { console.warn('불러오기 실패', e); }
     return null;
   }
   // 새로 생긴 칸은 기본값으로 채워요 (버전이 올라가도 저장이 안 깨지게)
@@ -18,6 +21,30 @@
       else if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && o[k] && typeof o[k] === 'object') fill(base[k], o[k]);
     }
     return o;
+  }
+  // 예전 저장 옮기기 (v: 저장돼 있던 판)
+  function migrate(s, v) {
+    if (v < 2) {
+      // 고용이 생기기 전 저장: 콩이·치즈·모찌가 이미 같이 일하던 가게예요. 화면도 다 열린 채로
+      s.hired = ['kongi', 'cheese', 'mochi'];
+      for (const k in G.OPEN) s.open[k] = 1;
+      // 틀 수는 그대로 (예전엔 2개부터, 이제는 1개부터)
+      s.lv.mold = Math.min(D.UPGRADES.mold.max, s.lv.mold + 1);
+      s.v = 2;
+    }
+    if (v < 3) {
+      // 저금통이 없어지고 자전거는 가게 돈으로 부품 5개를 사요: 모아 둔 저금통은 비율대로 부품으로
+      const n = D.BIKE_PARTS.length;
+      // 저금통 30% → 부품 2개, 70% → 4개 (예전 방문 조건이 그대로 맞도록 반올림). 다 모았을 때만 5개
+      const p = s.piggy || 0;
+      s.bike = s.story.bikeBought || p >= D.OLD_BIKE_COST ? n : Math.min(n - 1, Math.round((p * n) / D.OLD_BIKE_COST));
+      s.shop = s.shop || 0;
+      delete s.piggy;
+      s.v = 3;
+    }
+    // 도감 빨간 점이 만남만 보던 때(dexSeen) → 만남·단골·기념품(dexMark). 이미 본 손님의 단골·기념품은 본 것으로
+    if (!s.tut.dexMark) { s.tut.dexMark = {}; for (const k of s.tut.dexSeen || []) s.tut.dexMark[k] = G.dexMask(s, k); }
+    return s;
   }
   game.save = function () {
     const s = game.s; if (!s) return;
@@ -69,7 +96,7 @@
   async function firstTime() {
     const s = game.s;
     await ST.play(D.PROLOGUE, { title: '프롤로그' });
-    await ST.play(D.FIRST_SHIFT, { title: '첫 장사 날' });
+    // 첫 장사 날 이야기는 치즈를 고용할 때 나와요
     s.story.prologue = true; s.story.lastVisitAt = NG.now(); s.story.haruDailyAt = NG.now(); s.lastSeen = NG.now();
     G.refreshDaily(s); s.attend.pending = 0; // 첫날 출석은 바로 줘요
     s.money += 300;
@@ -94,7 +121,7 @@
     G.setPos(s, game.rt, 'counter', 'kongi');
     await ST.play(D.CRISIS, { title: '콩이 혼자 주문 받던 날' });
     G.passCrisis(s); AU.fx('stage');
-    UI.toast('콩이 용기 2단계! 혼자 주문 받기 · 단골 기억하기', 'star');
+    UI.toast('콩이 용기 2단계! 이제 얼지 않고 주문을 바로 받아요 · 단골은 웃돈을 얹어 줘요', 'star');
     game.save();
   }
   function attendPopup() {
@@ -102,7 +129,7 @@
       const s = game.s, day = s.attend.pending, r = D.ATTEND[day - 1];
       const el = UI.modal(`<h2>출석 ${day}일째</h2><p>${UI.esc(r.text)}</p><p class="muted">7일 동안 오면 콩이 방울 목걸이를 받아요.</p><button class="btn wide hot" data-act-g="get">받기</button>`, {
         noBackdrop: true, noX: true, onClose: res,
-        onAct: () => { const g = G.claimAttend(s); if (g) { AU.fx('gift'); UI.toast(g.r.type === 'money' ? `+${NG.fmt(g.amount)}` : g.r.type === 'rush' ? `손님 몰려오기 쿠폰 ${g.r.n}장!` : '콩이 방울 목걸이를 받았어요!'); } game.save(); UI.close(el); },
+        onAct: () => { const g = G.claimAttend(s); if (g) AU.fx('gift'); game.save(); UI.close(el); },
       });
     });
   }
@@ -137,15 +164,16 @@
       if (e.type === 'coin') AU.fx('coin');
       else if (e.type === 'bake') { if (Math.random() < 0.25) AU.fx('bake'); }
       else if (e.type === 'sad') AU.fx('sad');
-      else if (e.type === 'gift') { const c = D.CUSTOMERS.find((x) => x.id === e.cust); AU.fx('gift'); UI.toast(`${c.name} 손님이 ${c.gift}${NG.josa(c.gift, '을', '를')} 두고 갔어요! (붕어빵 값 +1%)`, 'gift'); }
+      else if (e.type === 'gift') AU.fx('gift'); // 토스트는 목표 달성·이야기·용기 단계만 (기념품은 도감에서)
       else if (e.type === 'letter') { AU.fx('letter'); UI.toast('편지가 왔어요! 이야기책에서 읽어 보세요.', 'letter'); }
-      else if (e.type === 'stage') { AU.fx('stage'); UI.toast(e.stage === 1 ? '콩이가 용기를 냈어요! 이제 작은 목소리로 인사해요.' : '콩이가 씩씩해졌어요! 붕어빵 값 +5%', 'star'); }
-      else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5); }
+      else if (e.type === 'stage') { AU.fx('stage'); UI.toast(e.stage === 1 ? `콩이 용기 1단계! 이제 주문을 더 빨리 받고, 콩이 손님은 붕어빵 값을 ${D.KONGI_TIP[1]}배 내요` : `콩이 용기 3단계! 주문을 제일 빨리 받고, 콩이 손님은 ${D.KONGI_TIP[3]}배 · 붕어빵 값 +5%`, 'star'); }
+      else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5, 3); }
       else if (e.type === 'secret') { AU.fx('secret'); s.tut.newSecret = true; UI.toast(`비밀을 찾았어요! 「${D.SECRETS[e.key].title}」 (${e.part}/3)`, 'secret'); }
       else if (e.type === 'notebook') { AU.fx('ui'); }
       else if (e.type === 'haruFront') { pending = { kind: 'visit' }; AU.fx('haru'); }
+      else if (e.type === 'heart') UI.flyHeart(e.cat);
       else if (e.type === 'cheer') { AU.fx('stage'); if (UI.hintAt === 'kongi') { UI.hint(null); s.tut.cheerDone = true; } }
-      else if (e.type === 'fever') { AU.fx('rush'); if (!s.tut.feverTip) { s.tut.feverTip = true; UI.toast(`신바람 타임! ${D.FEVER.sec}초 동안 붕어빵이 두 배로 빨리 구워져요`, 'heart'); } if (UI.hintAt === 'cats') UI.hint(null); }
+      else if (e.type === 'fever') { AU.fx('rush'); if (UI.hintAt === 'cats') UI.hint(null); }
       else if (e.type === 'freeze') { if (!s.tut.cheerDone && !UI.hintFor && !ST.playing) UI.hint('kongi', '콩이가 얼어붙었어요! 콩이를 톡 눌러 응원해 주세요'); }
       else if (e.type === 'full' ) { /* 없음 */ }
     }
@@ -153,8 +181,7 @@
     for (const c of D.CUSTOMERS) {
       const n = s.dex[c.id] || 0, p = dexPrev[c.id] || 0;
       if (n === p) continue;
-      if (p === 0 && n > 0) { AU.fx('dex'); UI.toast(`새 손님을 만났어요: ${c.name}${c.rare ? ' (희귀!)' : ''}`, 'book'); }
-      if (p < D.REGULAR_AT && n >= D.REGULAR_AT) UI.toast(`${c.name} 손님이 단골이 됐어요 ★ 도감에 이야기가 열렸어요`, 'star');
+      if (p === 0 && n > 0) AU.fx('dex'); // 새 손님·단골은 토스트 없이 이야기책 빨간 점으로
       dexPrev[c.id] = n;
     }
   }
@@ -175,7 +202,7 @@
       if (v.after === 'tipCounter') counterTip();
       const next = G.nextVisit(s);
       if (next && next.visit) UI.toast(`다음 이야기 「${next.visit.title}」${next.met ? ` · ${NG.fmtTime((next.readyAt - NG.now()) / 1000)} 뒤` : ''}`, 'book');
-      else if (!s.story.chapterDone) UI.toast('저금통이 다 차면 자전거를 살 수 있어요!', 'bike');
+      else if (!s.story.chapterDone) UI.toast('자전거 부품을 다 모으면 하루에게 선물할 수 있어요!', 'bike');
     } else if (nv && nv.daily) {
       const line = D.HARU_DAILY[Math.floor(Math.random() * D.HARU_DAILY.length)];
       await ST.play([{ who: 'haru', text: line }, { who: 'kongi', text: KONGI_REPLY[Math.floor(Math.random() * KONGI_REPLY.length)], act: 'up' }], { title: '하루가 놀러 왔어요' });
@@ -191,11 +218,57 @@
     UI.modal(`<h2>콩이를 주문대에 세워 볼까요?</h2>
       <div class="dx-big"><img src="${NG.ART.catIcon('kongi')}" alt=""></div>
       <p>콩이는 손님 앞에만 서면 얼굴이 빨개져서 말을 더듬어요. 그래도 손님을 만날수록 조금씩 용기가 생겨요.</p>
-      <p>콩이가 <b>주문대</b>에서 손님을 받을 때마다 <b>저금통</b>이 차요. 다 차면 하루에게 빨간 자전거를 사 줄 수 있어요.</p>
+      <p>콩이가 <b>주문대</b>에서 받은 손님은 붕어빵 값을 <b>${D.KONGI_TIP[s.courage.stage]}배</b> 내요. 서툰 인사가 귀엽대요.</p>
+      <p>손님을 만날수록 용기가 쌓이고, 얼어붙었을 때 <b>톡</b> 응원해 주면 그 손님은 값을 1.5배 내요.</p>
       <button class="btn wide hot" data-close data-act-g="go">콩이를 주문대로</button>`, { onAct: (a) => a === 'go' && UI.act('kongiCounter') });
   }
 
   // ── 단추가 부르는 일 ─────────────────────────
+  // 고용: 치즈·모찌는 짧은 장면, 새 알바는 한 줄 알림
+  const HIRE_TITLE = { cheese: '치즈가 온 날', mochi: '모찌가 온 날' };
+  const HIRE_TOAST = {
+    cheese: '치즈를 고용했어요! 치즈가 주문을 받고, 콩이는 굽기만 해요',
+    mochi: '모찌를 고용했어요! 굽는 손이 늘어 틀을 더 놓을 수 있어요',
+  };
+  game.hire = async function (id) {
+    const s = game.s;
+    if (!G.hire(s, game.rt, id)) return false;
+    AU.fx('unlock'); UI.hint(null); UI.dirty = true; game.save();
+    if (D.HIRE_SCENES[id]) await ST.play(D.HIRE_SCENES[id], { title: HIRE_TITLE[id] });
+    const c = D.CATS[id];
+    UI.toast(HIRE_TOAST[id] || `${c.name}${NG.josa(c.name, '을', '를')} 고용했어요! ${c.about}`, 'star');
+    UI.dirty = true; game.save();
+    return true;
+  };
+  // 가게 넓히기: 고용한 고양이들이 한마디씩 하는 짧은 장면
+  function stageLines(st, all) {
+    const sc = D.SHOP_SCENES[st.id]; if (!sc) return null;
+    const out = [{ who: 'narr', text: sc.narr }];
+    for (const id of ['kongi'].concat(D.HIRE_ORDER)) if ((all || G.hired(game.s, id)) && sc.lines[id]) out.push({ who: id, text: sc.lines[id] });
+    return out;
+  }
+  game.buyStage = async function () {
+    const s = game.s;
+    if (!G.buyStage(s, game.rt)) return false;
+    const st = G.stage(s);
+    AU.fx('unlock'); UI.hint(null); UI.dirty = true; game.save();
+    const L = stageLines(st);
+    if (L) await ST.play(L, { title: st.name });
+    const nh = G.nextHire(s);
+    UI.toast(`${st.name}${NG.josa(st.name, '이', '가')} 됐어요! 고양이 자리 ${st.seats}개${nh && G.hireRoom(s) ? ` · 이제 ${D.CATS[nh].name}${NG.josa(D.CATS[nh].name, '을', '를')} 고용할 수 있어요` : ''}`, 'star');
+    UI.dirty = true; game.save();
+    return true;
+  };
+  // 자전거 부품: 리어카 옆 자전거가 하나씩 조립돼요
+  game.buyPart = function () {
+    const s = game.s, p = G.nextPart(s);
+    if (!G.buyPart(s)) return false;
+    AU.fx('unlock'); S.big(`자전거 ${p.name}!`, '#f07a6a');
+    const n = D.BIKE_PARTS.length;
+    UI.toast(s.bike >= n ? '빨간 자전거 완성! 하루 이야기를 다 보면 선물할 수 있어요' : `자전거 ${p.name}${NG.josa(p.name, '을', '를')} 샀어요 (${s.bike}/${n}) · 리어카 옆에서 조립 중`, 'bike');
+    UI.dirty = true; game.save();
+    return true;
+  };
   game.rush = async function () {
     const s = game.s, now = NG.now();
     if (s.rush.until > now) return;
@@ -206,7 +279,7 @@
       const seen = s.iap.adFree || (await PF.rewarded('3분 동안 손님 2배'));
       if (seen) ok = G.startRush(s, false);
     }
-    if (ok) { AU.fx('rush'); UI.toast(`손님이 몰려와요! ${D.RUSH.sec / 60}분 동안 ${D.RUSH.mul}배`, 'rush'); game.save(); }
+    if (ok) { AU.fx('rush'); game.save(); }
   };
   game.callHaru = async function () {
     const s = game.s;
@@ -230,8 +303,11 @@
   };
   game.replay = function (id) {
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
-    if (id === 'first') return ST.play(D.FIRST_SHIFT, { title: '첫 장사 날' });
+    if (id === 'first' || id === 'hire_cheese') return ST.play(D.HIRE_SCENES.cheese, { title: HIRE_TITLE.cheese });
+    if (id === 'hire_mochi') return ST.play(D.HIRE_SCENES.mochi, { title: HIRE_TITLE.mochi });
     if (id === 'finale') return ST.play(D.FINALE, { music: 'finale', title: '빨간 자전거' });
+    const st = D.SHOP_STAGES.find((x) => 'stage_' + x.id === id);
+    if (st) return ST.play(stageLines(st), { title: st.name });
     if (id === 'tease2') return ST.play(TEASE2, { title: '다음 이야기' });
     const v = D.VISITS.find((x) => x.id === id);
     if (v) return ST.play(v.lines, { title: v.title });
@@ -269,20 +345,20 @@
       const h = S.hit(s, rt, pt);
       if (!h) return;
       if (h.kind === 'mold') {
-        G.tapMold(s, rt, h.i); AU.fx('tap');
+        G.tapMold(s, rt, h.i); AU.fx('sizzle'); AU.fx('tapCoin');
         s.tut.taps = (s.tut.taps || 0) + 1;
       } else if (h.kind === 'cat') {
         const r = G.petCat(s, rt, h.id); S.pet(s, h.id, r); AU.fx('meow');
         if (r && r.good) AU.fx('ui');
-        else if (Math.random() < 0.35) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
+        else if (Math.random() < 0.35 && D.THOUGHTS[h.id]) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
       } else if (h.kind === 'notebook') {
         G.tapNotebook(s, rt);
       } else if (h.kind === 'cust') {
         const c = h.c, def = D.CUSTOMERS.find((x) => x.id === c.type), n = s.dex[c.type] || 0;
-        S.custTalk = { id: c.id, text: n ? `${def.name}: ${def.lines[n >= D.REGULAR_AT ? 1 : 0]}` : '처음 보는 손님이에요', t: 2.8 };
+        S.talk(c.id, n ? `${def.name}: ${def.lines[n >= D.REGULAR_AT ? 1 : 0]}` : '처음 보는 손님이에요', 2.8);
         AU.fx('ui');
       } else if (h.kind === 'case') {
-        S.float(`진열장 ${s.tray}/${D.eff.trayCap(s.lv.tray)}`, 82, 96, { color: '#ffffff', size: 10 });
+        S.float(`진열장 ${s.tray}/${G.trayCap(s)}`, 82, 96, { color: '#ffffff', size: 10, pri: 3 });
       }
     });
   }
@@ -291,9 +367,10 @@
   function tutorial() {
     const s = game.s;
     if (UI.hintFor === '틀을 톡톡 누르면 더 빨리 구워져요' && (s.tut.taps || 0) >= 3) { UI.hint(null); s.tut.tapDone = true; }
-    if (s.tut.tapDone && !s.tut.buyDone && s.stats.buys === 0 && s.money >= G.upCost(s, 'heat') && !UI.hintFor) UI.hint('panel', '돈이 모였어요! 아래에서 불 세기를 올려 보세요');
-    if (!s.tut.buyDone && s.stats.buys > 0) { s.tut.buyDone = true; if (UI.hintFor) UI.hint(null); }
-    if (!s.tut.fullTip && S.caseFull && s.story.visit >= 2) { s.tut.fullTip = true; UI.toast('진열장이 꽉 찼어요. 진열장을 늘리거나 간판을 올려 손님을 더 불러 보세요.', 'tray'); }
+    // 치즈를 고용할 돈이 모이면 아래 목록을 가리켜요. 고용한 뒤엔 불 세기
+    if (s.tut.tapDone && !s.tut.hireTip && G.canHire(s, 'cheese') && !UI.hintFor) { s.tut.hireTip = 1; UI.hint('panel', '돈이 모였어요! 아래에서 치즈를 고용해 보세요'); }
+    if (!s.tut.buyDone && Object.keys(D.UPGRADES).some((id) => s.lv[id] > 0)) { s.tut.buyDone = true; if (UI.hintAt === 'panel') UI.hint(null); }
+    if (s.tut.tapDone && G.hired(s, 'cheese') && !s.tut.buyDone && s.money >= G.upCost(s, 'heat') && !UI.hintFor) UI.hint('panel', '돈이 모였어요! 아래에서 불 세기를 올려 보세요');
     if (!s.tut.bookTip && Object.keys(s.letters).length) { s.tut.bookTip = true; }
     // 가게 목표가 쓰다듬기일 때: 고양이 아래 손가락 (세 번 쓰다듬으면 사라져요)
     const mi = G.mission(s);
@@ -338,6 +415,10 @@
       skip() { game.s.story.lastVisitAt -= 24 * 3600 * 1000; },
       visit(n) { game.s.story.visit = n; game.s.story.seen = D.VISITS.slice(0, n).map((v) => v.id); },
       start() { running = true; game.s.story.prologue = true; document.getElementById('title').hidden = true; AU.play('shop'); },
+      hire(id) { const s = game.s; s.money += D.CATS[id].cost; return G.hire(s, game.rt, id); },
+      hireAll() { for (const id of D.HIRE_ORDER) if (G.hireRoom(game.s)) NG.dev.hire(id); UI.dirty = true; },
+      stage(n) { game.s.shop = NG.clamp(n, 0, D.SHOP_STAGES.length - 1); UI.dirty = true; },
+      parts(n) { game.s.bike = NG.clamp(n, 0, D.BIKE_PARTS.length); UI.dirty = true; },
       away(sec) { game.s.lastSeen -= sec * 1000; return welcomeBack(sec); },
       game,
     };

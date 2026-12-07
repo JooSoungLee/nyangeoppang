@@ -12,7 +12,7 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="money"><img data-icon="coin"><div><b id="money">0원</b><small id="rate">분당 0원</small></div></div>
+    <div class="money"><img data-icon="coin"><div><b id="money">0냥</b><small id="rate">분당 0냥</small></div></div>
     <div class="hud-btns">
       <button class="hb" data-open="today"><img data-icon="cal"><span>오늘</span><i class="dot" hidden></i></button>
       <button class="hb" data-open="book"><img data-icon="book"><span>이야기책</span><i class="dot" hidden></i></button>
@@ -22,6 +22,7 @@
   </header>
   <div id="stage">
     <canvas id="cv"></canvas>
+    <button id="nextBar" hidden><span class="nb-k">다음</span><span class="nb-t"></span><span class="nb-m"></span><i class="nb-f"></i></button>
     <div id="hint" hidden></div>
     <div id="tryBar" hidden></div>
   </div>
@@ -31,7 +32,7 @@
   </section>
   <section id="goal" hidden>
     <div class="g-row"></div>
-    <div class="g-strip"><button class="g-story"><img data-icon="book"><span></span></button><button class="piggy"><img data-icon="piggy"><span class="bar"><i></i></span><span class="p-txt"></span></button></div>
+    <div class="g-strip"><button class="g-story"><img data-icon="book"><span></span></button><button class="piggy"><img data-icon="bike"><span class="bar"><i></i></span><span class="p-txt"></span></button></div>
   </section>
   <main id="panel"></main>
   <nav id="tabs">
@@ -63,6 +64,7 @@
 <script src="js/core.js"></script>
 <script src="js/art.js"></script>
 <script src="js/art-hd.js"></script>
+<script src="js/art-shop.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/platform.js"></script>

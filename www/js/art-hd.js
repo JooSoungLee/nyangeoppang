@@ -90,6 +90,11 @@
     kongi: { o: INK, b: '#aeb3bf', s: '#989eac', t: '#767c8b', ear: '#f4b4bc', stripes: 1, look: 'teary' },
     mochi: { o: INK, b: '#fffdf8', s: '#ebe4da', t: '#e3d9cc', ear: '#f6b8c0', stripes: 0, look: 'sleepy' },
     cheese: { o: INK, b: '#f6aa60', s: '#e3914a', t: '#d5762c', ear: '#f7b4a8', stripes: 1, look: 'dot' },
+    // 새 알바: pattern = 무늬 (calico 삼색 얼룩, tux 턱시도 흰 주둥이, point 샴 귀·얼굴), iris = 눈 색 (까만 털에서도 보이게)
+    nabi: { o: INK, b: '#fffaf2', s: '#eee4d6', ear: '#f6b8c0', stripes: 0, look: 'dot', pattern: 'calico' },
+    danchu: { o: '#261e26', b: '#4d4855', s: '#3f3a47', ear: '#e8a4b0', stripes: 0, look: 'dot', iris: '#f2cf4a', pattern: 'tux', wb: '#fffaf2', ws: '#e9e1d6', pawB: '#fffaf2', pawS: '#e9e1d6' },
+    latte: { o: INK, b: '#f8eedd', s: '#ead9be', ear: '#c99a8a', stripes: 0, look: 'dot', iris: '#7cb6ee', pattern: 'point', pt: '#7a5644', pts: '#614435', ptm: '#c4a185', ptm2: '#b38f73', pawB: '#7a5644', pawS: '#614435' },
+    kkamang: { o: '#1f1a21', b: '#4e4957', s: '#403b48', ear: '#d98c9a', stripes: 0, look: 'dot', iris: '#f4cf48' },
   };
   A.CAT_PAL = CP;
   A.CAT_H = 30; A.CAT_TOP = 6;
@@ -100,29 +105,50 @@
   const inRoundTri = (u, v, t, r) => inTri(u, v, ...t) || Math.min(segD(u, v, t[0], t[1], t[2], t[3]), segD(u, v, t[2], t[3], t[4], t[5]), segD(u, v, t[4], t[5], t[0], t[1])) < r;
   function drawCat(B, id, eyes, cos) {
     const P = CP[id] || CP.kongi;
+    const K = P.o || INK; // 까만 고양이는 더 진한 테두리
     const O = 6, HX = 16, HY = O + 11.6, HRX = 13.2, HRY = 8.6;
     const look = eyes === 'open' ? P.look : eyes;
     const inHead = (u, v) => Math.pow(Math.abs(u - HX) / HRX, 2.3) + Math.pow(Math.abs(v - HY) / HRY, 2.3) <= 1;
     const earL = [5.3, O + 7.4, 11.8, O + 4.0, 6.0, O + 1.3], earR = [32 - 5.3, O + 7.4, 32 - 11.8, O + 4.0, 32 - 6.0, O + 1.3];
     const inEar = (u, v) => inRoundTri(u, v, earL, 1.1) || inRoundTri(u, v, earR, 1.1);
     // 몸 + 앞치마 (주문대 위로 살짝 보여요)
-    layer(B, (u, v) => inEll(u, v, 16, O + 27.6, 10.6, 8.4), (u, v) => (u > 22 ? P.s : P.b), INK, 0.5);
+    layer(B, (u, v) => inEll(u, v, 16, O + 27.6, 10.6, 8.4), (u, v) => (u > 22 ? P.s : P.b), K, 0.5);
     layer(B, (u, v) => roundRect(u, v, 10.3, O + 21.0, 21.7, O + 32, 1.0) || segD(u, v, 11.1, O + 21.6, 12.6, O + 18.0) < 0.55 || segD(u, v, 20.9, O + 21.6, 19.4, O + 18.0) < 0.55, (u, v) => {
       if (!roundRect(u, v, 10.3, O + 21.0, 21.7, O + 32, 1.0)) return '#b8452f'; // 어깨끈
       if (u < 10.9 || u > 21.1 || v < O + 21.6) return '#b8452f'; // 테두리
       return '#fbf1de';
-    }, INK, 0.4);
+    }, K, 0.4);
     // 머리 + 귀 (테두리 한 번에)
     layer(B, (u, v) => inHead(u, v) || inEar(u, v), (u, v) => {
       if (inHead(u, v)) { const dx = (u - HX) / HRX, dy = (v - (HY - 1.8)) / HRY; return dx * dx * 0.85 + dy * dy > 1.0 && v > HY ? P.s : P.b; }
       return u > 16 ? P.s : P.b;
-    }, INK, 0.55);
+    }, K, 0.55);
+    // 무늬 (새 알바)
+    const fur = (c) => c === P.b || c === P.s;
+    if (P.pattern === 'calico') paint(B, (u, v, x, y, cur) => { // 왼쪽 귀·이마는 주황, 오른쪽 귀 쪽은 고동색 얼룩 (가장자리는 울퉁불퉁)
+      if (!fur(cur)) return;
+      const sh = cur === P.s, wob = 0.45 * Math.sin(u * 1.9 + v * 1.1);
+      if (ellD(u, v, 8.4, O + 6.6, 6.5 + wob, 5.4 + wob * 0.6) <= 1) return sh ? '#dd8a3c' : '#f3a656';
+      if (ellD(u, v, 24.6, O + 4.4, 5.0 + wob, 4.2) <= 1) return sh ? '#3c302e' : '#54433e';
+    });
+    if (P.pattern === 'tux') paint(B, (u, v, x, y, cur) => { // 하얀 주둥이 + 이마의 흰 줄
+      if (!fur(cur)) return;
+      if (ellD(u, v, 16, O + 16.3, 5.8, 3.9) <= 1 || inTri(u, v, 16, O + 7.4, 13.6, O + 14.6, 18.4, O + 14.6)) return cur === P.s ? P.ws : P.wb;
+    });
+    if (P.pattern === 'point') paint(B, (u, v, x, y, cur) => { // 귀와 눈·코 둘레가 진한 갈색 (가장자리는 한 단계 옅게)
+      if (!fur(cur)) return;
+      const sh = cur === P.s;
+      if (inEar(u, v) && !inHead(u, v)) return sh ? P.pts : P.pt;
+      const d = ellD(u, v, 16, O + 13.9, 8.6, 5.3);
+      if (d < 0.62) return sh ? P.pts : P.pt;
+      if (d < 1) return sh ? P.ptm2 : P.ptm;
+    });
     // 귀 안쪽
     const inL = shrinkTri(earL, 0.5, 0.7), inR = shrinkTri(earR, 0.5, 0.7);
-    paint(B, (u, v, x, y, cur) => { if (cur && cur !== INK && (inRoundTri(u, v, inL, 0.55) || inRoundTri(u, v, inR, 0.55))) return P.ear; }, [0, O, 32, O + 9]);
+    paint(B, (u, v, x, y, cur) => { if (cur && cur !== K && (inRoundTri(u, v, inL, 0.55) || inRoundTri(u, v, inR, 0.55))) return P.ear; }, [0, O, 32, O + 9]);
     // 줄무늬 (이마 세 줄 + 볼 옆 두 줄)
     if (P.stripes) paint(B, (u, v, x, y, cur) => {
-      if (!cur || cur === INK || !inHead(u, v)) return;
+      if (!cur || cur === K || !inHead(u, v)) return;
       const fv = v - O;
       if (fv > 3.1 && fv < 7.9 && Math.abs(u - 16) < 0.8 * (1 - (fv - 3.1) / 4.8) + 0.18) return P.t;
       for (const sx of [1, -1]) {
@@ -136,7 +162,7 @@
     // 볼
     const shy = look === 'shy';
     paint(B, (u, v, x, y, cur) => {
-      if (!cur || cur === INK || !inHead(u, v)) return;
+      if (!cur || cur === K || !inHead(u, v)) return;
       for (const cx of [7.9, 24.1]) {
         const d = ellD(u, v, cx, O + 15.3, shy ? 2.6 : 1.9, shy ? 1.35 : 1.0);
         if (d > 1) continue;
@@ -153,17 +179,17 @@
     }, [14, O + 13.5, 18, O + 15.2]);
     paint(B, (u, v) => {
       const my = O + 15.05;
-      if (look === 'tight' || look === 'shy') { if (Math.abs(u - 16) < 1.7 && Math.abs(v - (O + 15.5 + 0.28 * Math.sin((u - 16) * 3.3))) < 0.19) return INK; return; }
-      if (look === 'sad') { const d = Math.hypot(u - 16, v - (O + 16.7)); if (Math.abs(d - 0.95) < 0.19 && v < O + 16.3) return INK; return; }
+      if (look === 'tight' || look === 'shy') { if (Math.abs(u - 16) < 1.7 && Math.abs(v - (O + 15.5 + 0.28 * Math.sin((u - 16) * 3.3))) < 0.19) return K; return; }
+      if (look === 'sad') { const d = Math.hypot(u - 16, v - (O + 16.7)); if (Math.abs(d - 0.95) < 0.19 && v < O + 16.3) return K; return; }
       if (look === 'wide' || look === 'sleepy') {
         const d = Math.hypot(u - 16, v - (O + 15.95));
-        if (Math.abs(d - 0.55) < 0.18) return INK;
+        if (Math.abs(d - 0.55) < 0.18) return K;
         if (d < 0.4) return '#c95a6a';
-        if (segD(u, v, 16, O + 14.75, 16, O + 15.35) < 0.15) return INK;
+        if (segD(u, v, 16, O + 14.75, 16, O + 15.35) < 0.15) return K;
         return;
       }
-      if (segD(u, v, 16, O + 14.75, 16, my) < 0.16) return INK;
-      for (const k of [-1, 1]) { const d = Math.hypot(u - (16 + k * 0.78), v - my); if (Math.abs(d - 0.78) < 0.18 && v > my - 0.05) return INK; }
+      if (segD(u, v, 16, O + 14.75, 16, my) < 0.16) return K;
+      for (const k of [-1, 1]) { const d = Math.hypot(u - (16 + k * 0.78), v - my); if (Math.abs(d - 0.78) < 0.18 && v > my - 0.05) return K; }
       if (look === 'happy' && inEll(u, v, 16, O + 16.25, 0.95, 0.75) && v > O + 15.85) return v > O + 16.4 ? '#e46a7e' : '#8a3040';
     }, [12, O + 14, 20, O + 18]);
     // 땀·눈물·콧물 방울
@@ -173,16 +199,19 @@
     drawCos(B, P, cos, O);
   }
   function drawEye(B, P, look, cx, cy, side, inHead) {
+    const K = P.o || INK;
     const box = [cx - 3.6, cy - 4.6, cx + 3.6, cy + 3.4];
-    const brows = (inner, outer) => paint(B, (u, v) => { if (segD(u, v, cx - side * 1.3, cy - inner, cx + side * 1.6, cy - outer) < 0.24) return INK; }, box);
+    const brows = (inner, outer) => paint(B, (u, v) => { if (segD(u, v, cx - side * 1.3, cy - inner, cx + side * 1.6, cy - outer) < 0.24) return K; }, box);
     const shine = (ex, ey, r1, r2) => (u, v) => Math.hypot(u - (ex - r1 * 0.75), v - (ey - r1 * 0.95)) < r1 * 0.42 || Math.hypot(u - (ex + r1 * 0.4), v - (ey + r2 * 0.45)) < r1 * 0.18;
     if (look === 'teary' || look === 'sad' || look === 'dot' || look === 'shy') {
-      const rx = look === 'dot' ? 1.4 : look === 'shy' ? 1.2 : 1.8, ry = look === 'dot' ? 1.6 : look === 'shy' ? 1.4 : 2.05;
+      const big = P.iris && look === 'dot'; // 색 있는 눈은 조금 크게
+      const rx = big ? 1.75 : look === 'dot' ? 1.4 : look === 'shy' ? 1.2 : 1.8, ry = big ? 1.95 : look === 'dot' ? 1.6 : look === 'shy' ? 1.4 : 2.05;
       const ex = look === 'shy' ? cx - 0.5 : cx, ey = look === 'shy' ? cy + 0.6 : look === 'sad' ? cy + 0.2 : cy;
       const sh = shine(ex, ey, Math.max(rx, ry), ry);
       paint(B, (u, v) => {
         if (!inEll(u, v, ex, ey, rx, ry)) return;
         if (sh(u, v)) return '#ffffff';
+        if (P.iris && !inEll(u, v, ex, ey + 0.1, rx * 0.48, ry * 0.74)) return P.iris; // 동공 둘레 색
         if ((look === 'teary' || look === 'sad') && inEll(u, v, ex, ey + ry * 0.55, rx * 0.72, ry * 0.32)) return '#5a4a58'; // 촉촉한 아래 반짝임
         return '#2b1f1d';
       }, box);
@@ -192,7 +221,7 @@
     if (look === 'sleepy') {
       paint(B, (u, v) => {
         const lid = cy - 0.05 + side * (u - cx) * 0.06;
-        if (Math.abs(v - lid) < 0.26 && Math.abs(u - cx) < 1.95) return INK;
+        if (Math.abs(v - lid) < 0.26 && Math.abs(u - cx) < 1.95) return K;
         if (v > lid && inEll(u, v, cx, cy + 0.2, 1.55, 1.35)) return Math.hypot(u - (cx - 0.5), v - (cy + 0.55)) < 0.3 ? '#ffffff' : '#2b1f1d';
       }, box);
       return;
@@ -201,18 +230,18 @@
       paint(B, (u, v) => {
         const d = ellD(u, v, cx, cy, 1.95, 2.15);
         if (d > 1) return;
-        if (d > 0.72) return INK;
+        if (d > 0.72) return K;
         if (Math.hypot(u - cx, v - (cy + 0.2)) < 0.75) return Math.hypot(u - (cx - 0.25), v - (cy - 0.05)) < 0.22 ? '#ffffff' : '#2b1f1d';
         return '#ffffff';
       }, box);
       return;
     }
     paint(B, (u, v) => {
-      if (look === 'blink') return curveD(u, v, cx, cy + 0.2, 1.75, (t) => 0.55 * (1 - t * t)) < 0.3 ? INK : undefined;
-      if (look === 'happy') return curveD(u, v, cx, cy + 0.55, 1.75, (t) => -0.85 * (1 - t * t)) < 0.32 ? INK : undefined;
+      if (look === 'blink') return curveD(u, v, cx, cy + 0.2, 1.75, (t) => 0.55 * (1 - t * t)) < 0.3 ? K : undefined;
+      if (look === 'happy') return curveD(u, v, cx, cy + 0.55, 1.75, (t) => -0.85 * (1 - t * t)) < 0.32 ? K : undefined;
       if (look === 'tight') {
         const tipX = cx - side * 1.25, endX = cx + side * 1.45;
-        return Math.min(segD(u, v, endX, cy - 1.55, tipX, cy), segD(u, v, tipX, cy, endX, cy + 1.55)) < 0.32 ? INK : undefined;
+        return Math.min(segD(u, v, endX, cy - 1.55, tipX, cy), segD(u, v, tipX, cy, endX, cy + 1.55)) < 0.32 ? K : undefined;
       }
     }, box);
   }
@@ -567,8 +596,20 @@
       paint(B, (u, v, x, y) => { const top = 1.0 - 0.55 * (0.5 + 0.5 * Math.sin(u * 0.9) * Math.sin(u * 0.37 + 1)); if (v >= top - 0.6 && v < 1.0 + 0.25 * Math.sin(u * 1.3)) return dith(x, y) > 0.3 ? '#cfd8e8' : '#f1f5fb'; });
     });
   };
-  // 간판 (글씨는 scene.js가 화면 해상도로)
-  A.signHD = (gold) => hd('sign:' + (gold ? 1 : 0), 44, 11, (B) => {
+  // 간판 (글씨는 scene.js가 화면 해상도로). kind: wood 나무 · gold 금빛(상점) · neon 네온 · led 전광판 · rainbow 무지개 전광판
+  A.signHD = (kind) => hd('sign:' + kind, 44, 11, (B) => {
+    const gold = kind === 'gold';
+    if (kind === 'neon' || kind === 'led' || kind === 'rainbow') {
+      layer(B, (u, v) => roundRect(u, v, 0, 0, 44, 11, 0.8), (u, v, x, y) => {
+        const inner = u > 1.1 && u < 42.9 && v > 1.1 && v < 9.9;
+        if (!inner) return v < 1.1 ? '#4a4458' : '#2a2530';
+        if (kind === 'neon') { const edge = Math.min(u - 1.1, 42.9 - u, v - 1.1, 9.9 - v); if (edge < 0.45) return '#ff8ad0'; if (edge < 0.8) return '#a83a7a'; return dith(x, y) > 0.4 ? '#22182a' : '#1c1424'; }
+        const du = (u - 1.6) % 1.4, dv = (v - 1.6) % 1.4, ring = u < 2.6 || u > 41.4 || v < 2.6 || v > 8.4;
+        if (ring && du < 0.7 && dv < 0.7) return kind === 'rainbow' ? ['#ff6b8a', '#ffd25a', '#a8e07a', '#7ec8e3', '#b08ad0'][Math.floor(u / 3 + v / 3) % 5] : '#ffd25a';
+        return '#121018';
+      }, '#0c0a10', 0.3);
+      return;
+    }
     const F = gold ? { hi: '#c9a03e', b: '#a8822a', s: '#8a6a1e', d: '#6a4e12' } : WD;
     layer(B, (u, v) => roundRect(u, v, 0, 0, 44, 11, 0.8), (u, v, x, y) => {
       const inner = u > 1.1 && u < 42.9 && v > 1.1 && v < 9.9;
@@ -579,6 +620,7 @@
     }, '#24160f', 0.3);
     paint(B, (u, v) => { for (const nx of [2.1, 41.9]) if (Math.hypot(u - nx, v - 5.5) < 0.42) return gold ? '#fff2b0' : '#d8c8a8'; });
   });
+  A.signKind = (st) => (st.goldsign ? 'gold' : ['wood', 'neon', 'led', 'rainbow'][st.signTier || 0]);
   // 바퀴 타이어 (바퀴살은 매번 그려요)
   A.wheelHD = () => hd('wheel', 20, 20, (B) => {
     layer(B, (u, v) => { const d = Math.hypot(u - 10, v - 10); return d < 9.2 && d > 5.3; }, (u, v, x, y) => {
@@ -633,15 +675,24 @@
     const big = has('awning');
     const theme = st.theme;
     let c1 = '#d9504a', c2 = '#f3e6cf';
+    const shop = st.shop || 0;
+    if (shop === 1) { c1 = '#e8873a'; c2 = '#dc7a30'; } // 포장마차: 주황 천막
+    if (shop === 6) { c1 = '#f2c94c'; c2 = '#f3e6cf'; } // 섬: 밀짚 색
+    if (shop >= 7) { c1 = '#8a94a8'; c2 = '#d8dee8'; } // 우주: 은빛
     if (big) { c1 = '#3f8a5a'; c2 = '#f3e6cf'; }
     if (theme === 'xmas') { c1 = '#c0392b'; c2 = '#2f7a4a'; }
     if (theme === 'starry') { c1 = '#2b3a6b'; c2 = '#3a4a85'; }
     const ax0 = big ? C.x0 - 6 : C.x0 - 2, ax1 = big ? C.x1 + 6 : C.x1 + 2;
     A.put(x, A.awningHD(c1, c2, big), ax0, C.top - 1);
+    if (shop === 1 && A.tentFx) A.tentFx(x, t, st.night);
+    if (shop === 4 && A.buntingFx) A.buntingFx(x, t, ax0 + 2, ax1 - 2, C.top + 18.6);
     if (theme === 'starry') for (let i = 0; i < 14; i++) { const sx = ax0 + 4 + ((i * 37) % (ax1 - ax0 - 8)), sy = C.top + 2 + ((i * 5) % 9); x.fillStyle = '#f4ecc8'; x.fillRect(sx, sy, 0.75, 0.75); x.fillRect(sx - 0.5, sy + 0.25, 1.75, 0.25); }
     if (theme === 'xmas') for (let px = ax0; px < ax1; px += 2) { x.fillStyle = (px / 2) % 2 ? '#2f7a4a' : '#3a8f58'; x.fillRect(px, C.top + 15.5 + Math.sin(px * 0.4) * 0.6, 2, 1.25); }
-    // 간판
-    A.put(x, A.signHD(st.goldsign), 58, 47);
+    // 간판 (간판 레벨에 따라 나무 → 네온 → 전광판 → 무지개 전광판)
+    const sk = A.signKind(st);
+    if (sk === 'neon' && st.night) { x.fillStyle = 'rgba(255,120,200,.10)'; x.fillRect(55, 44, 50, 17); }
+    A.put(x, A.signHD(sk), 58, 47);
+    if (sk === 'led' || sk === 'rainbow') { const k = Math.floor(t * 6) % 30; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(59.6 + k * 1.4, 47.6, 0.7, 0.7); x.fillRect(100.2 - k * 1.4, 56.6, 0.7, 0.7); }
     if (st.goldsign) { const sh = (t * 20) % 60; if (sh < 40) { x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(59 + sh, 48, 1.5, 9); x.fillRect(59 + sh + 2, 48, 0.5, 9); } }
     x.fillStyle = '#3b2a2c'; x.fillRect(64.25, 43.5, 0.5, 3.5); x.fillRect(95.25, 43.5, 0.5, 3.5);
     if (theme === 'xmas') { x.fillStyle = '#d9504a'; x.fillRect(92, 44, 8, 3); x.fillStyle = '#ffffff'; x.fillRect(98, 42, 3, 2); x.fillRect(92, 46, 9, 1); }
@@ -692,10 +743,12 @@
     x.fillStyle = '#c9b48e'; for (const [ax, ay] of [[px + 1.75, py + 1.75], [px + w - 2.25, py + 1.75]]) x.fillRect(ax, ay, 0.5, 0.5);
   }
   A.menuBoardHD = menuBoardHD;
-  A.caseHD = function (x, x0, y0, w, h, day, t) {
-    x.fillStyle = '#24160f'; x.fillRect(x0 - 0.25, y0 - 0.25, w + 0.5, h + 0.5);
-    x.fillStyle = '#6e3f24'; x.fillRect(x0, y0, w, h);
-    x.fillStyle = '#a8673d'; x.fillRect(x0, y0, w, 0.5);
+  // tier: 진열장 생김새 (0 나무 · 1 유리(하얀 틀) · 2 반짝(금빛 틀))
+  A.caseHD = function (x, x0, y0, w, h, day, t, tier) {
+    const P = [['#24160f', '#6e3f24', '#a8673d'], ['#3a4048', '#d8e0e4', '#ffffff'], ['#4a3606', '#d9a830', '#fff0a0']][tier || 0];
+    x.fillStyle = P[0]; x.fillRect(x0 - 0.25, y0 - 0.25, w + 0.5, h + 0.5);
+    x.fillStyle = P[1]; x.fillRect(x0, y0, w, h);
+    x.fillStyle = P[2]; x.fillRect(x0, y0, w, 0.5);
     // 안쪽: 따뜻한 불빛
     const bands = day ? ['#d8eef4', '#cfe6ee', '#c4dde6', '#b9d3dd'] : ['#6a5440', '#5a4838', '#4a3e34', '#3e3530'];
     const ih = h - 2;
@@ -990,11 +1043,37 @@
     }, '#6a4a0e', 0.22);
   });
   A.bike = (x, px, py) => A.put(x, bikeImg(), px - 1, py - 16);
+  // 조립 중인 자전거 (n = 산 부품 수): 1 바퀴(회색 뼈대) · 2 안장 · 3 바구니 · 4 벨 · 5 빨간 페인트
+  A.bikeBuild = (n) => hd('bikeb:' + n, 33, 23, (B) => {
+    const O = (u, v) => [u - 1, v - 16];
+    const FR = n >= 5 ? { hi: '#f07a6a', b: '#d9504a', s: '#b83c36', o: '#3a1214' } : { hi: '#d8dbe2', b: '#a7abb5', s: '#7a7f8a', o: '#2a2e38' };
+    for (const wx of [5, 25]) {
+      layer(B, (u, v) => { const [x, y] = O(u, v); const d = Math.hypot(x - wx, y); return d < 6.2 && d > 4.4; }, (u, v) => {
+        const [x, y] = O(u, v); const d = Math.hypot(x - wx, y);
+        return d > 5.2 ? (y < -2 ? '#4a4458' : '#2a2530') : (y < 0 ? '#c9ccd3' : '#8a8296');
+      }, '#16131a', 0.25);
+      paint(B, (u, v) => { const [x, y] = O(u, v); const d = Math.hypot(x - wx, y); if (d > 4.4 || d < 0.6) return; const a = Math.atan2(y, x - wx); if (Math.abs(Math.sin(a * 4)) * d < 0.22) return '#a8adb8'; });
+      layer(B, (u, v) => { const [x, y] = O(u, v); return Math.hypot(x - wx, y) < 0.9; }, () => '#c9ccd3', '#2a2530', 0.2);
+    }
+    const tubes = [[5, 0, 13, -9], [13, -9, 24, -9], [13, -9, 15, 0], [15, 0, 5, 0], [24, -9, 25, 0], [15, 0, 24, -9]];
+    layer(B, (u, v) => { const [x, y] = O(u, v); return tubes.some(([a, b, c, d]) => segD(x, y, a, b, c, d) < 0.75); }, (u, v, px, py) => {
+      const [x, y] = O(u, v); const k = 0.2 - (y + 5) / 10 * 0.5 + dith(px, py) * 0.2;
+      return k > 0.25 ? FR.hi : k > -0.1 ? FR.b : FR.s;
+    }, FR.o, 0.28);
+    layer(B, (u, v) => { const [x, y] = O(u, v); return Math.hypot(x - 15, y) < 1.2 || segD(x, y, 15, 0, 16.6, 1.8) < 0.35; }, () => '#3b3540', '#16131a', 0.2);
+    layer(B, (u, v) => { const [x, y] = O(u, v); return segD(x, y, 24, -9, 24.6, -12.6) < 0.45 || segD(x, y, 22.4, -13.2, 27, -13.2) < 0.5; }, (u, v) => (O(u, v)[0] > 26 ? '#2a2530' : '#6a6276'), '#16131a', 0.25);
+    if (n >= 2) layer(B, (u, v) => { const [x, y] = O(u, v); return inEll(x, y, 13.6, -10.6, 2.8, 0.9) || segD(x, y, 13.2, -10, 13, -9) < 0.4; }, (u, v) => (O(u, v)[1] < -10.9 ? '#6a4a3a' : '#4a3028'), '#1a0e0a', 0.25);
+    if (n >= 3) layer(B, (u, v) => { const [x, y] = O(u, v); return x > 25.2 && x < 31.4 && y > -12.6 && y < -8.6; }, (u, v, px, py) => {
+      const [x, y] = O(u, v); if (y < -12.1) return '#d9a868';
+      return (Math.floor(x * 2 + y * 2) + Math.floor(x * 2 - y * 2)) % 2 ? '#c9955a' : '#a8763e';
+    }, '#5a3a1a', 0.25);
+    if (n >= 4) layer(B, (u, v) => { const [x, y] = O(u, v); return Math.hypot(x - 22.8, y + 14.1) < 0.95; }, (u, v) => (O(u, v)[1] < -14.3 ? '#fff0a0' : '#f2c94c'), '#7a5a10', 0.22);
+  });
 
   // ── 굽는 앞발 (6×4) ─────────────────────────
   A.paw = (id) => hd('paw:' + id, 6, 4, (B) => {
     const P = CP[id] || CP.kongi;
-    layer(B, (u, v) => inEll(u, v, 3, 2.15, 2.55, 1.55), (u, v) => (v > 2.7 ? P.s : P.b), INK, 0.42);
+    layer(B, (u, v) => inEll(u, v, 3, 2.15, 2.55, 1.55), (u, v) => (v > 2.7 ? P.pawS || P.s : P.pawB || P.b), INK, 0.42);
     paint(B, (u, v, x, y, cur) => { if (cur && cur !== INK && (segD(u, v, 2.2, 2.6, 2.2, 3.4) < 0.13 || segD(u, v, 3.8, 2.6, 3.8, 3.4) < 0.13)) return INK; });
   });
 
@@ -1048,14 +1127,21 @@
   A.mini = (shade, fill) => hd('mini:' + shade + ':' + (fill || ''), 7, 4, (B) => drawFish(B, 0, 0, 7, 4, BREAD[shade] || BREAD.golden, fill));
 
   // ── 붕어빵 틀 (9×7): 무쇠 판에 붕어빵 모양 홈, stage 0 빈 틀 ~ 4 다 익음 ─────
-  A.mold = (stage) => hd('mold:' + stage, 9, 7, (B) => {
+  // tier: 생김새 (0 무쇠 · 1 구리 · 2 황금)
+  const MOLD_P = [
+    { hi: '#77707f', lo: '#2c2832', l: '#5e5866', b: '#48424f', o: '#16141a', g1: '#121015', g2: '#1d1a22', g3: '#5a5462' },
+    { hi: '#e8a878', lo: '#5a2a12', l: '#c47a4a', b: '#a8603a', o: '#2a1206', g1: '#3a1a0c', g2: '#4a2410', g3: '#d08a5a' },
+    { hi: '#fff0a0', lo: '#7a5a10', l: '#f2c94c', b: '#d9a830', o: '#4a3606', g1: '#5a420a', g2: '#6a4e0c', g3: '#f8d870' },
+  ];
+  A.mold = (stage, tier) => hd('mold:' + stage + ':' + (tier || 0), 9, 7, (B) => {
+    const M = MOLD_P[tier || 0];
     layer(B, (u, v) => u > 0.35 && u < 8.65 && v > 0.8 && v < 6.6 && !((u < 1.1 || u > 7.9) && (v < 1.5 || v > 5.9) && Math.hypot(u < 1.1 ? u - 1.1 : u - 7.9, v < 1.5 ? v - 1.5 : v - 5.9) > 0.75),
-      (u, v, x, y) => (v < 1.35 ? '#77707f' : v > 5.95 ? '#2c2832' : u < 0.9 ? '#5e5866' : '#48424f'), '#16141a', 0.3);
+      (u, v, x, y) => (v < 1.35 ? M.hi : v > 5.95 ? M.lo : u < 0.9 ? M.l : M.b), M.o, 0.3);
     // 붕어빵 모양 홈
     paint(B, (u, v, x, y) => {
       const fu = (u - 1.0) * 12 / 7, fv = (v - 1.75) * 6 / 4;
-      if (fishIn(fu, fv)) return fv < 1.4 ? '#121015' : '#1d1a22';
-      if (fishIn(fu, fv - 0.55)) return '#5a5462'; // 홈 아래 가장자리 빛
+      if (fishIn(fu, fv)) return fv < 1.4 ? M.g1 : M.g2;
+      if (fishIn(fu, fv - 0.55)) return M.g3; // 홈 아래 가장자리 빛
     });
   }, stage > 0 ? (x) => { x.drawImage(A.mini(['raw', 'raw', 'light', 'golden', 'done'][stage]), 1.0 * HD, 1.75 * HD); } : null);
 })();

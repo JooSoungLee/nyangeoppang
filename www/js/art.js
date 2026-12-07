@@ -354,7 +354,7 @@
 
   // ── 리어카 (장면 + 이야기 그림에서 같이 씀) ─────────
   // st: { night, decor[], cats{left,counter,right}, eyes{}, theme, goldsign, bike, offsets{}, cos{} }
-  A.CART = { x0: 18, x1: 142, top: 30, counterY: 91, bodyY: 95, catY: 72, catX: { left: 22, counter: 64, right: 106 } };
+  A.CART = { x0: 18, x1: 142, top: 30, counterY: 91, bodyY: 95, catY: 72, catX: { left: 22, counter: 64, right: 106 }, sign: { x0: 57, x1: 103, y0: 46.5, y1: 58.5 } }; // sign: 장면 글자가 피하는 간판 자리
   // 리어카 그리기(drawCartBack·drawCartFront)는 art-hd.js에 있어요 (촘촘한 도트)
   // 이야기 그림에서 쓰는 간단한 리어카
   A.drawCart = function (x, st, t) {
@@ -399,10 +399,12 @@
     mold: ['..........', '.oooooooo.', 'oSSSSSSSSo', 'oSoooooooS', 'oSoyyyyyoS', 'oSoyYyyyoS', 'oSoooooooS', 'oSSSSSSSSo', '.oooooooo.', 'kkk.......'],
     tray: ['..........', '..........', '...y..y...', '..yyyyyyy.', '..yyyyyyy.', 'oooooooooo', 'osssssssso', '.oSSSSSSo.', '..........', '..........'],
     sign: ['..........', '.oooooooo.', '.occccccо.', '.ocrcrcrco', '.occccccо.', '.oooooooo.', '...o..o...', '...k..k...', '...k..k...', '..kk..kk..'],
+    paw: ['.oo.oo.oo.', 'oppoppoppo', 'oppoppoppo', '.oo.oo.oo.', '..oooooo..', '.opppppPo.', 'oppppppPPo', 'oppppppPPo', '.oPPPPPPo.', '..oooooo..'],
     whisk: ['.......oo.', '......oko.', '.....oko..', '..ooook...', '.osssoo...', 'osossso...', 'ososso....', 'ossoso....', '.osso.....', '..oo......'],
     cat: ['.o......o.', 'opo....opo', 'oppooooppo', 'oggggggggo', 'ogeggggego', 'oggggggggo', 'ogbggggbgo', 'ogggppgggo', '.oggggggo.', '..oooooo..'],
     secret: ['...oooo...', '..oyyyyo..', '.oyo..oyo.', '.oo...oyo.', '.....oyo..', '....oyo...', '....oyo...', '....oo....', '....oo....', '....oo....'],
     rush: ['..oooooo..', '.offffffo.', 'ofFFFFFFfo', 'ofFwwwwFfo', 'ofFFFwFFfo', 'ofFFwFFFfo', 'ofFwwwwFfo', 'ofFFFFFFfo', '.offffffo.', '..oooooo..'],
+    house: ['....oo....', '...orro...', '..orrrro..', '.orrrrrro.', 'oooooooooo', '.occcccco.', '.oyyckkco.', '.oyyckkco.', '.occckkco.', '.oooooooo.'],
     paint: ['..oooooo..', '.occccccо.', 'ocrcccbcco', 'occccccccо', 'ocyccooccо', 'occcco..o.', 'ocncccoo..', '.occcccco.', '..oooooo..', '..........'],
   };
   A.icon = function (name, scale) {

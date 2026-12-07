@@ -56,7 +56,7 @@ await sleep(500);
 await ev(`(()=>{const s=NG.dev.game.s;
   s.money=2345670; s.lv={mold:3,heat:9,tray:4,sign:8,dough:7}; s.menus=['pat','cream','goguma']; s.decor=['step','cushion','plate','stove'];
   s.courage={meets:60,stage:1,ready:false}; s.story.visit=4; s.story.seen=['v1','v2','v3','v4']; s.story.lastVisitAt=Date.now()-2*3600*1000; s.story.calls=0;
-  s.piggy=46200; s.pos={left:'mochi',counter:'kongi',right:'cheese'};
+  s.bike=2; s.pos={left:'mochi',counter:'kongi',right:'cheese'};
   Object.assign(s.dex,{student:6,office:3,grandma:2,courier:4,univ:1,dog:2});
   return 1})()`);
 await ev('NG.UI.closeAll(); document.querySelector(\'#tabs [data-tab="shop"]\').click(); 1');
