@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콩이 숏폼 3판 (게임 그림 그대로)</title>
+<style>
+  @font-face { font-family: 'Galmuri11'; src: url('../www/fonts/Galmuri11.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Galmuri11'; src: url('../www/fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: 'Malgun Gothic', sans-serif; }
+  body { display: flex; gap: 20px; align-items: center; justify-content: center; }
+  #cv { height: 96vh; aspect-ratio: 9 / 16; background: #000; }
+  .hidden { position: fixed; left: -20000px; top: 0; }
+  .side { display: flex; flex-direction: column; gap: 10px; width: 240px; }
+  button, select { font: inherit; font-size: 15px; padding: 10px; border-radius: 8px; border: 0; cursor: pointer; }
+  button.rec { background: #d9504a; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  p { font-size: 13px; line-height: 1.6; color: #aaa; margin: 0; }
+  body.shot .side { display: none; }
+  body.shot #cv { height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<canvas id="shopCv" class="hidden"></canvas>
+<canvas id="panelCv" class="hidden"></canvas>
+<div class="side">
+  <label>맨 위 문구
+    <select id="title">
+      <option value="2">2. 이 아이가 찾는 고양이는 바로 앞에 숨어 있다</option>
+      <option value="3">3. 고양이가 이 아이만 보면 숨는 이유</option>
+    </select>
+  </label>
+  <button id="replay">▶ 소리 켜고 처음부터 보기</button>
+  <button id="rec" class="rec">영상으로 저장 (17초)</button>
+  <p id="msg">게임 그림 코드(www/js)를 그대로 불러와 찍어요. 저장을 누르면 17초 동안 녹화한 뒤 파일이 받아져요.</p>
+</div>
+<script src="../www/js/util.js"></script>
+<script src="../www/js/data.js"></script>
+<script src="../www/js/core.js"></script>
+<script src="../www/js/art.js"></script>
+<script src="../www/js/art-hd.js"></script>
+<script src="../www/js/scene.js"></script>
+<script>
+// 3판 (12-07): 그림은 게임과 똑같이 (scene.js·art-hd.js를 그대로 씀)
+// 흐름: 웃으며 굽던 콩이가 하루를 보자마자 숨음(1초 안) → 하루 대사 세 줄 → 숨은 콩이 속말 → 회상(구조·아기·떠남) → 자전거 → 끝
+const LEN = 17;
+const TITLES = {
+  2: ['이 아이가 찾는 고양이는', '바로 앞에 숨어 있다'],
+  3: ['고양이가 이 아이만 보면', '숨는 이유'],
+};
+const HOOK_UNTIL = 2.3;
+// [시작, 끝, 글, 누가] 누가: haru(따옴표, 흰색) / kongi(속말, 분홍) / narr(회상 설명)
+const SUBS = [
+  [2.4, 4.3, ['"어? 아까 회색 고양이', '있었는데…"'], 'haru'],
+  [4.3, 6.3, ['"우리 콩이도', '회색이었거든"'], 'haru'],
+  [6.3, 8.3, ['"갑자기 없어졌어…', '내가 뭘 잘못했나 봐"'], 'haru'],
+  [8.4, 10.0, ['(아니야…', '네 잘못이 아니야)'], 'kongi'],
+  [10.1, 11.5, ['작년 겨울,', '하루가 콩이를 구해 줬다'], 'narr'],
+  [11.5, 12.9, ['그런데 아기 동생이', '콩이 털 때문에 아팠다'], 'narr'],
+  [12.9, 14.3, ['그래서 콩이는', '몰래 집을 나왔다'], 'narr'],
+  [14.3, 15.7, ['하루가 갖고 싶던 빨간 자전거,', '붕어빵 팔아서 몰래 사 주려고'], 'narr'],
+];
+const END_AT = 15.7, END_TEXT = ['콩이는 아직', '말을 못 했다'];
+// 회상 그림 [시작, 끝, 그림, k(그림 속 순서)]
+const PANELS = [
+  [10.0, 10.7, 'rain', 0], [10.7, 11.5, 'rain', 1],
+  [11.5, 12.9, 'baby', 2],
+  [12.9, 14.3, 'leave', 0],
+  [14.3, LEN + 1, 'cart', 1],
+];
+// 하루 위치 (논리 좌표 x). 오른쪽에서 걸어와 주문대 앞에 섰다가 왼쪽으로 떠나요
+const HARU_IN = [0, 2.0, 126, 84], HARU_OUT = [7.4, 9.4, 84, 10];
+const COIN_AT = 5.2;
+
+const NGA = NG.ART, S = NG.SCENE, G = NG.G;
+const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+
+// ── 게임 장면 준비 ─────────────────────────────
+const s = G.newState();
+s.story.prologue = true;
+s.pos = { left: 'cheese', counter: 'kongi', right: 'mochi' };
+s.menus = ['pat', 'cream'];
+s.decor = ['plate'];
+s.lv.mold = 3;
+s.tray = 3;
+let rt = G.newRuntime(s);
+S.tod = 'night';
+
+// 숨은 캔버스 두 개: 가게(논리 1칸 = 12픽셀, 그림판의 딱 3배), 회상 그림(논리 1칸 = 8픽셀)
+// scene.js는 글씨 크기를 기기 배율(dpr) 기준으로 쓰니, 게임 화면과 같은 비율이 되게 글씨만 키워요
+const DPR = Math.min(3, window.devicePixelRatio || 1);
+function prep(cv, px) {
+  cv.style.width = (160 * px / DPR) + 'px';
+  S.init(cv);
+  const ctx = cv.getContext('2d');
+  const factor = (px / 2.5) / DPR; // 게임에선 논리 1칸이 화면 약 2.5 CSS픽셀
+  const P = CanvasRenderingContext2D.prototype;
+  const fd = Object.getOwnPropertyDescriptor(P, 'font'), lw = Object.getOwnPropertyDescriptor(P, 'lineWidth');
+  Object.defineProperty(ctx, 'font', { configurable: true, get() { return fd.get.call(this); }, set(v) { fd.set.call(this, v.replace(/^(\d+(?:\.\d+)?)px/, (m, n) => (n * factor) + 'px')); } });
+  Object.defineProperty(ctx, 'lineWidth', { configurable: true, get() { return lw.get.call(this); }, set(v) { lw.set.call(this, v * factor); } });
+  return cv;
+}
+const shopCv = prep(document.getElementById('shopCv'), 12);
+const panelCv = prep(document.getElementById('panelCv'), 8);
+
+const haru = { id: 99, haru: true, type: 'haru', x: 200, state: 'wait', moving: false, walkPhase: 0, menu: 'pat', slot: 0 };
+
+// 이 시각(t)에 맞게 게임 상태를 맞춰 두기
+let coinDone = false;
+function stage(t, dt) {
+  // 콩이: 웃으며 굽다가 → 하루 보고 "!" → 쏙 숨음(덜덜) → 하루가 떠나면 빼꼼 → 시무룩
+  S.act = t < 0.55 ? 'up' : t < 0.9 ? 'normal' : t < 8.3 ? 'hide' : t < 8.9 ? 'peek' : 'sad';
+  if (t >= 0.55 && t < 0.6 && S.fx.haruBang <= 0) S.fx.haruBang = 0.7;
+  // 하루
+  let x, moving = false;
+  if (t < HARU_IN[1]) { x = lerp(HARU_IN[2], HARU_IN[3], (t - HARU_IN[0]) / (HARU_IN[1] - HARU_IN[0])); moving = true; }
+  else if (t < HARU_OUT[0]) x = HARU_IN[3];
+  else { x = lerp(HARU_OUT[2], HARU_OUT[3], (t - HARU_OUT[0]) / (HARU_OUT[1] - HARU_OUT[0])); moving = t < HARU_OUT[1]; }
+  haru.x = x; haru.moving = moving; haru.walkPhase = t * 8;
+  rt.customers = x > -20 && x < 190 ? [haru] : [];
+  // 치즈가 붕어빵을 건네고 동전을 받아요
+  if (t >= COIN_AT && !coinDone) {
+    coinDone = true; s.tray = 2;
+    for (let i = 0; i < 3; i++) S.parts.push({ kind: 'spark', x: 76 + i * 4, y: 92, vy: -12, t: 0, life: 0.7 });
+    S.parts.push({ kind: 'coin', x: 82, y: 90, vy: -8, t: 0, life: 0.6 });
+  }
+  // 붕어빵 틀이 천천히 익어요
+  rt.molds.forEach((m, i) => { m.p = ((t * 0.28 + i * 0.27) % 1.15); m.flash = 0; });
+}
+
+function resetScene() {
+  rt = G.newRuntime(s); s.tray = 3; coinDone = false;
+  S.parts = []; S.floats = []; S.bubbles = {}; S.fx.kongiOff = -2; S.fx.haruBang = 0; S.act = 'up';
+}
+
+// ── 1080×1920으로 옮겨 그리기 ─────────────────────────────
+const cv = document.getElementById('cv'), X = cv.getContext('2d');
+const SKY = '#121430', ROAD = '#2e2a3a';
+// 가장자리 어둡게: 한 번만 그려 두고 붙여요 (매번 그라데이션을 계산하면 녹화가 느려져요)
+const VIGNETTE = document.createElement('canvas'); VIGNETTE.width = 1080; VIGNETTE.height = 1920;
+{ const v = VIGNETTE.getContext('2d'), g = v.createRadialGradient(540, 960, 380, 540, 960, 1150);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.3)'); v.fillStyle = g; v.fillRect(0, 0, 1080, 1920); }
+
+let active = null;
+function use(c) { if (active !== c) { S.init(c); active = c; } }
+function drawShop(t, dt) {
+  S.panel = null;
+  use(shopCv);
+  stage(t, dt);
+  S.frame(s, rt, t, dt);
+  // 처음 1.5초 동안 살짝 다가가요 (콩이 쪽으로)
+  const z = lerp(1.0, 1.08, ease(t / 1.5)) * (t > 8.3 && t < 10 ? lerp(1, 1.06, ease((t - 8.3) / 1.6)) : 1);
+  const fx = 80 * 12, fy = 80 * 12; // 콩이 얼굴 근처 (그림판 픽셀)
+  const sw = 1080 / z, sh = 1920 / z;
+  const sx = fx - sw / 2, sy = fy - sh * (80 + 5) / 160; // 위아래 5칸 여유: 위는 하늘, 아래는 길
+  X.fillStyle = SKY; X.fillRect(0, 0, 1080, 960);
+  X.fillStyle = ROAD; X.fillRect(0, 960, 1080, 960);
+  X.imageSmoothingEnabled = z !== 1;
+  X.drawImage(shopCv, sx, sy, sw, sh, 0, 0, 1080, 1920); // (필터는 녹화가 느려져서 안 씀)
+}
+
+function drawPanel(t, name, k, since) {
+  S.panel = name; S.panelK = k;
+  use(panelCv);
+  S.frame(s, rt, t, 1 / 30);
+  // 회상: 따뜻한 빛바랜 색, 천천히 다가가요
+  X.fillStyle = '#0c0a12'; X.fillRect(0, 0, 1080, 1920);
+  const z = 1 + 0.04 * Math.min(1, since / 1.4);
+  const w = 1280 * z, h = 1200 * z;
+  X.imageSmoothingEnabled = false;
+  X.drawImage(panelCv, 540 - w / 2, 860 - h / 2, w, h);
+  X.fillStyle = 'rgba(255,196,130,.09)'; X.fillRect(0, 860 - h / 2, 1080, h); // 빛바랜 따뜻한 색
+  // 위아래 경계를 부드럽게
+  for (const [y0, y1, up] of [[860 - h / 2 - 1, 860 - h / 2 + 90, true], [860 + h / 2 - 90, 860 + h / 2 + 1, false]]) {
+    const g = X.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(up ? 0 : 1, 'rgba(12,10,18,1)'); g.addColorStop(up ? 1 : 0, 'rgba(12,10,18,0)');
+    X.fillStyle = g; X.fillRect(0, y0, 1080, y1 - y0);
+  }
+  if (name === 'cart') bikeThought(since);
+}
+
+// 회상 마지막: 콩이 머리 위에 빨간 자전거 생각 풍선
+const bikeCv = document.createElement('canvas'); bikeCv.width = 40 * 4; bikeCv.height = 28 * 4;
+{ const b = bikeCv.getContext('2d'); b.imageSmoothingEnabled = false; b.setTransform(4, 0, 0, 4, 0, 0); NGA.bike(b, 4, 20); }
+function bikeThought(since) {
+  const a = ease((since - 0.25) / 0.35);
+  if (a <= 0) return;
+  X.save(); X.globalAlpha = a;
+  const cx = 540, cy = 410, pop = 0.85 + 0.15 * a;
+  X.translate(cx, cy); X.scale(pop, pop);
+  X.fillStyle = '#ffffff'; X.strokeStyle = '#2a2530'; X.lineWidth = 8;
+  X.beginPath(); X.ellipse(0, 0, 215, 142, 0, 0, Math.PI * 2); X.fill(); X.stroke();
+  for (const [bx, by, r] of [[-12, 172, 24], [-24, 216, 15]]) { X.beginPath(); X.arc(bx, by, r, 0, Math.PI * 2); X.fill(); X.stroke(); }
+  X.imageSmoothingEnabled = false;
+  X.drawImage(bikeCv, -150, -112, 300, 210);
+  X.restore();
+}
+
+function text(str, x, y, size, fill, stroke, bold) {
+  X.font = `${bold ? 700 : 400} ${size}px Galmuri11, 'Malgun Gothic', sans-serif`;
+  X.textAlign = 'center'; X.textBaseline = 'middle';
+  if (stroke) { X.lineJoin = 'round'; X.lineWidth = size * 0.24; X.strokeStyle = stroke; X.strokeText(str, x, y); }
+  X.fillStyle = fill; X.fillText(str, x, y);
+}
+function fitSize(str, maxW, maxSize, bold) {
+  X.font = `${bold ? 700 : 400} ${maxSize}px Galmuri11, 'Malgun Gothic', sans-serif`;
+  return Math.min(maxSize, Math.floor(maxSize * maxW / X.measureText(str).width));
+}
+
+function frame(t, dt, titleNo) {
+  const p = PANELS.find(([a, b]) => t >= a && t < b);
+  if (p) drawPanel(t, p[2], p[3], t - p[0]); else drawShop(t, dt);
+
+  // 회상으로 넘어갈 때 하얗게 번쩍
+  const fl = Math.max(0, 1 - Math.abs(t - PANELS[0][0]) / 0.18);
+  if (fl > 0) { X.fillStyle = `rgba(255,250,235,${0.85 * fl})`; X.fillRect(0, 0, 1080, 1920); }
+
+  // 가장자리 어둡게
+  X.drawImage(VIGNETTE, 0, 0);
+
+  // 맨 위 문구: 처음엔 화면 위쪽에 아주 크게 → 2.3초부터 맨 위로 작게
+  const k = ease((t - HOOK_UNTIL) / 0.4);
+  const lines = TITLES[titleNo];
+  const big = Math.min(...lines.map((l) => fitSize(l, 990, 118, true)));
+  const size = lerp(big, 58, k), gap = size * 1.24;
+  const top = lerp(300 - (lines.length - 1) * gap / 2, 120, k);
+  if (k < 1) { X.fillStyle = `rgba(12,10,22,${0.38 * (1 - k)})`; X.fillRect(0, 0, 1080, 1920); }
+  const pop = t < 0.22 ? 0.86 + 0.14 * ease(t / 0.22) : 1;
+  lines.forEach((l, i) => text(l, 540, top + i * gap, size * pop, i === lines.length - 1 ? '#ffe08a' : '#ffffff', '#1a1420', true));
+
+  // 아래 문구 (가게 장면에선 벽 높이, 회상에선 그림 아래)
+  for (const [a, b, ls, who] of SUBS) {
+    if (t < a || t >= b) continue;
+    const fade = Math.min(1, (t - a) / 0.12);
+    X.globalAlpha = fade;
+    const inPanel = who === 'narr';
+    const y0 = inPanel ? 1530 : 1290, fs = inPanel ? 64 : 70;
+    const col = who === 'kongi' ? '#ffc4d2' : '#ffffff';
+    const sz = Math.min(fs, ...ls.map((l) => fitSize(l, 1000, fs, true)));
+    if (!inPanel) { X.fillStyle = 'rgba(20,14,26,.62)'; X.beginPath(); X.roundRect(30, y0 - sz * 0.95, 1020, sz * 1.32 * ls.length + sz * 0.6, 28); X.fill(); }
+    ls.forEach((l, i) => text(l, 540, y0 + i * sz * 1.32, sz, col, '#1a1420', true));
+    X.globalAlpha = 1;
+  }
+
+  // 끝
+  if (t >= END_AT) {
+    X.fillStyle = `rgba(10,8,16,${0.5 * ease((t - END_AT) / 0.5)})`; X.fillRect(0, 0, 1080, 1920);
+    const a = ease((t - END_AT - 0.15) / 0.5);
+    X.globalAlpha = a;
+    text(END_TEXT[0], 540, 1420, 96, '#ffffff', '#1a1420', true);
+    text(END_TEXT[1], 540, 1540, 96, '#ffe08a', '#1a1420', true);
+    X.globalAlpha = 1;
+  }
+}
+
+// ── 재생·녹화 ─────────────────────────────
+const q = new URLSearchParams(location.search);
+const sel = document.getElementById('title');
+if (q.has('title')) sel.value = q.get('title');
+const fixed = q.has('t') ? Number(q.get('t')) : null;
+if (fixed !== null) document.body.classList.add('shot');
+let t0 = performance.now(), lastT = 0;
+
+function loop(now) {
+  const t = Math.max(0, ((now - t0) / 1000)) % LEN;
+  if (t < lastT) resetScene();
+  frame(t, Math.min(0.05, Math.max(0, t - lastT)), Number(sel.value));
+  lastT = t;
+  requestAnimationFrame(loop);
+}
+function still(t) { // 사진용: 0초부터 30분의 1초씩 돌려서 그 장면을 똑같이 만들어요
+  resetScene();
+  for (let u = 0; u < t; u += 1 / 30) { stage(u, 1 / 30); if (!PANELS.some(([a, b]) => u >= a && u < b)) { use(shopCv); S.frame(s, rt, u, 1 / 30); } }
+  frame(t, 1 / 30, Number(sel.value));
+}
+Promise.all([document.fonts.load('700 70px Galmuri11', '콩이붕어빵'), document.fonts.load('400 40px Galmuri11', '냥어빵')]).finally(() => {
+  if (fixed !== null) still(fixed); else { resetScene(); requestAnimationFrame(loop); }
+  document.body.dataset.ready = '1';
+});
+
+// ── 소리 ─────────────────────────────
+let AC = null, master = null, recDest = null, noiseBuf = null;
+function audioInit() {
+  if (AC) return;
+  AC = new AudioContext();
+  master = AC.createGain(); master.gain.value = 0.55;
+  const comp = AC.createDynamicsCompressor();
+  master.connect(comp); comp.connect(AC.destination);
+  recDest = AC.createMediaStreamDestination(); comp.connect(recDest);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const NOTE = (s) => { const m = /^([A-G])(#?)(\d)$/.exec(s); return 12 * (Number(m[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0); };
+function tone(at, dur, freq, { type = 'square', vol = 0.05, to = null, slide = dur, lp = 0 } = {}) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, at + slide);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.008);
+  g.gain.setValueAtTime(vol, at + Math.max(0.01, dur - 0.06)); g.gain.linearRampToValueAtTime(0, at + dur);
+  let node = o;
+  if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); node = f; }
+  node.connect(g); g.connect(master); o.start(at); o.stop(at + dur + 0.02);
+}
+function noise(at, dur, { vol = 0.06, band = 1500, q = 0.8, type = 'lowpass', hold = false } = {}) {
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = band; f.Q.value = q;
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + (hold ? 0.15 : 0.005));
+  if (hold) { g.gain.setValueAtTime(vol, at + dur - 0.2); g.gain.linearRampToValueAtTime(0, at + dur); }
+  else g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(at, Math.random()); s.stop(at + dur + 0.02);
+}
+
+function scheduleSound(T) {
+  const at = (sec) => T + sec;
+  // 화음: [시작, 끝, 베이스, 펼침화음, 박 간격, 음색]
+  const CH = [
+    [0.0, 0.9, 'C3', ['C4', 'E4', 'G4', 'B4'], 0.15, 'square'], // 웃으며 굽는 중 (밝고 빠르게)
+    [1.3, 4.3, 'D3', ['D4', 'F4', 'A4', 'C5'], 0.6, 'triangle'], // 숨은 뒤 (듬성듬성)
+    [4.3, 6.3, 'A2', ['A3', 'C4', 'E4', 'G4'], 0.6, 'triangle'],
+    [6.3, 8.3, 'F2', ['F3', 'A3', 'C4', 'E4'], 0.6, 'triangle'],
+    [8.3, 10.0, 'E2', ['E3', 'G3', 'B3', 'D4'], 0.6, 'triangle'],
+    [10.0, 11.5, 'A2', ['A3', 'C4', 'E4', 'C4'], 0.35, 'square'], // 회상
+    [11.5, 12.9, 'F2', ['F3', 'A3', 'C4', 'A3'], 0.35, 'square'],
+    [12.9, 14.3, 'G2', ['G3', 'B3', 'D4', 'B3'], 0.35, 'square'],
+    [14.3, 15.7, 'C3', ['C4', 'E4', 'G4', 'E4'], 0.35, 'square'], // 자전거
+  ];
+  for (const [a, b, bass, arp, step, type] of CH) {
+    tone(at(a), b - a - 0.04, hz(NOTE(bass)), { type: 'triangle', vol: 0.15 });
+    let i = 0;
+    for (let u = a; u < b - 0.05; u += step, i++) tone(at(u), step * 0.8, hz(NOTE(arp[i % 4])), { type, vol: type === 'square' ? 0.02 : 0.03, lp: 2200 });
+  }
+  // 끝 화음 (F장7, 풀리지 않은 채 여운)
+  tone(at(15.7), 1.3, hz(NOTE('F2')), { type: 'triangle', vol: 0.15 });
+  for (const n of ['F3', 'A3', 'C4', 'E4']) tone(at(15.7), 1.3, hz(NOTE(n)), { type: 'triangle', vol: 0.045 });
+  // 가락
+  const lead = [
+    ['E5', 0.0, 0.15], ['G5', 0.15, 0.15], ['C6', 0.3, 0.3],
+    ['A4', 1.6, 0.6], ['C5', 2.3, 0.6], ['D5', 3.0, 1.1],
+    ['E5', 4.4, 0.6], ['C5', 5.0, 0.6], ['A4', 5.6, 0.7],
+    ['A4', 6.4, 0.6], ['C5', 7.0, 0.6], ['F5', 7.6, 0.7],
+    ['G4', 8.5, 0.7], ['E4', 9.2, 0.8],
+    ['E5', 10.1, 0.45], ['D5', 10.55, 0.45], ['C5', 11.0, 0.5],
+    ['C5', 11.5, 0.45], ['A4', 11.95, 0.45], ['F4', 12.4, 0.5],
+    ['D5', 12.9, 0.45], ['B4', 13.35, 0.45], ['G4', 13.8, 0.5],
+    ['E5', 14.3, 0.6], ['G5', 14.9, 0.8],
+    ['A5', 15.7, 1.25],
+  ];
+  for (const [n, s, len] of lead) tone(at(s), len * 0.9, hz(NOTE(n)), { type: s >= 10 ? 'square' : 'triangle', vol: s >= 10 ? 0.034 : 0.07, lp: 3000 });
+
+  // 효과음
+  for (let u = 0; u < 0.9; u += 0.13) noise(at(u), 0.12, { vol: 0.012, band: 4200, q: 1.5, type: 'bandpass' }); // 지글지글
+  tone(at(0.25), 0.07, 620, { to: 1250, vol: 0.06 }); // 뽁
+  for (let u = 0; u < 2.0; u += 0.25) noise(at(u), 0.05, { vol: 0.05, band: 1300 }); // 눈 밟는 발소리
+  for (let u = 7.4; u < 9.4; u += 0.25) noise(at(u), 0.05, { vol: 0.04 * (1 - (u - 7.4) / 2.4), band: 1300 });
+  tone(at(0.55), 0.07, hz(NOTE('A5')), { vol: 0.08 }); tone(at(0.63), 0.14, hz(NOTE('E6')), { vol: 0.08 }); // 띠링!
+  tone(at(0.9), 0.26, 900, { to: 180, vol: 0.07, type: 'triangle' }); // 쏙
+  for (let u = 1.2; u < 8.2; u += 0.5) tone(at(u), 0.08, 110, { type: 'triangle', vol: 0.03 }); // 덜덜
+  tone(at(COIN_AT), 0.08, hz(NOTE('B5')), { vol: 0.05 }); tone(at(COIN_AT + 0.08), 0.35, hz(NOTE('E6')), { vol: 0.05 }); // 동전
+  tone(at(8.3), 0.08, hz(NOTE('G5')), { type: 'triangle', vol: 0.06 }); tone(at(8.55), 0.1, hz(NOTE('C6')), { type: 'triangle', vol: 0.06 }); // 빼꼼
+  tone(at(9.85), 0.3, 300, { to: 1400, vol: 0.03, type: 'triangle' }); // 회상으로 휙
+  noise(at(10.0), 1.5, { vol: 0.05, band: 2600, q: 0.6, hold: true }); // 빗소리
+  for (const u of [11.9, 12.3]) noise(at(u), 0.18, { vol: 0.05, band: 700 }); // 콜록
+  tone(at(14.55), 0.08, hz(NOTE('E6')), { vol: 0.04 }); tone(at(14.63), 0.2, hz(NOTE('A6')), { vol: 0.04 }); // 반짝 (자전거 생각)
+}
+
+function startScene() {
+  audioInit(); AC.resume();
+  const lead = 0.08;
+  scheduleSound(AC.currentTime + lead);
+  resetScene(); lastT = 0;
+  t0 = performance.now() + lead * 1000;
+}
+
+async function recordScene() {
+  audioInit(); await AC.resume();
+  const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...recDest.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 10_000_000, audioBitsPerSecond: 192_000 });
+  const parts = [];
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  const done = new Promise((r) => { rec.onstop = r; });
+  rec.start();
+  startScene();
+  await new Promise((r) => setTimeout(r, LEN * 1000 + 250));
+  rec.stop(); await done;
+  return { blob: new Blob(parts, { type }), type };
+}
+window.recordScene = recordScene;
+
+document.getElementById('replay').onclick = () => startScene();
+document.getElementById('rec').onclick = async () => {
+  const btn = document.getElementById('rec'), msg = document.getElementById('msg');
+  btn.disabled = true; msg.textContent = '녹화 중… 17초만 기다려 주세요.';
+  const { blob, type } = await recordScene();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kongi-v3-${sel.value}.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+  a.click();
+  btn.disabled = false; msg.textContent = '받았어요. 다운로드 폴더를 확인해 주세요.';
+};
+</script>
+</body>
+</html>
