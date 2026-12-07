@@ -113,3 +113,4 @@ Play Console에 주소가 꼭 필요해요. 이 저장소는 GitHub Pages로 공
 3. Android 명령줄 도구 → `%USERPROFILE%\android-dev\sdk\cmdline-tools\latest`, 그다음 `sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"` (세미콜론이 든 이름은 cmd에서 쪼개지니 `--package_file=목록.txt`로)
 4. `android/local.properties`에 `sdk.dir=C\:/Users/<이름>/android-dev/sdk` (역슬래시를 쓰면 "파일 이름 구문이 잘못되었습니다" 오류. 슬래시로)
 5. 서명 열쇠 두 파일 복사 (위 2번)
+- 2026-12-07 두 번째 PC에서 해 본 것: 명령줄 도구 `commandlinetools-win-17093898`부터 `sdkmanager`가 "Android CLI"로 바뀌어서 **플랫폼 이름이 `platforms;android-37.0`** (그냥 `android-37`은 "not found"). `--no-metrics`를 붙이면 사용법만 나오고 멈춰요. JDK 21은 `C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot`에 이미 있어서 그걸 `JAVA_HOME`으로 씀. `local.properties` 대신 PowerShell에서 `$env:ANDROID_HOME`만 넣어도 빌드됨. 이 PC엔 서명 열쇠가 없어서 시험용 APK만 만듦

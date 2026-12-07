@@ -2,19 +2,19 @@
 (function () {
   const NG = (window.NG = window.NG || {});
 
-  // 돈 표시: 9,999원까지는 그대로, 그 위로는 만·억·조
+  // 게임 돈 표시 (단위 냥): 9,999냥까지는 그대로, 그 위로는 만·억·조. 실제 결제 값은 원 (D.PRODUCTS)
   NG.fmt = function (n) {
     n = Math.floor(n || 0);
-    if (n < 10000) return n.toLocaleString('ko-KR') + '원';
+    if (n < 10000) return n.toLocaleString('ko-KR') + '냥';
     const units = [[1e12, '조'], [1e8, '억'], [1e4, '만']];
     for (const [v, u] of units) {
       if (n >= v) {
         const x = n / v;
         const s = x >= 100 ? Math.floor(x).toLocaleString('ko-KR') : x >= 10 ? x.toFixed(1) : x.toFixed(2);
-        return s.replace(/\.?0+$/, '') + u + '원';
+        return (s.includes('.') ? s.replace(/\.?0+$/, '') : s) + u + '냥'; // 소수점이 있을 때만 뒤의 0을 지워요
       }
     }
-    return n + '원';
+    return n + '냥';
   };
   NG.fmtNum = (n) => Math.floor(n || 0).toLocaleString('ko-KR');
   NG.fmtTime = function (sec) {

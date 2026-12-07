@@ -4,6 +4,7 @@
   const ST = (NG.STORY = { playing: false });
   let el, nameEl, textEl, nextEl, stageEl, titleEl, homeHost, cvEl;
   let lines = [], idx = 0, typing = false, shown = 0, full = '', done = null, lastMusic = null;
+  let answers = {}, choiceEl = null; // 고르기 줄 (choices): 고른 것은 answers[key]에, opts.onChoice가 돌려준 줄은 바로 뒤에 끼워요
   let typeT = 0;
 
   ST.init = function () {
@@ -11,15 +12,20 @@
     nameEl = el.querySelector('.st-name'); textEl = el.querySelector('.st-text'); nextEl = el.querySelector('.st-next');
     stageEl = el.querySelector('.st-stage'); titleEl = el.querySelector('.st-title');
     cvEl = document.getElementById('cv'); homeHost = cvEl.parentElement;
-    el.addEventListener('click', (e) => { if (e.target.closest('.st-skip')) { finish(); return; } advance(); });
-    el.querySelector('.st-skip').addEventListener('click', (e) => { e.stopPropagation(); finish(); });
+    el.addEventListener('click', (e) => {
+      const ch = e.target.closest('[data-choice]'); if (ch) { choose(ch.dataset.choice); return; }
+      if (e.target.closest('.st-skip')) { if (!choiceEl) finish(); return; }
+      advance();
+    });
+    el.querySelector('.st-skip').addEventListener('click', (e) => { e.stopPropagation(); if (!choiceEl) finish(); });
   };
 
   // 이야기 틀기. 끝나면 Promise가 풀려요
   ST.play = function (list, opts) {
     opts = opts || {};
     return new Promise((res) => {
-      lines = list; idx = 0; done = res; ST.playing = true; S.stage = null;
+      lines = list.slice(); idx = 0; done = res; ST.playing = true; S.stage = null; answers = {};
+      ST.onChoice = opts.onChoice || null;
       titleEl.textContent = opts.title || '';
       el.querySelector('.st-skip').hidden = opts.noSkip === true;
       el.hidden = false; el.classList.add('show');
@@ -53,7 +59,24 @@
     textEl.classList.toggle('narr', ln.who === 'narr');
     full = ln.text; shown = 0; typing = true; typeT = 0;
     textEl.textContent = ''; nextEl.hidden = true;
+    if (choiceEl) { choiceEl.remove(); choiceEl = null; }
+    if (ln.choices) {
+      choiceEl = document.createElement('div'); choiceEl.className = 'st-choices';
+      choiceEl.innerHTML = ln.choices.map((c) => `<button data-choice="${c.id}"><b>${NG.UI ? NG.UI.esc(c.text) : c.text}</b>${c.sub ? `<small>${NG.UI ? NG.UI.esc(c.sub) : c.sub}</small>` : ''}</button>`).join('');
+      el.querySelector('.st-box').appendChild(choiceEl);
+    }
     AU.fx('page');
+  }
+  function choose(id) {
+    if (!ST.playing || !choiceEl) return;
+    const ln = lines[idx];
+    answers[ln.key || 'choice'] = id;
+    choiceEl.remove(); choiceEl = null;
+    AU.fx('ui');
+    const more = ST.onChoice ? ST.onChoice(ln.key || 'choice', id, answers) : null;
+    if (Array.isArray(more) && more.length) lines.splice(idx + 1, 0, ...more);
+    idx++;
+    if (idx >= lines.length) finish(); else show();
   }
   ST.tick = function (dt) {
     if (!ST.playing || !typing) return;
@@ -63,12 +86,13 @@
       shown = Math.min(full.length, want);
       textEl.textContent = full.slice(0, shown);
       if (full[shown - 1] && full[shown - 1] !== ' ') AU.talk(lines[idx].who);
-      if (shown >= full.length) { typing = false; nextEl.hidden = false; }
+      if (shown >= full.length) { typing = false; nextEl.hidden = !!choiceEl; }
     }
   };
   function advance() {
     if (!ST.playing) return;
-    if (typing) { shown = full.length; textEl.textContent = full; typing = false; nextEl.hidden = false; return; }
+    if (typing) { shown = full.length; textEl.textContent = full; typing = false; nextEl.hidden = !!choiceEl; return; }
+    if (choiceEl) return; // 고르기 줄은 단추를 눌러야 넘어가요
     idx++;
     if (idx >= lines.length) finish(); else show();
   }
@@ -76,10 +100,11 @@
     if (!ST.playing) return;
     ST.playing = false;
     S.panel = null; S.act = null; S.stage = null;
+    if (choiceEl) { choiceEl.remove(); choiceEl = null; }
     el.classList.remove('show'); el.hidden = true;
     homeHost.insertBefore(cvEl, homeHost.firstChild); S.resize();
     AU.play(lastMusic && lastMusic !== 'story' && lastMusic !== 'finale' ? lastMusic : 'shop');
-    const d = done; done = null; if (d) d();
+    const d = done; done = null; if (d) d(answers);
   }
   ST.skip = finish;
   ST.state = () => ({ idx, n: lines.length, panel: S.panel, typing });

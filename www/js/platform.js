@@ -42,7 +42,13 @@
     return adLoading;
   }
   // 광고를 끝까지 보면 true
+  // 광고를 끝까지 본 횟수를 세요 (상점에서 "광고 없이 보상 받기"를 언제 위로 올릴지)
   PF.rewarded = async function (why) {
+    const ok = await showRewarded(why);
+    if (ok && NG.game && NG.game.s) NG.game.s.stats.ads = (NG.game.s.stats.ads || 0) + 1;
+    return ok;
+  };
+  async function showRewarded(why) {
     if (!native) return fakeAd(why);
     if (adBusy) return false;
     adBusy = true;

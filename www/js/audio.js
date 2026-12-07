@@ -108,13 +108,27 @@
   }
 
   // ── 효과음 ─────────────────────────────
-  let lastCoin = 0, lastTalk = 0;
+  let lastCoin = 0, lastTalk = 0, lastSizzle = 0, lastTapCoin = 0;
   const now = () => AC.currentTime + 0.01;
   AU.sfx = AU.sfx;
   const FX = {
     coin() { const t = performance.now(); if (t - lastCoin < 140) return; lastCoin = t; tone(sfxBus, now(), 0.06, hz(N('B5')), { vol: 0.03 }); tone(sfxBus, now() + 0.06, 0.1, hz(N('E6')), { vol: 0.03 }); },
     bake() { tone(sfxBus, now(), 0.06, 620, { to: 1250, vol: 0.025 }); },
     tap() { noise(sfxBus, now(), 0.05, { vol: 0.05, band: 2500 }); tone(sfxBus, now(), 0.04, 880, { to: 1400, vol: 0.02 }); },
+    // 틀을 누를 때: 반죽이 철판에 닿는 "치익" + 기름 튀는 소리 몇 번
+    sizzle() {
+      const p = performance.now(); if (p - lastSizzle < 80) return; lastSizzle = p;
+      const t0 = now();
+      noise(sfxBus, t0, 0.04, { vol: 0.045, band: 2200 });
+      noise(sfxBus, t0, 0.32, { vol: 0.03, band: 4800, type: 'highpass' });
+      for (let i = 0; i < 6; i++) noise(sfxBus, t0 + 0.02 + Math.random() * 0.28, 0.012, { vol: 0.05, band: 3000 + Math.random() * 4000, type: 'bandpass', q: 2 });
+    },
+    // 누를 때 튀어나오는 동전 (짤랑, 살짝 높이가 달라요)
+    tapCoin() {
+      const p = performance.now(); if (p - lastTapCoin < 100) return; lastTapCoin = p;
+      const f = hz(N('E6')) * (1 + Math.random() * 0.08);
+      tone(sfxBus, now() + 0.03, 0.05, f, { vol: 0.02 }); tone(sfxBus, now() + 0.08, 0.07, f * 1.33, { vol: 0.016 });
+    },
     buy() { ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => tone(sfxBus, now() + i * 0.05, 0.09, hz(N(n)), { vol: 0.045 })); },
     unlock() { ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'].forEach((n, i) => tone(sfxBus, now() + i * 0.07, 0.14, hz(N(n)), { vol: 0.045, type: i % 2 ? 'square' : 'triangle' })); },
     dex() { ['G5', 'C6', 'E6'].forEach((n, i) => tone(sfxBus, now() + i * 0.09, 0.16, hz(N(n)), { vol: 0.05, type: 'triangle' })); },

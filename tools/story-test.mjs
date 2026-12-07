@@ -34,25 +34,24 @@ async function runStory(tag) {
   }
   return n;
 }
-await ev('NG.dev.start(); 1');
+await ev('NG.dev.start(); NG.dev.hireAll(); 1');
 await sleep(500);
 ev('NG.dev.game.replay("prologue"); 1');
 await sleep(300);
 check((await runStory('prologue')) >= 5, '프롤로그 그림 5장 이상');
 ev('NG.dev.game.replay("v5"); 1'); await sleep(300); await runStory('v5');
-// 고비 장면
-await ev('(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,ready:true}; s.money+=1000; return 1})()');
-ev('NG.dev.away(25*60); 1');
-await sleep(1200);
-await b.shot('crisis-00-return.png');
-await ev('NG.UI.closeAll(); 1');
+// 고비 장면: 용기 1단계에서 응원이 다 차면 (가게를 비우지 않아도)
+await ev('(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,ready:false,cheers:NG.DATA.COURAGE.cheers2-1}; s.money+=1000; NG.UI.closeAll(); return 1})()');
+await sleep(600);
+await b.shot('crisis-00-before.png');
+await ev('NG.G.addCheer(NG.dev.game.s, NG.dev.game.rt, 1); 1');
 await b.until('NG.STORY.playing', 5000);
 await runStory('crisis');
 await sleep(300);
 check((await ev('NG.dev.game.s.courage.stage')) === 2, '고비 장면 뒤 용기 2단계');
 await ev('NG.UI.closeAll(); 1');
 // 자전거 엔딩
-await ev('(()=>{const s=NG.dev.game.s; s.story.visit=10; s.story.seen=NG.DATA.VISITS.map(v=>v.id); s.piggy=300000; return 1})()');
+await ev('(()=>{const s=NG.dev.game.s; s.story.visit=10; s.story.seen=NG.DATA.VISITS.map(v=>v.id); s.bike=5; return 1})()');
 await sleep(800);
 await b.shot('bike-00-goal.png');
 check(!!(await ev('!!document.querySelector(\'#goal [data-act="bike"]\')')), '목표 카드에 자전거 사러 가기 단추');
