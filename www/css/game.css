@@ -316,3 +316,22 @@ iframe.doc { flex: 1; width: 100%; border: 0; background: #fff; border-radius: 4
 @keyframes nbGlow { 50% { box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.35); } }
 .item.grow .it-main small.muted { display: block; font-size: 11.5px; }
 .item .it-main small.look { display: block; font-size: 11.5px; color: #b8a8d0; }
+
+/* 5단계: 이걸 들이면 오는 손님 · 도감 힌트 · 뒷이야기 */
+.item .it-main small.lure { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; color: #f2c98a; }
+.item .it-main small.lure img { width: 25px; height: 30px; margin: -3px 0; image-rendering: pixelated; flex: none; }
+.item .it-main small.lure b { color: #ffe0a8; }
+.dx .dxh { display: block; margin-top: 2px; font-style: normal; font-size: 9.5px; line-height: 1.2; color: #f2c98a; text-align: center; word-break: keep-all; }
+.vlist.side li { gap: 8px; }
+.vlist.side .sic { width: 26px; height: 24px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.vlist.side li.locked small { margin-left: auto; font-size: 11px; }
+.vlist.side li.next .btn { white-space: nowrap; }
+
+/* 6단계: 이야기 상자 속 고르기 단추 (하루 맞이·주문 건네기) */
+.st-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.st-choices button { flex: 1 1 calc(50% - 6px); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 10px; background: #fff; color: #2a2530; border: 2px solid #2a2530; border-radius: 6px; box-shadow: 0 3px 0 #2a2530; text-align: left; }
+.st-choices button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a2530; }
+.st-choices button b { font-size: 14px; }
+.st-choices button small { font-size: 11.5px; color: #8a6a3a; }
+.st-choices button[data-choice="peek"] { background: #fff3c4; }
+.st-choices button[data-choice="hide"], .st-choices button[data-choice="swap"], .st-choices button[data-choice="peek"] { flex-basis: 100%; }

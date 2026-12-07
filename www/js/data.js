@@ -23,7 +23,7 @@
   // cust: 손님 배수, price: 붕어빵 값 배수 (처음부터 따진 값). silly: 터무니없는 단계
   D.SHOP_STAGES = [
     { id: 'cart', name: '낡은 리어카', seats: 3, cost: 0, cust: 1, price: 1, about: '콩이가 처음 끌고 나온 리어카예요.' },
-    { id: 'tent', name: '포장마차', seats: 4, cost: 2500000, cust: 1.2, price: 1.1, about: '주황 천막에 비닐 문. 추운 날에도 손님이 들어와요.' },
+    { id: 'tent', name: '포장마차', seats: 4, cost: 1200000, cust: 1.2, price: 1.1, about: '주황 천막에 비닐 문. 추운 날에도 손님이 들어와요.' },
     { id: 'shop', name: '작은 가게', seats: 5, cost: 25000000, cust: 1.45, price: 1.25, about: '벽과 문이 있는 진짜 가게. 간판도 커져요.' },
     { id: 'two', name: '2층 붕어빵집', seats: 6, cost: 200000000, cust: 1.75, price: 1.45, about: '위층에 창문이 생겨요. 골목에서 제일 높은 집.' },
     { id: 'street', name: '붕어빵 거리', seats: 7, cost: 800000000, cust: 2.1, price: 1.7, about: '골목 전체가 붕어빵 가게. 다 우리 분점이에요.' },
@@ -52,18 +52,20 @@
   // 콩이 응원: 용기 0·1단계 콩이는 손님 앞에서 얼어붙어요. 톡 누르면 바로 주문을 받고, 그 손님은 값을 1.5배 내요
   // (안 눌러도 천천히 받아요. 얼어 있는 동안 줄 선 손님은 기다려 줘요: 실패 없음)
   D.CHEER = { payMul: 1.5, courage: 1 };
+  D.FREEZE1 = 0.5; // 용기 1단계 콩이가 손님 앞에서 얼어붙는 몫 (0단계는 늘)
   D.REGULAR_TIP = 1.2; // 용기 2단계 콩이가 받은 단골은 웃돈을 얹어 줘요
   // 하트·신바람: 고양이를 쓰다듬으면 하트가 모이고, 가득 차면 잠깐 굽기 2배·손님 1.5배
   D.FEVER = { need: 12, sec: 15, bake: 2, cust: 1.5 };
-  D.COURAGE = { stage1: 25, stage2: 120, stage3: 2000, awayMin: 20 }; // 고비 장면: 결심한 뒤 20분 넘게 비웠다 돌아오면
+  // 용기: 손님을 만날수록 쌓여요(stage1·stage3). 2단계는 용기 1단계 콩이를 응원한 횟수(cheers2)로: 다 차면 고비 장면
+  D.COURAGE = { stage1: 25, cheers2: 12, stage3: 2000 };
 
   // ── 메뉴 ─────────────────────────────
   D.MENUS = [
     { id: 'pat', name: '팥', price: 500, cost: 0, fill: '#7a3b2e' },
-    { id: 'cream', name: '슈크림', price: 700, cost: 5000, fill: '#f3dc8a' },
-    { id: 'goguma', name: '고구마', price: 900, cost: 80000, fill: '#c98bd9' },
-    { id: 'choco', name: '초코', price: 1200, cost: 900000, fill: '#5a3424' },
-    { id: 'pizza', name: '피자', price: 1600, cost: 6000000, fill: '#e0583c' },
+    { id: 'cream', name: '슈크림', price: 700, cost: 5000, fill: '#f3dc8a', brings: 'office' },
+    { id: 'goguma', name: '고구마', price: 900, cost: 80000, fill: '#c98bd9', brings: 'grandma' },
+    { id: 'choco', name: '초코', price: 1200, cost: 900000, fill: '#5a3424', brings: 'student' },
+    { id: 'pizza', name: '피자', price: 1600, cost: 6000000, fill: '#e0583c', brings: 'univ' },
   ];
 
   // ── 여러 번 올리는 업그레이드 ─────────────
@@ -98,14 +100,16 @@
 
   // ── 꾸미기 (한 번 사면 끝) ─────────────────
   D.DECOR = [
-    { id: 'step', name: '콩이 발판', cost: 8000, about: '콩이가 발판에 올라서면 덜 무서워해요. 용기가 1.5배 빨리 쌓여요.' },
-    { id: 'cushion', name: '모찌 방석', cost: 40000, about: '푹신한 방석 덕에 모찌가 두 배 오래 깨어 있어요.' },
-    { id: 'plate', name: '치즈 시식 접시', cost: 120000, about: '치즈가 쟁반 대신 시식 접시를 먹어요. 시식 냄새에 손님도 10% 더 와요.' },
-    { id: 'stove', name: '작은 난로', cost: 400000, about: '손님이 두 배 오래 기다려 줘요. 가게를 비운 동안 장사가 10% 더 잘돼요.' },
-    { id: 'lights', name: '줄전구', cost: 1500000, about: '반짝반짝. 손님이 15% 더 와요.' },
-    { id: 'radio', name: '라디오', cost: 5000000, about: '노래가 흐르는 가게. 붕어빵 값을 10% 더 받아요.' },
-    { id: 'awning', name: '새 천막', cost: 15000000, about: '멀리서도 보이는 큰 천막. 손님이 20% 더 와요.' },
+    { id: 'step', name: '콩이 발판', cost: 8000, about: '콩이가 발판에 올라서면 덜 무서워해요. 용기가 1.5배 빨리 쌓여요.', brings: 'dog' },
+    { id: 'cushion', name: '모찌 방석', cost: 40000, about: '푹신한 방석 덕에 모찌가 두 배 오래 깨어 있어요.', brings: 'courier' },
+    { id: 'plate', name: '치즈 시식 접시', cost: 120000, about: '치즈가 쟁반 대신 시식 접시를 먹어요. 시식 냄새에 손님도 10% 더 와요.', brings: 'chef' },
+    { id: 'stove', name: '작은 난로', cost: 400000, about: '손님이 두 배 오래 기다려 줘요. 가게를 비운 동안 장사가 10% 더 잘돼요.', brings: 'rider' },
+    { id: 'lights', name: '줄전구', cost: 1500000, about: '반짝반짝. 손님이 15% 더 와요.', brings: 'snowman' },
+    { id: 'radio', name: '라디오', cost: 5000000, about: '노래가 흐르는 가게. 붕어빵 값을 10% 더 받아요.', brings: 'painter' },
+    { id: 'awning', name: '새 천막', cost: 15000000, about: '멀리서도 보이는 큰 천막. 손님이 20% 더 와요.', brings: 'mania' },
   ];
+  // 메뉴·꾸미기의 brings: 들여놓으면 그 손님이 자주 와요 (오는 몫 3배, 희귀 손님은 6배). 경찰관은 따로 없이 언젠가 와요
+  D.LURE = { mul: 3, rareMul: 6 };
 
   // ── 손님 ─────────────────────────────
   // look: 뒷모습 그림 재료 (art.js), gift: 가끔 두고 가는 기념품
@@ -122,6 +126,93 @@
     { id: 'chef', name: '요리사', w: 4, look: { coat: '#e9e6df', hair: '#2b2230', chef: 1 }, gift: '계량스푼', lines: ['반죽 냄새만 맡고도 비율을 맞혀요.', '치즈 수첩에 적힌 재료가 궁금하대요.'] },
     { id: 'mania', name: '붕어빵 마니아', w: 1.2, rare: 1, buy: [5, 5], look: { coat: '#b5543c', hair: '#2b2230', scarf: 1, sack: 1 }, gift: '황금 붕어빵 배지', lines: ['전국의 붕어빵을 다 먹어 봤대요.', '여기는 3등이래요. 1등이 되려면…?'] },
     { id: 'snowman', name: '눈사람', w: 0.5, rare: 1, night: 1, look: { snow: 1 }, gift: '당근 코', lines: ['눈 오는 밤에만 와요.', '돈 대신 반짝이는 눈송이를 내고 가요. 그래도 값은 맞아요.'] },
+  ];
+  // ── 고양이 요구 말풍선: 가끔 고용한 고양이 하나가 바라는 게 생겨요. 쓰다듬어 들어주면 보상 ──
+  // 기다려도 실패는 없어요 (말풍선이 조용히 사라질 뿐). 보상 = 가게 8초치 수입 + 하트 + 고양이마다 다른 효과
+  D.WANT = { every: [30, 50], life: 30, incomeSec: 8, hearts: 2, boostSec: 20 };
+  D.WANTS = {
+    kongi: { ask: '무서워…', done: '용기 뿜뿜!', fx: 'courage', courage: 3 },
+    cheese: { ask: '배고파…', done: '배불러~ 꾹 참을게', fx: 'full' },
+    mochi: { ask: '졸려…', done: '번쩍! 빨리 구울게', fx: 'bake', mul: 1.3 },
+    nabi: { ask: '목이 칼칼…', done: '라라~ 손님 불러요', fx: 'cust', mul: 1.3 },
+    danchu: { ask: '삐뚤빼뚤…', done: '반듯반듯! 꽉 채움', fx: 'tray' },
+    latte: { ask: '반죽 맛 좀…', done: '완벽해. 빨리 구워', fx: 'bake', mul: 1.3 },
+    kkamang: { ask: '…', done: '골골… 두 배!', fx: 'money2' },
+  };
+
+  // ── 뒷이야기: 이야기책에서 가게 돈으로 여는 짧은 장면 (고양이·손님). 하루 이야기는 돈으로 팔지 않아요 ──
+  // need: 열 수 있는 조건 (cat: 고용한 고양이, cust: 한 번이라도 만난 손님), cost: 가게 돈
+  D.SIDE = [
+    { id: 'kongi', title: '콩이의 우산', need: { cat: 'kongi' }, cost: 3000, lines: [
+      { who: 'narr', text: '콩이는 가게 구석에 작은 노란 우산을 숨겨 둬요.' },
+      { who: 'cheese', text: '그 우산, 왜 맨날 닦아? 비도 안 오는데.' },
+      { who: 'kongi', text: '(그 비 오는 밤에… 하루가 씌워 준 우산이야.)', act: 'shy' },
+      { who: 'kongi', text: '아, 아무것도 아니야! 그, 그냥 예뻐서…', act: 'fluster' },
+      { who: 'narr', text: '콩이는 우산을 꼭 접어 다시 숨겼어요.', act: 'normal' },
+    ] },
+    { id: 'cheese', title: '치즈의 수첩', need: { cat: 'cheese' }, cost: 30000, lines: [
+      { who: 'narr', text: '치즈는 손님이 갈 때마다 수첩에 뭔가를 적어요.' },
+      { who: 'kongi', text: '치, 치즈… 뭐 적는 거야?' },
+      { who: 'cheese', text: '단골 이름이랑 좋아하는 맛. 할머니는 고구마, 학생은 초코.' },
+      { who: 'cheese', text: '그리고 맨 뒷장엔… 내가 먹고 싶은 맛.' },
+      { who: 'narr', text: '맨 뒷장엔 "치즈 붕어빵 (언젠가)"라고 적혀 있었어요.' },
+    ] },
+    { id: 'mochi', title: '모찌의 꿈', need: { cat: 'mochi' }, cost: 1500000, lines: [
+      { who: 'narr', text: '모찌가 자면서 앞발을 꼼지락거려요.' },
+      { who: 'mochi', text: '…음냐… 하늘색… 조금만 더…' },
+      { who: 'cheese', text: '잠꼬대도 굽는 얘기가 아니네. 무슨 꿈이야?' },
+      { who: 'mochi', text: '…비밀. 쿨.' },
+      { who: 'narr', text: '모찌 앞발 끝이 오늘따라 조금 파래 보였어요.' },
+    ] },
+    { id: 'nabi', title: '나비의 노래', need: { cat: 'nabi' }, cost: 15000000, lines: [
+      { who: 'narr', text: '나비는 예전에 지하철역 앞에서 노래했대요.' },
+      { who: 'nabi', text: '아무도 안 들어 줬어. 다들 바빴거든.' },
+      { who: 'nabi', text: '근데 여기선 내가 부르면 사람들이 와. 붕어빵 냄새 덕분이지만!' },
+      { who: 'kongi', text: '나, 나는… 나비 노래 좋아해.', act: 'shy' },
+      { who: 'nabi', text: '…그럼 오늘은 너만 들으라고 한 곡 더! 라라~', act: 'normal' },
+    ] },
+    { id: 'danchu', title: '단추의 자', need: { cat: 'danchu' }, cost: 150000000, lines: [
+      { who: 'narr', text: '단추는 언제나 작은 나무 자를 들고 다녀요.' },
+      { who: 'cheese', text: '붕어빵 간격까지 재는 건 좀 심하지 않아?' },
+      { who: 'danchu', text: '정확히 1센티. 우리 할아버지 양복점의 규칙이야.' },
+      { who: 'danchu', text: '가게는 문을 닫았지만… 이 자로 재면 할아버지가 옆에 있는 것 같아.' },
+      { who: 'narr', text: '그날 진열장 붕어빵은 유난히 반듯했어요.' },
+    ] },
+    { id: 'latte', title: '라떼의 반죽', need: { cat: 'latte' }, cost: 900000000, lines: [
+      { who: 'narr', text: '라떼는 반죽을 하루에 세 번 맛봐요.' },
+      { who: 'latte', text: '물 조금, 설탕 한 꼬집. 날씨가 추우면 조금 더 오래 저어.' },
+      { who: 'kongi', text: '그, 그걸 다 외워?' },
+      { who: 'latte', text: '처음 붕어빵을 준 사람이 알려 준 비율이야. 잊으면 안 돼.' },
+      { who: 'narr', text: '라떼는 그 사람이 누군지는 끝까지 말하지 않았어요.' },
+    ] },
+    { id: 'kkamang', title: '까망의 봉투', need: { cat: 'kkamang' }, cost: 3000000000, lines: [
+      { who: 'narr', text: '까망은 말이 없어요. 대신 봉투를 접어요.' },
+      { who: 'narr', text: '어느 날 콩이 앞에 작은 종이 고양이가 놓여 있었어요.' },
+      { who: 'kongi', text: '이, 이거… 나야?', act: 'up' },
+      { who: 'kkamang', text: '…' },
+      { who: 'narr', text: '까망 꼬리가 아주 살짝 흔들렸어요.', act: 'normal' },
+    ] },
+    { id: 'grandma', title: '할머니의 다섯 개', need: { cust: 'grandma' }, cost: 2000000, lines: [
+      { who: 'narr', text: '할머니는 늘 붕어빵을 다섯 개씩 사 가요.' },
+      { who: 'guest', text: '손주가 셋, 며느리 하나, 그리고 하나는 영감 몫.' },
+      { who: 'cheese', text: '할아버지도 붕어빵 좋아하세요?' },
+      { who: 'guest', text: '하늘에서도 좋아할 거야. 젊을 땐 둘이 줄 서서 사 먹었거든.' },
+      { who: 'narr', text: '그날 치즈는 봉투에 하나를 더 넣었어요.' },
+    ] },
+    { id: 'painter', title: '화가의 스케치북', need: { cust: 'painter' }, cost: 60000000, lines: [
+      { who: 'narr', text: '화가는 붕어빵을 먹으며 스케치북을 펼쳐요.' },
+      { who: 'guest', text: '이 하얀 고양이, 밤에 우리 화실 앞에서 본 것 같은데…' },
+      { who: 'mochi', text: '…쿨. (모른 척)' },
+      { who: 'guest', text: '그럴 리 없지. 고양이가 그림을 그릴 리가.' },
+      { who: 'narr', text: '스케치북 귀퉁이에 파란 발자국이 하나 찍혀 있었어요.' },
+    ] },
+    { id: 'snowman', title: '눈사람의 눈송이', need: { cust: 'snowman' }, cost: 400000000, lines: [
+      { who: 'narr', text: '눈 오는 밤, 눈사람 손님이 또 왔어요.' },
+      { who: 'guest', text: '붕어빵… 따뜻한 거… 하나만…' },
+      { who: 'kongi', text: '그, 그거 드시면 녹지 않아요…?', act: 'fluster' },
+      { who: 'guest', text: '조금 녹아도 괜찮아. 이렇게 맛있는데.' },
+      { who: 'narr', text: '눈사람은 반짝이는 눈송이를 두고, 조금 작아져서 돌아갔어요.', act: 'normal' },
+    ] },
   ];
   D.GIFT_BONUS = 0.01; // 기념품 하나마다 붕어빵 값 +1%
   D.REGULAR_AT = 5; // 이만큼 오면 단골
@@ -143,6 +234,15 @@
 
   // ── 이야기 ─────────────────────────────
   // 그림(panel)이 있는 장면은 story.js가 그려요. act: 장면 속 콩이 움직임
+  // 처음 시작할 때는 짧은 프롤로그(6줄). 원래 긴 프롤로그는 이야기책에서 다시 보기로
+  D.PROLOGUE_SHORT = [
+    { panel: 'rain', who: 'narr', text: '비 오는 겨울밤, 떨던 아기 고양이를 한 아이가 안아 들었어요.' },
+    { panel: 'home', who: 'haru', text: '이제 넌 콩이야. 우리 집 고양이.' },
+    { panel: 'baby', who: 'narr', text: '그런데 아기 동생은 콩이 곁에만 오면 콜록콜록 기침을 했어요.' },
+    { panel: 'leave', who: 'kongi', text: '(…나 때문이구나. 미안해, 하루야.)' },
+    { panel: 'cart', who: 'narr', text: '콩이는 몰래 집을 나와, 골목 붕어빵 리어카에서 일하게 되었어요.' },
+    { panel: 'cart', who: 'kongi', text: '(하루가 갖고 싶던 빨간 자전거, 꼭 사 줄 거야. 대신 절대 들키지 않게.)' },
+  ];
   D.PROLOGUE = [
     { panel: 'rain', who: 'narr', text: '비 오는 겨울밤, 골목에서 작은 고양이가 떨고 있었어요.' },
     { panel: 'rain', who: 'narr', text: '한 아이가 우산을 내려놓고 고양이를 꼭 안아 들었어요.' },
@@ -202,7 +302,7 @@
   // 하루가 찾아오는 날. wait: 지난 방문 뒤 기다리는 시간(초), req: 필요한 조건, hint: 조건이 안 됐을 때 보여 줄 말
   D.VISITS = [
     {
-      id: 'v1', title: '빨간 모자', wait: 150, req: { hired: 'cheese' },
+      id: 'v1', title: '빨간 모자', wait: 60, req: { hired: 'cheese' }, order: { menu: 'pat', n: 2 },
       hint: '가게에 일손이 생기면 하루가 찾아와요. (치즈를 고용해 보세요)',
       lines: [
         { who: 'narr', text: '빨간 모자를 쓴 아이가 리어카 앞에 섰어요.' },
@@ -216,7 +316,7 @@
       after: 'tipCounter',
     },
     {
-      id: 'v2', title: '회색 고양이', wait: 20 * 60, req: { hired: 'mochi' },
+      id: 'v2', title: '회색 고양이', wait: 90, req: { hired: 'mochi' }, order: { menu: 'pat', n: 1 },
       hint: '모찌를 고용하면 하루가 다시 와요.',
       lines: [
         { who: 'narr', text: '하루가 또 왔어요.' },
@@ -228,7 +328,7 @@
       ],
     },
     {
-      id: 'v3', title: '슈크림 두 개', wait: 2 * 3600, req: { menu: 'cream' },
+      id: 'v3', title: '슈크림 두 개', wait: 120, req: { menu: 'cream' }, order: { menu: 'cream', n: 2 },
       hint: '하루가 좋아할 만한 메뉴가 있을까요? (메뉴에서 슈크림을 열어 보세요)',
       lines: [
         { who: 'haru', text: '슈크림 붕어빵 생겼어요? 그거 두 개 주세요!' },
@@ -240,8 +340,8 @@
       letter: 'l1',
     },
     {
-      id: 'v4', title: '분홍 귀', wait: 4 * 3600, req: { stage: 1 },
-      hint: '콩이를 주문대에 세워 손님을 만나게 해 주세요. 조금씩 용기가 생겨요.',
+      id: 'v4', title: '분홍 귀', wait: 120, req: { stage: 1, parts: 1 },
+      hint: '콩이 용기 1단계 + 자전거 바퀴. 콩이를 주문대에 세워 손님을 만나게 해 주세요.',
       lines: [
         { who: 'narr', text: '오늘은 콩이가 숨지 않고 살짝 고개를 내밀었어요.', act: 'peek' },
         { who: 'haru', text: '…어? 너.' },
@@ -253,7 +353,8 @@
       ],
     },
     {
-      id: 'v5', title: '고양이를 찾습니다', wait: 6 * 3600,
+      id: 'v5', title: '고양이를 찾습니다', wait: 4 * 3600, req: { shop: 1 }, // 하루에 한 번쯤은 진짜 시간을 기다려요
+      hint: '포장마차로 넓히면, 몇 시간 뒤 골목에 무언가가 붙어요.',
       lines: [
         { panel: 'poster', who: 'narr', text: '다음 날, 골목 전봇대마다 종이가 붙었어요.' },
         { panel: 'poster', who: 'narr', text: '「고양이를 찾습니다. 회색 줄무늬, 이름은 콩이. 귀 끝이 분홍색이에요.」' },
@@ -264,8 +365,8 @@
       ],
     },
     {
-      id: 'v6', title: '늘 먹던 걸로', wait: 6 * 3600, req: { stage: 2 },
-      hint: '콩이가 혼자 주문을 받을 수 있을 만큼 용기를 내야 해요.',
+      id: 'v6', title: '늘 먹던 걸로', wait: 120, req: { stage: 2 }, order: { menu: 'cream', n: 2 },
+      hint: '얼어붙은 콩이를 응원해 주세요. 응원이 쌓이면 콩이가 혼자 주문을 받는 날이 와요.',
       lines: [
         { who: 'narr', text: '하루가 왔는데, 모찌도 치즈도 바빠 보였어요.' },
         { who: 'kongi', text: '(…내가 해야 해.)', act: 'peek' },
@@ -277,7 +378,8 @@
       letter: 'l2',
     },
     {
-      id: 'v7', title: '빨간 자전거', wait: 8 * 3600,
+      id: 'v7', title: '빨간 자전거', wait: 120, req: { shop: 2 },
+      hint: '작은 가게로 넓히면 하루가 다시 와요.',
       lines: [
         { who: 'haru', text: '오늘 자전거 가게 앞을 지나왔어요. 빨간 자전거가 아직 있었어요.' },
         { who: 'haru', text: '생일 선물로 갖고 싶었는데, 엄마가 올해는 어렵대요. 동생 병원비가 많이 들었대요.' },
@@ -286,8 +388,8 @@
       ],
     },
     {
-      id: 'v8', title: '함박눈', wait: 8 * 3600, req: { parts: 2 },
-      hint: '자전거 부품을 2개 모으면 하루가 다시 와요.',
+      id: 'v8', title: '함박눈', wait: 8 * 3600, req: { parts: 3 },
+      hint: '자전거 부품 3개(바구니까지). 그리고 하룻밤 자고 나면 함박눈이 와요.',
       lines: [
         { who: 'narr', text: '함박눈이 내리는 날, 하루가 리어카 옆에 쪼그려 앉아 있었어요.' },
         { who: 'haru', text: '집에 들어가기 싫어요. 아기가 울면 엄마가 바빠서…' },
@@ -298,7 +400,7 @@
       letter: 'l3',
     },
     {
-      id: 'v9', title: '난로 앞에서', wait: 8 * 3600, req: { decor: 'stove' },
+      id: 'v9', title: '난로 앞에서', wait: 120, req: { decor: 'stove', shop: 3 }, order: { menu: 'goguma', n: 1 },
       hint: '하루가 추워 보여요. 꾸미기에서 작은 난로를 들여 볼까요?',
       lines: [
         { who: 'haru', text: '와, 난로다! 손 녹여도 돼요?' },
@@ -309,8 +411,8 @@
       ],
     },
     {
-      id: 'v10', title: '생일 소원', wait: 8 * 3600, req: { parts: 4 },
-      hint: '자전거 부품을 4개 모으면 하루가 다시 와요.',
+      id: 'v10', title: '생일 소원', wait: 120, req: { parts: 4, cats: 5 },
+      hint: '자전거 부품 4개(벨까지) + 고양이 다섯 마리가 모이면 하루가 생일 이야기를 해요.',
       lines: [
         { who: 'haru', text: '다음 주가 내 생일이에요!' },
         { who: 'haru', text: '소원은… 콩이가 돌아오는 거. 자전거는 그다음이에요.' },
@@ -320,6 +422,28 @@
       letter: 'l4',
     },
   ];
+  // 하루를 직접 맞이하기: 하루가 골목 끝에 보이면 콩이가 어떻게 할지 골라요. 실패는 없어요
+  D.HARU_COME = {
+    ask: '빨간 모자… 하루가 골목 끝에서 다가와요! 콩이는 어떻게 할까요?',
+    choices: [
+      { id: 'hide', text: '리어카 밑에 숨기', sub: '안전해요' },
+      { id: 'swap', text: '다른 고양이와 자리 바꾸기', sub: '주문대를 맡겨요' },
+      { id: 'peek', text: '고개를 살짝 내밀기', sub: '용기! 이야기가 한 칸 더' },
+    ],
+    hide: [{ who: 'narr', text: '콩이는 리어카 밑으로 쏙 숨었어요. 여기선 안 보여요.', act: 'hide' }],
+    swap: [{ who: 'narr', text: '콩이는 얼른 {cat}{와} 자리를 바꿨어요. 주문은 {cat}{가} 받아 줄 거예요.', act: 'shy' }],
+    peek: [{ who: 'kongi', text: '(…도망만 다닐 순 없어. 살짝만, 아주 살짝만.)', act: 'peek' }],
+    // 고개를 내밀었을 때: 들킬 뻔한 장면 (방문 이야기 앞에)
+    near: [
+      { who: 'haru', text: '어? 방금 리어카 뒤에서 뭐가 빼꼼…', act: 'peek' },
+      { who: 'kongi', text: '(히익!)', act: 'hide' },
+      { who: 'cheese', text: '바람에 천막이 펄럭였나 봐. 자, 뭐 줄까?' },
+      { who: 'narr', text: '들킬 뻔했지만, 콩이 마음이 조금 단단해졌어요. (용기 +5 · 다음 하루 이야기는 기다리지 않아도 돼요)' },
+    ],
+    peekCourage: 5,
+  };
+  // 하루의 주문을 골라 건네기: 맞히면 하트 3개 + 가게 3분치, 틀려도 하루는 웃으며 받아 가요 (가게 1분치)
+  D.HARU_ORDER = { rightMin: 3, wrongMin: 1, hearts: 3 };
   D.CALL_HARU = { sec: 3600, perVisit: 3 }; // 광고 보고 하루 빨리 부르기: 한 번에 1시간, 방문마다 3번까지
 
   // 자전거 부품을 다 모아 선물하면: 1장 끝

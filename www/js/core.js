@@ -19,15 +19,17 @@
       pos: { left: null, counter: 'kongi', right: null }, // 혼자일 땐 콩이가 주문대에서 굽기까지
       open: {}, // 화면에 열린 것 (G.checkOpen): 처음엔 돈·장면·목표·가게 탭만
       petBy: {}, // 고양이마다 쓰다듬은 횟수
-      courage: { meets: 0, stage: 0, ready: false },
+      courage: { meets: 0, stage: 0, ready: false, cheers: 0 }, // cheers: 1단계에서 응원한 횟수
       story: { prologue: false, visit: 0, lastVisitAt: now, chapterDone: false, bikeBought: false, haruDailyAt: now, seen: [] },
       dex, haruCount: 0, gifts: [], letters: {}, secrets: { mochi: 0, cheese: 0, mochiTaps: 0 },
       cos: { owned: [], equip: { kongi: null, mochi: null, cheese: null, theme: null, sign: null } },
       iap: { adFree: false, supporter: false, tips: 0 },
       rush: { until: 0, cdUntil: 0, coupons: 0 },
       fever: { heart: 0, until: 0 },
+      boost: { bake: 0, cust: 0 }, // 고양이 요구를 들어주면 잠깐 빨라져요 (끝나는 시각)
+      sides: [], // 연 뒷이야기 (D.SIDE)
       mission: { i: 0 },
-      stats: { served: 0, taps: 0, buys: 0, kongiMeets: 0, earned: 0, pets: 0, lost: 0, sold: 0, cheers: 0, fevers: 0 },
+      stats: { served: 0, taps: 0, buys: 0, kongiMeets: 0, earned: 0, pets: 0, lost: 0, sold: 0, cheers: 0, fevers: 0, wants: 0 },
       daily: { day: '', quests: [], bonusClaimed: false },
       attend: { last: '', count: 0, pending: 0 },
       settings: { music: true, sfx: true },
@@ -53,6 +55,9 @@
     if (rushing) custMul *= D.RUSH.mul;
     const fever = !!(s.fever && s.fever.until > now);
     if (fever) custMul *= D.FEVER.cust;
+    const bst = s.boost || {};
+    if (bst.cust > now) custMul *= D.WANTS.nabi.mul;
+    const bakeBoost = bst.bake > now ? D.WANTS.latte.mul : 1;
     let priceMul = e.priceMul(s.lv.dough) * (1 + D.GIFT_BONUS * s.gifts.length) * stg.price;
     if (G.has(s, 'radio')) priceMul *= 1.1;
     if (s.courage.stage >= 3) priceMul *= 1.05;
@@ -63,13 +68,24 @@
     return {
       molds: e.molds(s.lv.mold), bakeTime: e.bakeTime(s.lv.heat), trayCap: G.trayCap(s),
       bakeBonus: G.hired(s, 'latte') ? 1.3 : 1, buyPlus, buyAvg: (1 + e.buyMax(s.lv.sign)) / 2 + 0.1 + buyPlus,
-      custInterval: e.custInterval(s.lv.sign) / custMul, custMul, rushing, fever, bakeMul: fever ? D.FEVER.bake : 1,
+      custInterval: e.custInterval(s.lv.sign) / custMul, custMul, rushing, fever, bakeMul: (fever ? D.FEVER.bake : 1) * bakeBoost,
       priceMul, avgPrice: (pSum / wSum) * priceMul,
       patience: 16 * (G.has(s, 'stove') ? 2 : 1),
       offlineEff: D.OFFLINE.eff + (G.has(s, 'stove') ? 0.1 : 0),
       offlineMaxH: s.iap.supporter ? D.OFFLINE.maxHSupporter : D.OFFLINE.maxH,
     };
   };
+  // 이 손님을 부르는 메뉴·꾸미기 ({ kind, item } | null), 들여놨으면 오는 몫이 늘어요
+  G.lureOf = function (id) {
+    const m = D.MENUS.find((x) => x.brings === id); if (m) return { kind: 'menu', item: m, name: m.name + ' 붕어빵' };
+    const d = D.DECOR.find((x) => x.brings === id); if (d) return { kind: 'decor', item: d, name: d.name };
+    return null;
+  };
+  G.lured = function (s, id) {
+    const l = G.lureOf(id); if (!l) return false;
+    return l.kind === 'menu' ? s.menus.includes(l.item.id) : G.has(s, l.item.id);
+  };
+  G.lureMul = (s, c) => (G.lured(s, c.id) ? (c.rare ? D.LURE.rareMul : D.LURE.mul) : 1);
   G.trayCap = (s) => Math.round(D.eff.trayCap(s.lv.tray) * (G.hired(s, 'danchu') ? 1.5 : 1));
   G.catBake = function (s, rt, cat) {
     const c = D.CATS[cat];
@@ -149,7 +165,7 @@
     if (opts && opts.haru) type = { id: 'haru', name: '하루', buy: [2, 2] };
     else {
       const pool = D.CUSTOMERS.filter((c) => !(c.night && !G.env.night));
-      type = NG.pickWeighted(pool, (c) => c.w);
+      type = NG.pickWeighted(pool, (c) => c.w * G.lureMul(s, c));
     }
     const d0 = G.derived(s, now);
     const [a, b] = type.buy || [1, D.eff.buyMax(s.lv.sign)];
@@ -242,8 +258,8 @@
         front.met = true;
         G.addMeet(s, rt);
         // 손님 앞에선 숨지 않고 얼굴이 빨개져 얼어붙어요 (숨는 건 하루가 올 때만). 톡 누르면 응원 → 바로 주문
-        if (front.haru) { km.mood = 'hide'; km.moodT = 3; }
-        else if (s.courage.stage <= 1) {
+        if (front.haru) { if (!rt.haruChoice) { km.mood = 'hide'; km.moodT = 3; } }
+        else if (s.courage.stage === 0 || (s.courage.stage === 1 && Math.random() < D.FREEZE1)) { // 1단계는 두 명 중 한 명꼴로만
           ctr.shy = true;
           km.mood = s.courage.stage === 0 ? 'fluster' : 'shy'; km.moodT = ctr.t;
           front.patience = Math.max(front.patience, ctr.t + 6);
@@ -275,6 +291,18 @@
         else if (s.secrets.cheese < 3 && G.hired(s, 'cheese') && canCheeseSecret(s)) { rt.notebook = 1; rt.notebookT = 25; ev(rt, 'notebook'); }
         else rt.notebookT = 120;
       }
+      // 고양이 요구 말풍선: 한 번에 하나만. 안 들어줘도 조용히 사라져요 (실패 없음)
+      if (rt.want && rt.t > rt.want.until) { rt.want = null; ev(rt, 'wantGone'); }
+      if (rt.wantT === undefined) rt.wantT = NG.rand(8, 14); // 처음엔 금방 하나
+      if (!rt.want) {
+        rt.wantT -= dt;
+        if (rt.wantT <= 0) {
+          rt.wantT = NG.rand(D.WANT.every[0], D.WANT.every[1]);
+          const all = s.hired.filter((c) => D.WANTS[c] && (!D.MAIN_CATS.includes(c) || Object.values(s.pos).includes(c)));
+          const can = all.length > 1 ? all.filter((c) => c !== rt.lastWant) : all; // 같은 고양이가 연달아 조르지 않게
+          if (can.length) { const cat = can[Math.floor(Math.random() * can.length)]; rt.want = { cat, until: rt.t + D.WANT.life }; rt.lastWant = cat; ev(rt, 'want', { cat }); }
+        }
+      }
       rt.thoughtT -= dt;
       if (rt.thoughtT <= 0) {
         rt.thoughtT = NG.rand(35, 70);
@@ -295,7 +323,6 @@
     if (amount) c.meets += amount;
     else { c.meets += G.has(s, 'step') ? 1.5 : 1; s.stats.kongiMeets++; }
     if (c.stage === 0 && c.meets >= D.COURAGE.stage1) { c.stage = 1; ev(rt, 'stage', { stage: 1 }); }
-    if (c.stage === 1 && !c.ready && c.meets >= D.COURAGE.stage2) { c.ready = true; ev(rt, 'ready'); }
     if (c.stage === 2 && c.meets >= D.COURAGE.stage3) { c.stage = 3; ev(rt, 'stage', { stage: 3 }); }
   };
 
@@ -335,6 +362,7 @@
     if (req.decor && !G.has(s, req.decor)) return false;
     if (req.parts && s.bike < req.parts) return false;
     if (req.shop && s.shop < req.shop) return false;
+    if (req.cats && s.hired.length < req.cats) return false;
     return true;
   };
   // 다음 방문: { visit, readyAt, met, hint, daily }
@@ -345,7 +373,7 @@
     }
     const v = D.VISITS[s.story.visit];
     if (!v) return null;
-    return { visit: v, readyAt: s.story.lastVisitAt + v.wait * 1000, met: G.reqMet(s, v.req), hint: v.hint };
+    return { visit: v, readyAt: s.story.lastVisitAt + (s.story.skipWait ? 0 : v.wait * 1000), met: G.reqMet(s, v.req), hint: v.hint };
   };
   G.trySpawnHaru = function (s, rt) {
     if (rt.customers.some((c) => c.haru)) return false;
@@ -359,6 +387,7 @@
     const c = rt.customers.find((x) => x.haru);
     const nv = G.nextVisit(s);
     if (nv && nv.visit) {
+      s.story.skipWait = rt.haruChoice === 'peek'; // 고개를 내밀었으면 다음 방문은 바로
       s.story.seen.push(nv.visit.id);
       s.story.visit++;
       s.story.lastVisitAt = NG.now(); s.story.calls = 0;
@@ -376,8 +405,37 @@
     s.story.lastVisitAt -= D.CALL_HARU.sec * 1000; s.story.calls = (s.story.calls || 0) + 1;
     return true;
   };
-  // 고비 장면: 콩이가 결심한 뒤 가게를 오래 비웠다 돌아오면
-  G.crisisDue = (s, awaySec) => s.courage.ready && s.courage.stage === 1 && G.hired(s, 'mochi') && awaySec >= D.COURAGE.awayMin * 60; // 모찌·치즈가 조는 장면이라 둘 다 있어야 해요
+  // 고비 장면: 용기 1단계 콩이를 응원한 횟수가 다 차면 (모찌·치즈가 조는 장면이라 둘 다 있어야 해요)
+  G.crisisReady = (s) => s.courage.ready && s.courage.stage === 1 && G.hired(s, 'mochi');
+  // 용기 막대: 지금 단계에서 다음 단계까지 { have, need, unit }
+  G.courageProg = function (s) {
+    const c = s.courage;
+    if (c.stage === 0) return { have: Math.floor(c.meets), need: D.COURAGE.stage1, unit: '손님' };
+    if (c.stage === 1) return { have: Math.min(c.cheers || 0, D.COURAGE.cheers2), need: D.COURAGE.cheers2, unit: '응원' };
+    if (c.stage === 2) return { have: Math.floor(c.meets), need: D.COURAGE.stage3, unit: '손님', from: D.COURAGE.stage1 };
+    return null;
+  };
+  // ── 하루 맞이하기 ─────────────────────────────
+  // 하루의 주문: 방문마다 정해진 것, 없으면 슈크림 두 개 (그 메뉴가 없으면 팥)
+  G.haruOrder = function (s, v) {
+    const o = (v && v.order) || { menu: 'cream', n: 2 };
+    const menu = s.menus.includes(o.menu) ? o.menu : s.menus.includes('cream') ? 'cream' : 'pat';
+    return { menu, n: o.n || 2 };
+  };
+  // 건넨 것: 맞으면 하트 3개 + 가게 3분치, 틀려도 1분치 (실패 없음)
+  G.haruServe = function (s, rt, ok) {
+    const H = D.HARU_ORDER;
+    const money = Math.max(300, Math.round((G.incomePerMin(s) * (ok ? H.rightMin : H.wrongMin)) / 10) * 10);
+    s.money += money; s.totalEarned += money; s.stats.earned += money;
+    if (ok) { G.addHeart(s, rt, H.hearts, 'kongi'); s.stats.haruRight = (s.stats.haruRight || 0) + 1; }
+    return money;
+  };
+  // 고개를 내밀었으면: 용기 + 다음 방문은 기다리지 않아요
+  G.haruPeek = function (s, rt) {
+    if (s.courage.stage === 1) G.addCheer(s, rt, 2); // 1단계에선 응원 2번만큼
+    else if (s.courage.stage < 3) G.addMeet(s, rt, D.HARU_COME.peekCourage);
+    s.story.skipWait = true;
+  };
   G.passCrisis = function (s) { s.courage.stage = 2; s.courage.ready = false; };
   // 자전거 선물하기 (1장 끝): 부품을 다 모으고 하루 이야기를 다 보면
   G.canBuyBike = (s) => !s.story.bikeBought && s.bike >= D.BIKE_PARTS.length && s.story.visit >= D.VISITS.length;
@@ -512,16 +570,43 @@
       if (s.secrets.mochiTaps >= 3) { s.secrets.mochi = 1; ev(rt, 'secret', { key: 'mochi', part: 1 }); }
       if (s.secrets.mochi === 0) return { text: '쿨… (앞발이 왜 파랗지?)', heart };
     }
+    // 요구 말풍선이 떠 있는 고양이: 들어주면 귀여운 반응 + 보상
+    if (rt.want && rt.want.cat === cat) return G.fulfillWant(s, rt, heart);
+    // 말풍선이 없으면 하트만 (자는 모찌는 깨워 줘요)
     if ((rt.petCd[cat] || 0) > rt.t) return { heart };
     rt.petCd[cat] = rt.t + G.PET_CD;
     if (cat === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; return { text: '모찌가 깼어요!', good: 1, heart }; }
-    if (cat === 'cheese' && !G.has(s, 'plate')) { rt.cats.cheese.eatT = Math.min(rt.cats.cheese.eatT + 25, 120); return { text: '치즈가 꾹 참아요', good: 1, heart }; }
-    if (cat === 'kongi' && s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) { G.addMeet(s, rt, 0.5); return { text: '용기가 조금 생겼어요', good: 1, heart }; }
     return { heart };
+  };
+  // 뒷이야기: 고양이를 고용했거나 손님을 만났으면 가게 돈으로 열 수 있어요
+  G.sideMet = (s, x) => (x.need.cat ? G.hired(s, x.need.cat) : (s.dex[x.need.cust] || 0) > 0);
+  G.sideOpen = (s, id) => (s.sides || []).includes(id);
+  G.buySide = function (s, id) {
+    const x = D.SIDE.find((q) => q.id === id);
+    if (!x || G.sideOpen(s, id) || !G.sideMet(s, x) || s.money < x.cost) return false;
+    s.money -= x.cost; s.sides.push(id); s.stats.buys++;
+    return true;
+  };
+  // 요구 들어주기: 가게 8초치 수입 + 하트 2개 + 고양이마다 다른 효과
+  G.wantReward = (s) => Math.max(50, Math.round((G.incomePerMin(s) / 60) * D.WANT.incomeSec));
+  G.fulfillWant = function (s, rt, hearted) {
+    const cat = rt.want.cat, w = D.WANTS[cat], now = NG.now();
+    rt.want = null; rt.wantT = NG.rand(D.WANT.every[0], D.WANT.every[1]);
+    let money = G.wantReward(s);
+    if (w.fx === 'courage') { if (s.courage.stage === 1) G.addCheer(s, rt, 1); else if (s.courage.stage < 3) G.addMeet(s, rt, w.courage); }
+    if (w.fx === 'full' && G.hired(s, 'cheese')) rt.cats.cheese.eatT = Math.max(rt.cats.cheese.eatT, 0) + 60;
+    if (w.fx === 'bake') { s.boost.bake = Math.max(s.boost.bake, now) + D.WANT.boostSec * 1000; if (cat === 'mochi') { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; } }
+    if (w.fx === 'cust') { s.boost.cust = Math.max(s.boost.cust, now) + D.WANT.boostSec * 1000; rt.spawnT = Math.min(rt.spawnT, 0.3); }
+    if (w.fx === 'tray') s.tray = Math.max(s.tray, G.trayCap(s));
+    if (w.fx === 'money2') money *= 2;
+    s.money += money; s.totalEarned += money; s.stats.earned += money; s.stats.wants++;
+    G.addHeart(s, rt, D.WANT.hearts - (hearted ? 1 : 0), cat);
+    ev(rt, 'wantDone', { cat, money });
+    return { text: `${w.done} +${NG.fmt(money)}`, good: 1, heart: true, want: true, money };
   };
   // 손님 도감: 만남 1 · 단골 2 · 기념품 4. 이야기책에서 본 것보다 늘었으면 빨간 점
   G.dexMask = (s, id) => ((s.dex[id] || 0) > 0 ? 1 : 0) | ((s.dex[id] || 0) >= D.REGULAR_AT ? 2 : 0) | (s.gifts.includes(id) ? 4 : 0);
-  G.dexFresh = (s, id) => (G.dexMask(s, id) & ~((s.tut.dexMark || {})[id] || 0)) !== 0;
+  G.dexFresh = (s, id, bits) => (G.dexMask(s, id) & ~((s.tut.dexMark || {})[id] || 0) & (bits || 7)) !== 0; // bits 1: 처음 만남만
   G.dexSeeAll = (s) => { s.tut.dexMark = {}; for (const c of D.CUSTOMERS) s.tut.dexMark[c.id] = G.dexMask(s, c.id); };
   // 얼어붙은 콩이 응원하기: 바로 주문을 받고, 그 손님은 값을 1.5배, 용기 조금 더
   G.canCheer = (s, rt) => !!(rt.counter.shy && rt.counter.cust && rt.counter.phase === 'order');
@@ -532,9 +617,17 @@
     rt.cats.kongi.mood = 'up'; rt.cats.kongi.moodT = 1.4;
     s.stats.cheers++;
     if (s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) G.addMeet(s, rt, D.CHEER.courage);
+    G.addCheer(s, rt, 1);
     G.addHeart(s, rt, 1, 'kongi');
     ev(rt, 'cheer');
     return true;
+  };
+  // 용기 1단계 응원 횟수: 다 차면 콩이가 결심해요 → 고비 장면 (main.js)
+  G.addCheer = function (s, rt, n) {
+    const c = s.courage;
+    if (c.stage !== 1 || c.ready) return;
+    c.cheers = (c.cheers || 0) + n;
+    if (c.cheers >= D.COURAGE.cheers2) { c.ready = true; ev(rt, 'ready'); }
   };
   // 하트: 가득 차면 신바람 타임
   G.addHeart = function (s, rt, n, cat) {
@@ -582,14 +675,15 @@
   // 처음엔 돈·장면·다음 목표·가게 탭만. 할 일이 생길 때 하나씩 열어요
   const curMission = (s) => D.MISSIONS[s.mission.i] || {};
   G.OPEN = {
-    boost: (s) => s.stats.pets > 0 || s.stats.fevers > 0 || curMission(s).tip === 'cats', // 하트·몰려오기 줄: 첫 쓰다듬기
+    heart: (s) => s.stats.pets > 0 || s.stats.fevers > 0 || curMission(s).tip === 'cats', // 하트 막대: 첫 쓰다듬기
+    coupon: (s) => s.rush.coupons > 0 || s.rush.cdUntil > 0 || !!s.open.boost, // 손님 몰려오기 단추: 첫 쿠폰을 받을 때 (예전 저장은 그대로)
     story: (s) => s.hired.length >= 2, // 이야기 한 줄·자전거 부품: 치즈가 오면 하루도 와요
     book: (s) => s.hired.length >= 2,
-    menu: (s) => s.hired.length >= 3 || s.menus.length > 1 || !!curMission(s).menu,
+    menu: (s) => s.menus.length > 1 || !!curMission(s).menu, // 메뉴 탭: 첫 메뉴 목표 때
     cats: (s) => s.hired.length >= 3, // 두 번째로 고용할 때 (모찌)
     shop: (s) => s.hired.length >= 3,
     grow: (s) => s.hired.length >= 3 || s.shop > 0 || s.bike > 0, // 가게 넓히기·자전거 부품 (모찌가 오면)
-    decor: (s) => s.decor.length > 0 || !!curMission(s).decor,
+    decor: (s) => s.shop > 0 || s.decor.length > 0, // 꾸미기 탭: 첫 가게 단계 업 때
     today: (s) => s.story.visit >= 1,
   };
   G.checkOpen = function (s) {

@@ -95,7 +95,7 @@
   }
   async function firstTime() {
     const s = game.s;
-    await ST.play(D.PROLOGUE, { title: '프롤로그' });
+    await ST.play(D.PROLOGUE_SHORT, { title: '프롤로그' }); // 긴 프롤로그는 이야기책에서 다시 보기로
     // 첫 장사 날 이야기는 치즈를 고용할 때 나와요
     s.story.prologue = true; s.story.lastVisitAt = NG.now(); s.story.haruDailyAt = NG.now(); s.lastSeen = NG.now();
     G.refreshDaily(s); s.attend.pending = 0; // 첫날 출석은 바로 줘요
@@ -111,7 +111,7 @@
       snapDex();
       if (r.money > 0) await new Promise((res) => UI.returnCard(r, res));
     }
-    if (G.crisisDue(s, away)) await crisis();
+    if (G.crisisReady(s)) await crisis();
     G.refreshDaily(s);
     if (s.attend.pending) await attendPopup();
     game.save();
@@ -144,7 +144,9 @@
     const s = game.s, rt = game.rt;
     if (running) {
       G.step(s, rt, dt);
-      if (!pending && !ST.playing) G.trySpawnHaru(s, rt);
+      // 하루가 골목 끝에 나타나면 콩이가 어떻게 할지 골라요 (1장 하루 이야기만). 응원이 다 차면 고비 장면
+      if (!pending && !ST.playing && G.trySpawnHaru(s, rt) && G.nextVisit(s) && G.nextVisit(s).visit) pending = { kind: 'haruCome' };
+      if (!pending && !ST.playing && G.crisisReady(s)) pending = { kind: 'crisis' };
       handleEvents();
       checkPending();
       tutorial();
@@ -189,6 +191,34 @@
     if (!pending || ST.playing || UI.modalOpen()) return;
     const p = pending; pending = null;
     if (p.kind === 'visit') playVisit();
+    if (p.kind === 'haruCome') playHaruCome();
+    if (p.kind === 'crisis') crisis();
+  }
+  // 하루가 골목 끝에서 다가와요: 숨기 / 자리 바꾸기 / 고개 내밀기
+  async function playHaruCome() {
+    const s = game.s, rt = game.rt, H = D.HARU_COME;
+    UI.hint(null);
+    rt.haruChoice = null; rt.haruSwap = null;
+    const nameJ = (n, a, b) => n + NG.josa(n, a, b);
+    const ans = await ST.play([{ who: 'narr', text: H.ask, key: 'how', choices: H.choices }], {
+      title: '하루가 와요',
+      onChoice: (k, id) => {
+        rt.haruChoice = id;
+        if (id === 'swap') {
+          // 콩이가 주문대에 있으면 굽는 자리의 고양이와 바꿔요 (끝나면 제자리로)
+          const side = ['left', 'right'].find((p) => s.pos[p] && s.pos[p] !== 'kongi');
+          let cat = s.pos.counter !== 'kongi' ? s.pos.counter : side ? s.pos[side] : null;
+          if (s.pos.counter === 'kongi' && cat) { rt.haruSwap = JSON.stringify(s.pos); G.setPos(s, rt, 'counter', cat); }
+          const nm = cat ? D.CATS[cat].name : '치즈';
+          S.hold = 'shy';
+          return H.swap.map((l) => Object.assign({}, l, { text: l.text.replace('{cat}{와}', nameJ(nm, '과', '와')).replace('{cat}{가}', nameJ(nm, '이', '가')) }));
+        }
+        S.hold = id === 'peek' ? 'peek' : 'hide';
+        return H[id];
+      },
+    });
+    if (!ans.how) { rt.haruChoice = 'hide'; S.hold = 'hide'; } // 건너뛰면 숨어요
+    game.save();
   }
   const KONGI_REPLY = ['응. 또 와.', '슈크림 두 개, 여기.', '(꼬리를 살랑살랑)', '오늘도 와 줘서 고마워.', '자전거 잘 타?'];
   async function playVisit() {
@@ -196,9 +226,30 @@
     UI.hint(null);
     const nv = G.nextVisit(s);
     if (nv && nv.visit) {
-      const v = nv.visit, n = s.story.visit + 1;
-      await ST.play(v.lines, { title: `${n}. ${v.title}` });
-      G.finishVisit(s, rt); game.save();
+      const v = nv.visit, n = s.story.visit + 1, H = D.HARU_COME, choice = rt.haruChoice;
+      // 고개를 내밀었으면 들킬 뻔한 장면부터. 이야기가 끝나면 하루 주문을 직접 골라 건네요
+      const ord = G.haruOrder(s, v), mn = D.MENUS.find((m) => m.id === ord.menu).name, KN = ['', '한', '두', '세'];
+      const owned = D.MENUS.filter((m) => s.menus.includes(m.id));
+      const lines = (choice === 'peek' ? H.near : []).concat(v.lines, [
+        { who: 'haru', text: `${mn} 붕어빵 ${KN[ord.n]} 개 주세요!`, key: 'menu', choices: owned.map((m) => ({ id: m.id, text: `${m.name} 붕어빵` })) },
+      ]);
+      let served = false;
+      await ST.play(lines, {
+        title: `${n}. ${v.title}`,
+        onChoice: (k, id, a) => {
+          if (k === 'menu') return [{ who: 'narr', text: '몇 개 건넬까요?', key: 'n', choices: [1, 2, 3].map((q) => ({ id: String(q), text: `${q}개` })) }];
+          const ok = a.menu === ord.menu && Number(id) === ord.n;
+          const money = G.haruServe(s, rt, ok); served = true; AU.fx(ok ? 'stage' : 'coin');
+          return ok
+            ? [{ who: 'haru', text: '와, 딱 맞아요! 고마워요!' }, { who: 'narr', text: `하루가 활짝 웃었어요. (하트 +${D.HARU_ORDER.hearts} · +${NG.fmt(money)})` }]
+            : [{ who: 'haru', text: '어? 이것도 맛있겠다! 고마워요!' }, { who: 'narr', text: `하루는 웃으며 받아 갔어요. (+${NG.fmt(money)}) 하루가 좋아하는 건 ${mn} ${KN[ord.n]} 개예요.` }];
+        },
+      });
+      if (!served) G.haruServe(s, rt, true); // 건너뛰었으면 맞게 건넨 걸로
+      if (choice === 'peek') G.haruPeek(s, rt);
+      G.finishVisit(s, rt);
+      endHaru();
+      game.save();
       if (v.after === 'tipCounter') counterTip();
       const next = G.nextVisit(s);
       if (next && next.visit) UI.toast(`다음 이야기 「${next.visit.title}」${next.met ? ` · ${NG.fmtTime((next.readyAt - NG.now()) / 1000)} 뒤` : ''}`, 'book');
@@ -211,6 +262,12 @@
       s.money += gift; UI.toast(`하루가 붕어빵값을 두둑이 내고 갔어요 +${NG.fmt(gift)}`, 'heart');
       game.save();
     } else G.finishVisit(s, rt);
+  }
+  // 하루가 가면: 바꾼 자리를 되돌리고 콩이도 다시 나와요
+  function endHaru() {
+    const s = game.s, rt = game.rt;
+    if (rt.haruSwap) { const p = JSON.parse(rt.haruSwap); if (Object.values(p).every((c) => !c || G.hired(s, c))) { s.pos = p; rt.counter.cust = null; rt.counter.phase = 'idle'; } }
+    rt.haruSwap = null; rt.haruChoice = null; S.hold = null;
   }
   function counterTip() {
     const s = game.s;
@@ -301,6 +358,16 @@
     UI.toast('하루에게서 편지가 왔어요!', 'letter');
     UI.dirty = true; game.save();
   };
+  // 뒷이야기: 지금 가게 장면 그대로 (고용한 고양이가 다 보여요). 손님 이야기는 그 손님이 주문대 앞에 서요
+  function sideLines(x) {
+    if (!x.need.cust) return x.lines;
+    return [Object.assign({ stage: { cust: { type: x.need.cust } } }, x.lines[0])].concat(x.lines.slice(1));
+  }
+  game.buySide = function (id) {
+    if (!G.buySide(game.s, id)) return false;
+    AU.fx('unlock'); UI.dirty = true; game.save();
+    return true;
+  };
   game.replay = function (id) {
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
     if (id === 'first' || id === 'hire_cheese') return ST.play(D.HIRE_SCENES.cheese, { title: HIRE_TITLE.cheese });
@@ -309,6 +376,8 @@
     const st = D.SHOP_STAGES.find((x) => 'stage_' + x.id === id);
     if (st) return ST.play(stageLines(st), { title: st.name });
     if (id === 'tease2') return ST.play(TEASE2, { title: '다음 이야기' });
+    const sd = D.SIDE.find((x) => 'side_' + x.id === id);
+    if (sd) return ST.play(sideLines(sd), { title: sd.title });
     const v = D.VISITS.find((x) => x.id === id);
     if (v) return ST.play(v.lines, { title: v.title });
   };
@@ -342,14 +411,21 @@
       if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
         G.cheer(s, rt); AU.fx('meow'); return;
       }
-      const h = S.hit(s, rt, pt);
+      // 요구 말풍선을 눌러도 그 고양이를 쓰다듬은 걸로
+      let h = null;
+      if (rt.want) {
+        const a = S.catPos(s, rt.want.cat);
+        if (a && Math.abs(pt.x - a.x) <= 20 && pt.y >= a.y - 20 && pt.y <= a.y) h = { kind: 'cat', id: rt.want.cat };
+      }
+      h = h || S.hit(s, rt, pt);
       if (!h) return;
       if (h.kind === 'mold') {
         G.tapMold(s, rt, h.i); AU.fx('sizzle'); AU.fx('tapCoin');
         s.tut.taps = (s.tut.taps || 0) + 1;
       } else if (h.kind === 'cat') {
         const r = G.petCat(s, rt, h.id); S.pet(s, h.id, r); AU.fx('meow');
-        if (r && r.good) AU.fx('ui');
+        if (r && r.want) { AU.fx('unlock'); UI.dirty = true; game.save(); }
+        else if (r && r.good) AU.fx('ui');
         else if (Math.random() < 0.35 && D.THOUGHTS[h.id]) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
       } else if (h.kind === 'notebook') {
         G.tapNotebook(s, rt);
@@ -398,7 +474,6 @@
     const nv = G.nextVisit(s), now = NG.now();
     if (nv && nv.met && nv.readyAt > now) list.push({ id: 1, at: nv.readyAt, title: '하루가 리어카 앞에 왔어요', body: nv.visit ? `「${nv.visit.title}」 이야기가 기다려요.` : '콩이가 하루를 기다리고 있어요.' });
     list.push({ id: 2, at: now + G.derived(s).offlineMaxH * 3600000, title: '가게가 꽉 찼어요', body: '고양이들이 번 돈을 받으러 와 주세요.' });
-    if (s.courage.ready && s.courage.stage === 1) list.push({ id: 3, at: now + (D.COURAGE.awayMin + 1) * 60000, title: '주문대에 손님이 왔어요', body: '모찌도 치즈도 졸고 있는데… 콩이가 주문대 앞에 섰어요.' });
     PF.schedule(list);
   }
   function onBack() {

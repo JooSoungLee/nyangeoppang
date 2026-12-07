@@ -74,6 +74,7 @@ function firstMinutes() {
   const t0 = clock;
   const mm = () => { const sec = (clock - t0) / 1000; return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; };
   tapping = true;
+  let wantEarned = 0, wants = 0;
   let tapT = 0, buyT = 0, cheerWait = 0, tapEarned = 0, lastBuy = clock, longest = 0, waitFrom = clock;
   const marks = new Set([1, 2, 3, 5, 10, 15]);
   for (let step = 0; clock - t0 < 15 * 60000; step++) {
@@ -85,6 +86,8 @@ function firstMinutes() {
     if (tapT >= rate && rt.molds.length) { tapT = 0; tapEarned += G.tapMold(s, rt, Math.floor(Math.random() * rt.molds.length)) || 0; }
     // 얼어붙은 콩이는 0.8초 뒤에 응원
     if (G.canCheer && G.canCheer(s, rt)) { cheerWait += dt; if (cheerWait > 0.8) { G.cheer(s, rt); cheerWait = 0; } } else cheerWait = 0;
+    // 고양이 요구 말풍선은 2초 뒤에 쓰다듬어 들어줘요
+    if (rt.want && rt.t - (rt.want.until - D.WANT.life) > 2) { const r = G.petCat(s, rt, rt.want.cat); if (r && r.want) { wantEarned += r.money; wants++; } }
     rt.events.length = 0;
     // 목표 보상은 바로 받아요
     while (G.mission(s) && G.mission(s).done) { const m = G.mission(s); const r = G.claimMission(s); out.push(`${mm()}  목표 ${m.no} 「${m.m.text}」 → ${r.money ? '+' + fmt(r.money) : '쿠폰 ' + r.coupon}`); }
@@ -99,6 +102,7 @@ function firstMinutes() {
     const min = (clock - t0) / 60000;
     for (const m of marks) if (min >= m) { marks.delete(m); out.push(`${String(m).padStart(2)}분: 누르기로 번 돈 ${fmt(tapEarned)}${s.lv.paw !== undefined ? ' (앞발 ' + s.lv.paw + ')' : ''} / 돈 ${fmt(s.money)} / 분당 ${fmt(G.incomePerMin(s))} / 고양이 ${(s.hired || ['kongi', 'cheese', 'mochi']).length} / 틀 ${rt.molds.length} / 손님 ${s.stats.served}명 · 그냥 간 손님 ${s.stats.lost}명`); }
   }
+  if (D.WANT) out.push(`고양이 요구 들어준 횟수 ${wants}번 · 그걸로 번 돈 ${fmt(wantEarned)}`);
   out.push(`아무것도 못 사고 기다린 가장 긴 시간: ${Math.round(longest)}초 (${Math.floor((waitFrom - t0) / 60000)}분째부터)`);
   clock = t0; tapping = false;
   return out;
@@ -125,15 +129,18 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       const away = (start - clock) / 1000;
       clock = start;
       G.offline(s, away);
-      if (G.crisisDue(s, away)) { s.courage.stage = 2; s.courage.ready = false; log.push(`${at()}  고비 장면 (콩이 혼자 주문)`); }
+      if (G.crisisDue && G.crisisDue(s, away)) { s.courage.stage = 2; s.courage.ready = false; log.push(`${at()}  고비 장면 (콩이 혼자 주문)`); }
       rt = G.newRuntime(s);
     }
     if (!hasHire && s.story.visit >= 1) s.pos = { left: 'mochi', counter: 'kongi', right: 'cheese' };
     const end = clock + mins * 60000;
-    let buyT = 0;
+    let buyT = 0, cw = 0;
     while (clock < end) {
       const dt = 0.5; clock += dt * 1000;
       G.step(s, rt, dt);
+      // 들어와 있는 동안은 얼어붙은 콩이를 1초쯤 뒤에 응원해요. 응원이 다 차면 고비 장면
+      if (G.canCheer(s, rt)) { cw += dt; if (cw >= 1) { G.cheer(s, rt); cw = 0; } } else cw = 0;
+      if (G.crisisReady && G.crisisReady(s)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문, 응원 ${s.courage.cheers}번)`); }
       G.trySpawnHaru(s, rt);
       for (const e of rt.events) if (e.type === 'haruFront') {
         const nv = G.nextVisit(s);

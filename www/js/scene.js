@@ -143,11 +143,11 @@
   // ── 한 장면 ─────────────────────────────
   function catEyes(id, t, s, rt) {
     if (S.fx.happy[id] > 0) return 'happy';
-    if (s.fever && s.fever.until > NG.now() && !(id === 'kongi' && (S.act || rt.cats.kongi.mood) === 'hide')) return 'happy';
+    if (s.fever && s.fever.until > NG.now() && !(id === 'kongi' && (S.act || S.hold || rt.cats.kongi.mood) === 'hide')) return 'happy';
     if (id === 'mochi' && mochiAsleep(rt)) return 'blink';
     if (id === 'cheese' && S.fx.eatT > 0) return 'happy';
     if (id === 'kongi') {
-      const m = S.act || rt.cats.kongi.mood;
+      const m = S.act || S.hold || rt.cats.kongi.mood;
       if (m === 'hide') return 'tight';
       if (m === 'fluster' || m === 'shy') return 'shy';
       if (m === 'sad') return 'sad';
@@ -187,7 +187,7 @@
 
     // 고양이
     const tgt = { hide: 13, peek: 7, up: -2, normal: 0, fluster: 1.5, shy: 1, sad: 1 };
-    const kMood = S.act || rt.cats.kongi.mood || 'normal';
+    const kMood = S.act || S.hold || rt.cats.kongi.mood || 'normal';
     S.fx.kongiOff = NG.lerp(S.fx.kongiOff, tgt[kMood] ?? 0, Math.min(1, dt * 10));
     for (const f in S.fx.happy) if (S.fx.happy[f] > 0) S.fx.happy[f] -= dt;
     for (const f in S.fx.hop) if (S.fx.hop[f] > 0) S.fx.hop[f] -= dt;
@@ -527,8 +527,8 @@
   function courageBar(s) {
     if (S.stage || (NG.STORY && NG.STORY.playing)) return;
     const kp = where(s, 'kongi'); if (!kp) return;
-    const c = s.courage, T = [0, D.COURAGE.stage1, D.COURAGE.stage2, D.COURAGE.stage3];
-    const f = c.stage >= 3 || c.ready ? 1 : NG.clamp((c.meets - T[c.stage]) / (T[c.stage + 1] - T[c.stage]), 0, 1);
+    const c = s.courage, pg = G.courageProg(s);
+    const f = !pg || c.ready ? 1 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1);
     const cx = A.CART.catX[kp] + 16, yc = (65.6 + S.fx.kongiOff - S.view.top) * k;
     X.font = `${Math.round(8 * dpr)}px Galmuri9, Galmuri11, sans-serif`;
     const label = `용기 ${c.stage}`;
@@ -574,6 +574,17 @@
     if (S.line) { S.line.t += 1 / 60; if (!L) S.line = null; }
     const big = !!(L && L.kind === 'big');
     const shy = rt.counter.shy && s.pos.counter === 'kongi' && !S.panel && !S.stage;
+    // 고양이 요구 말풍선 (쓰다듬으면 들어줘요). 같은 고양이가 다른 말을 하는 동안엔 잠깐 비켜요
+    const wn = rt.want;
+    if (wn && !big && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) && !(shy && wn.cat === 'kongi') && !(L && L.cat === wn.cat)) {
+      const a = anchor(s, wn.cat);
+      if (a) {
+        const left = wn.until - rt.t, blink = left < 5 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 6)) : 1; // 사라지기 전엔 깜빡깜빡
+        X.globalAlpha = blink;
+        bubble(`${D.WANTS[wn.cat].ask}${s.stats.wants ? '' : ' 쓰담쓰담!'}`, a.x, a.y - Math.abs(Math.sin(t * 3)) * 1.2, 10, '#fff7d6', '#b0651c');
+        X.globalAlpha = 1;
+      }
+    }
     if (shy && !big) {
       const pulse = 1 + 0.08 * Math.sin(t * 9);
       bubble('톡! 응원해 주세요', C.catX.counter + 16, 61 - Math.abs(Math.sin(t * 5)) * 1.5, 10 * pulse, '#fff0f3', '#d9556e');
@@ -652,7 +663,13 @@
   S.pet = function (s, id, msg) {
     S.fx.happy[id] = 1.0; S.fx.hop[id] = 0.35;
     // 하트가 쌓이면 하트 막대로 하트가 날아가요(UI.flyHeart). 안 쌓일 땐 깡충 뛰는 것만
-    if (msg && msg.text) S.float(msg.text, 0, 64, { cat: id, color: msg.good ? '#fff3b0' : '#ffd0da', size: 10, life: 1.8, rise: 10, pri: 3 });
+    if (msg && msg.text) S.float(msg.text, 0, 64, { cat: id, color: msg.good ? '#fff3b0' : '#ffd0da', size: 10, life: msg.want ? 2.4 : 1.8, rise: 10, pri: 3 });
+    // 요구를 들어주면: 하트가 퐁퐁, 반짝이, 크게 깡충
+    if (msg && msg.want) {
+      const a = anchor(s, id);
+      if (a) for (let i = 0; i < 6; i++) S.parts.push({ kind: i % 2 ? 'spark' : 'heart', x: a.x - 8 + i * 3, y: a.y + 8, vx: (i - 2.5) * 7, vy: NG.rand(-22, -12), t: 0, life: 1.1 });
+      S.fx.happy[id] = 2.2; S.fx.hop[id] = 0.5;
+    }
   };
 
   // ── 누른 곳 찾기 ─────────────────────────────

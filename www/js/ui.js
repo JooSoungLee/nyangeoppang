@@ -10,12 +10,18 @@
   const st = () => game.s, rtm = () => game.rt;
 
   const MENU_ABOUT = {
-    pat: '가장 기본. 할머니 손님이 좋아해요.',
-    cream: '달콤한 슈크림. 아이 손님이 좋아한대요.',
+    pat: '가장 기본. 언제나 잘 팔려요.',
+    cream: '달콤한 슈크림. 퇴근길에 생각나는 맛.',
     goguma: '포근한 겨울 맛. 비싸도 잘 팔려요.',
-    choco: '학생 손님들이 줄을 서요.',
+    choco: '진하고 달달해요. 시험 기간의 친구.',
     pizza: '치즈가 몰래 개발한 신메뉴. 제일 비싸요.',
   };
+  // 이걸 들이면 자주 오는 손님 (그림 + 이름, 못 만났으면 실루엣)
+  function lureLine(s, who) {
+    if (!who) return '';
+    const c = D.CUSTOMERS.find((x) => x.id === who), met = (s.dex[who] || 0) > 0;
+    return `<small class="lure"><img src="${A.custIcon(who, met)}" alt="">${met ? `<b>${esc(c.name)}</b> 손님이 자주 와요` : '처음 보는 손님이 자주 올지도?'}${c.night ? ' (밤)' : ''}</small>`;
+  }
   const STAGE_TEXT = ['손님 앞에서 얼굴이 빨개져 말을 더듬어요', '작은 목소리로 인사해요', '혼자서 주문을 받아요 · 단골을 기억해요', '씩씩한 가게 얼굴 · 붕어빵 값 +5%'];
 
   // ── 시작 ─────────────────────────────
@@ -247,15 +253,20 @@
     if (!nv.met) {
       const r = v.req;
       let sub = v.hint, btn = null;
-      if (r.menu) btn = { act: 'tab', id: 'menu', text: '메뉴 보기' };
-      if (r.hired) btn = { act: 'go', id: 'shop:hire', text: '고용 보기' };
-      if (r.decor) { const d = D.DECOR.find((q) => q.id === r.decor); sub = `하루가 추워 보여요. ${d.name}${NG.josa(d.name, '을', '를')} 들여 볼까요? (${NG.fmt(d.cost)})`; btn = { act: 'tab', id: 'decor', text: '꾸미기 보기' }; }
-      if (r.stage === 1) { sub = kongiAt ? `콩이가 손님을 만나며 용기를 내는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage1}명)` : '콩이를 주문대에 세워 손님을 만나게 해 주세요'; btn = counterBtn; }
-      if (r.stage === 2) {
-        if (s.courage.ready) sub = '콩이가 무언가 결심했어요… 가게를 20분쯤 비웠다가 다시 와 보세요.';
-        else { sub = kongiAt ? `콩이가 혼자 주문 받을 용기를 모으는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage2}명)` : '콩이를 주문대에 세워 주세요'; btn = counterBtn; }
+      // 아직 안 된 조건만 알려 줘요 (뒤에 있는 게 먼저 보여요)
+      if (r.cats && s.hired.length < r.cats) { sub = `고양이를 ${r.cats}마리까지 모으면 하루가 와요 (지금 ${s.hired.length}마리)`; btn = { act: 'go', id: 'shop:hire', text: '고용 보기' }; }
+      if (r.shop && s.shop < r.shop) { const g = D.SHOP_STAGES[r.shop]; sub = `가게를 ${g.name}${NG.josa(g.name, '으로', '로')} 넓히면 하루가 와요`; btn = G.canStage(s) ? { act: 'go', id: 'shop:stage', text: '넓히러 가기', hot: true } : { act: 'go', id: 'shop:stage', text: '가게 보기' }; }
+      if (r.menu && !s.menus.includes(r.menu)) btn = { act: 'tab', id: 'menu', text: '메뉴 보기' };
+      if (r.hired && !G.hired(s, r.hired)) btn = { act: 'go', id: 'shop:hire', text: '고용 보기' };
+      if (r.decor && !G.has(s, r.decor)) { const d = D.DECOR.find((q) => q.id === r.decor); sub = `하루가 추워 보여요. ${d.name}${NG.josa(d.name, '을', '를')} 들여 볼까요? (${NG.fmt(d.cost)})`; btn = { act: 'tab', id: 'decor', text: '꾸미기 보기' }; }
+      if (r.stage === 1 && s.courage.stage < 1) { sub = kongiAt ? `콩이가 손님을 만나며 용기를 내는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage1}명)` : '콩이를 주문대에 세워 손님을 만나게 해 주세요'; btn = counterBtn; }
+      if (r.stage === 2 && s.courage.stage < 2) {
+        const pg = G.courageProg(s);
+        if (s.courage.ready) sub = G.hired(s, 'mochi') ? '콩이가 무언가 결심했어요…' : '콩이가 결심했어요. 모찌를 고용하면 그날이 와요.';
+        else if (s.courage.stage === 0) { sub = kongiAt ? `먼저 용기 1단계: 손님을 만나는 중 (${pg.have}/${pg.need}명)` : '콩이를 주문대에 세워 주세요'; btn = counterBtn; }
+        else { sub = kongiAt ? `얼어붙은 콩이를 톡 응원해 주세요 (${pg.have}/${pg.need}번)` : '콩이를 주문대에 세워 응원해 주세요'; btn = counterBtn; }
       }
-      if (r.parts) { const p = G.nextPart(s); sub = `자전거 부품을 ${r.parts}개 모으면 하루가 와요 (지금 ${s.bike}개${p ? ` · 다음: ${p.name} ${NG.fmt(p.cost)}` : ''})`; btn = G.canPart(s) ? { act: 'part', text: '부품 사기', hot: true } : { act: 'go', id: 'shop:bike', text: '부품 보기' }; }
+      if (r.parts && s.bike < r.parts) { const p = G.nextPart(s); sub = `자전거 부품을 ${r.parts}개 모으면 하루가 와요 (지금 ${s.bike}개${p ? ` · 다음: ${p.name} ${NG.fmt(p.cost)}` : ''})`; btn = G.canPart(s) ? { act: 'part', text: '부품 사기', hot: true } : { act: 'go', id: 'shop:bike', text: '부품 보기' }; }
       if (left > 0) sub = `⏱ ${NG.fmtTime(left)} · ` + sub;
       return { icon: 'lock', title, sub, btn };
     }
@@ -361,11 +372,12 @@
   function renderBadges() {
     const s = st();
     const unread = Object.values(s.letters).some((l) => !l.read);
-    const newDex = D.CUSTOMERS.some((c) => G.dexFresh(s, c.id)); // 새 손님·단골·기념품
+    // 빨간 점은 정말 새로운 것만: 처음 만난 손님·안 읽은 편지·새 비밀 (단골·기념품은 이야기책 안의 "새" 표시로만)
+    const newDex = D.CUSTOMERS.some((c) => G.dexFresh(s, c.id, 1));
     $('[data-open="book"] .dot').hidden = !(unread || newDex || s.tut.newSecret);
     const claim = s.attend.pending || s.daily.quests.some((q) => !q.claimed && G.questInfo(s, q).done) || (!s.daily.bonusClaimed && s.daily.quests.length && s.daily.quests.every((q) => q.claimed));
     $('[data-open="today"] .dot').hidden = !claim;
-    $('[data-open="shop"] .dot').hidden = !!s.tut.shopSeen;
+    $('[data-open="shop"] .dot').hidden = true; // 상점 단추엔 점을 띄우지 않아요
   }
 
   // ── 하나씩 열리는 화면 ─────────────────────
@@ -375,7 +387,9 @@
     const got = G.checkOpen(s), o = s.open;
     let changed = false;
     const show = (el, on) => { if (el && el.hidden === !!on) { el.hidden = !on; changed = true; } };
-    show($('#boost'), o.boost);
+    show($('#boost'), o.heart || o.coupon);
+    show($('#bHeart'), o.heart);
+    show($('#bRush'), o.coupon);
     show($('#goal .g-strip'), o.story);
     for (const k of ['today', 'book', 'shop']) show($(`[data-open="${k}"]`), o[k]);
     for (const k of ['menu', 'decor', 'cats']) show($(`#tabs [data-tab="${k}"]`), o[k]);
@@ -485,7 +499,7 @@
       for (const m of D.MENUS) {
         const own = s.menus.includes(m.id);
         h += `<div class="item ${own ? 'max' : s.money >= m.cost ? 'can' : ''}" data-row="${m.id}"><img class="ic bread" src="${A.breadIcon(m.fill, !own && s.money < m.cost)}" alt="">
-          <div class="it-main"><b>${esc(m.name)} 붕어빵 <small>${NG.fmt(m.price)}</small></b><span>${esc(MENU_ABOUT[m.id] || '')}</span></div>
+          <div class="it-main"><b>${esc(m.name)} 붕어빵 <small>${NG.fmt(m.price)}</small></b><span>${esc(MENU_ABOUT[m.id] || '')}</span>${lureLine(s, m.brings)}</div>
           ${own ? '<span class="done">파는 중</span>' : `<button class="buy" data-act="menu" data-id="${m.id}">${NG.fmt(m.cost)}</button>`}</div>`;
       }
       h += `<p class="tip">메뉴가 늘면 손님이 비싼 붕어빵을 더 자주 골라요.</p>`;
@@ -494,12 +508,14 @@
       for (const m of D.DECOR) {
         const own = G.has(s, m.id);
         h += `<div class="item ${own ? 'max' : s.money >= m.cost ? 'can' : ''}" data-row="${m.id}"><img class="ic deco" src="${A.decorIcon(m.id)}" alt="">
-          <div class="it-main"><b>${esc(m.name)}</b><span>${esc(m.about)}</span></div>
+          <div class="it-main"><b>${esc(m.name)}</b><span>${esc(m.about)}</span>${lureLine(s, m.brings)}</div>
           ${own ? '<span class="done">들여놨어요</span>' : `<button class="buy" data-act="decor" data-id="${m.id}">${NG.fmt(m.cost)}</button>`}</div>`;
       }
-      h += `<h3 class="sub">리어카 모양 바꾸기</h3>`;
-      for (const id of ['xmas', 'starry', 'goldsign']) {
-        const c = D.COSMETICS[id], own = s.cos.owned.includes(id);
+      // 유료 리어카 모양은 상점에만. 이미 가진 것만 여기서 쓰고 벗어요
+      const ownedThemes = ['xmas', 'starry', 'goldsign'].filter((id) => s.cos.owned.includes(id));
+      if (ownedThemes.length) h += `<h3 class="sub">리어카 모양 바꾸기</h3>`;
+      for (const id of ownedThemes) {
+        const c = D.COSMETICS[id], own = true;
         const slot = id === 'goldsign' ? 'sign' : 'theme';
         const on = s.cos.equip[slot] === id;
         h += `<div class="item ${own ? 'can' : ''}"><img class="ic deco" src="${A.decorIcon(id)}" alt="">
@@ -520,10 +536,10 @@
         let extra = '';
         if (id === 'kongi') {
           const st2 = s.courage.stage;
-          const goal = st2 === 0 ? D.COURAGE.stage1 : st2 === 1 ? D.COURAGE.stage2 : st2 === 2 ? D.COURAGE.stage3 : 0;
-          const pct = goal ? Math.min(100, (s.courage.meets / goal) * 100) : 100;
+          const pg = G.courageProg(s), goal = pg ? pg.need : 0;
+          const pct = pg ? Math.min(100, (pg.have / pg.need) * 100) : 100;
           extra = `<div class="courage"><span>용기 ${st2}단계 · ${STAGE_TEXT[st2]}</span><div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div>
-            <small>${goal ? `주문대에서 손님 ${Math.floor(s.courage.meets)} / ${goal}명` : '다 컸어요!'}${s.courage.ready ? ' · 무언가 결심했어요…' : ''}</small></div>`;
+            <small>${goal ? (pg.unit === '응원' ? `얼어붙은 콩이 응원 ${pg.have} / ${goal}번` : `주문대에서 손님 ${pg.have} / ${goal}명`) : '다 컸어요!'}${s.courage.ready ? ' · 무언가 결심했어요…' : ''}</small></div>`;
         }
         if (id === 'mochi') extra = `<small class="muted">${G.has(s, 'cushion') ? '방석 덕에 오래 깨어 있어요' : '20초 일하고 10초 졸아요'}${s.secrets.mochi ? ' · 앞발이 파래요…?' : ''}</small>`;
         if (id === 'cheese') extra = `<small class="muted">${G.has(s, 'plate') ? '시식 접시를 먹어요' : '가끔 진열장의 붕어빵을 몰래 먹어요'}</small>`;
@@ -592,11 +608,11 @@
   // ── 이야기책 ─────────────────────────────
   function openBook(tab) {
     const el = UI.modal(`<h2>${ic('book')} 이야기책</h2><div class="btabs">
-      <button data-bt="story">이야기</button><button data-bt="dex">손님</button><button data-bt="letters">편지</button><button data-bt="secrets">비밀</button></div><div class="bbody"></div>`, { cls: 'tall' });
+      <button data-bt="story">이야기</button><button data-bt="side">뒷이야기</button><button data-bt="dex">손님</button><button data-bt="letters">편지</button><button data-bt="secrets">비밀</button></div><div class="bbody"></div>`, { cls: 'tall' });
     const body = $('.bbody', el);
     const show = (t) => {
       el.querySelectorAll('[data-bt]').forEach((b) => b.classList.toggle('on', b.dataset.bt === t));
-      body.innerHTML = { story: bookStory, dex: bookDex, letters: bookLetters, secrets: bookSecrets }[t]();
+      body.innerHTML = { story: bookStory, side: bookSide, dex: bookDex, letters: bookLetters, secrets: bookSecrets }[t]();
       body.scrollTop = 0;
       if (t === 'dex') G.dexSeeAll(st());
       if (t === 'secrets') st().tut.newSecret = false;
@@ -604,10 +620,31 @@
     el.querySelectorAll('[data-bt]').forEach((b) => b.addEventListener('click', () => { AU.fx('page'); show(b.dataset.bt); }));
     body.addEventListener('click', (e) => {
       const r = e.target.closest('[data-replay]'); if (r) { UI.close(el); game.replay(r.dataset.replay); return; }
+      const sd = e.target.closest('[data-side]');
+      if (sd) {
+        if (game.buySide(sd.dataset.side)) { UI.close(el); game.replay('side_' + sd.dataset.side); }
+        else { AU.fx('ui'); UI.toast('가게 돈이 조금 모자라요', 'coin'); }
+        return;
+      }
       const d = e.target.closest('[data-dex]'); if (d) { dexDetail(d.dataset.dex); return; }
       const l = e.target.closest('[data-letter]'); if (l) { readLetter(l.dataset.letter); setTimeout(() => show('letters'), 50); }
     });
     show(tab);
+  }
+  // 뒷이야기: 고양이를 고용하거나 손님을 만나면 가게 돈으로 열어요 (하루 이야기는 팔지 않아요)
+  function bookSide() {
+    const s = st();
+    let h = `<p class="muted">고양이와 손님들의 짧은 이야기. 가게 돈으로 열어요.</p><ul class="vlist side">`;
+    for (const x of D.SIDE) {
+      const icon = x.need.cat ? A.catIcon(x.need.cat) : A.custIcon(x.need.cust, (s.dex[x.need.cust] || 0) > 0);
+      if (G.sideOpen(s, x.id)) h += `<li class="seen"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><button class="btn sm ghost" data-replay="side_${x.id}">다시 보기</button></li>`;
+      else if (G.sideMet(s, x)) h += `<li class="next"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><button class="btn sm ${s.money >= x.cost ? '' : 'ghost'}" data-side="${x.id}">${ic('book', 'xs')} ${NG.fmt(x.cost)}</button></li>`;
+      else {
+        const who = x.need.cat ? `${D.CATS[x.need.cat].name}${NG.josa(D.CATS[x.need.cat].name, '을', '를')} 고용하면 열려요` : '어떤 손님을 만나면 열려요';
+        h += `<li class="locked">${ic('lock', 'sm')}<span>???</span><small>${esc(who)}</small></li>`;
+      }
+    }
+    return h + '</ul>';
   }
   function bookStory() {
     const s = st(), now = NG.now();
@@ -646,14 +683,22 @@
       const n = s.dex[c.id] || 0;
       const reg = n >= D.REGULAR_AT;
       const fresh = G.dexFresh(s, c.id);
-      h += `<button class="dx ${n ? '' : 'unknown'} ${c.rare ? 'rare' : ''}" data-dex="${c.id}"><img src="${A.custIcon(c.id, n > 0)}" alt=""><b>${n ? esc(c.name) : '???'}</b><small>${n ? (reg ? '★ 단골' : n + '번') : c.rare ? '희귀' : ''}</small>${s.gifts.includes(c.id) ? `<i class="gift">${ic('gift', 'xs')}</i>` : ''}${fresh ? '<i class="new">새</i>' : ''}</button>`;
+      h += `<button class="dx ${n ? '' : 'unknown'} ${c.rare ? 'rare' : ''}" data-dex="${c.id}"><img src="${A.custIcon(c.id, n > 0)}" alt=""><b>${n ? esc(c.name) : '???'}</b><small>${n ? (reg ? '★ 단골' : n + '번') : c.rare ? '희귀' : ''}</small>${n ? '' : lureHint(s, c.id, true)}${s.gifts.includes(c.id) ? `<i class="gift">${ic('gift', 'xs')}</i>` : ''}${fresh ? '<i class="new">새</i>' : ''}</button>`;
     }
     return h + '</div>';
+  }
+  // 못 만난 손님 칸: "○○를 들이면 올지도?" (이미 들였으면 "곧 올지도 몰라요")
+  function lureHint(s, id, short) {
+    const l = G.lureOf(id); if (!l) return '';
+    const nm = short ? l.item.name : l.name;
+    const t = G.lured(s, id) ? (short ? '곧 올지도!' : `${nm}${NG.josa(nm, '을', '를')} 들였어요. 곧 올지도 몰라요!`) : `${nm}${NG.josa(nm, '을', '를')} 들이면 올지도?`;
+    return short ? `<em class="dxh">${esc(t)}</em>` : esc(t);
   }
   function dexDetail(id) {
     const s = st(), c = D.CUSTOMERS.find((q) => q.id === id), n = s.dex[id] || 0;
     const hint = c.night ? '눈 오는 밤에만 온대요.' : c.rare ? '아주 가끔 와요. 가게가 유명해질수록 자주 와요.' : '가게를 열어 두면 언젠가 와요.';
-    if (!n) { UI.modal(`<h2>??? 손님</h2><div class="dx-big"><img src="${A.custIcon(id, false)}" alt=""></div><p>${esc(hint)}</p>`); return; }
+    const lh = lureHint(s, id);
+    if (!n) { UI.modal(`<h2>??? 손님</h2><div class="dx-big"><img src="${A.custIcon(id, false)}" alt=""></div>${lh ? `<p><b>${lh}</b></p>` : ''}<p class="muted">${esc(hint)}</p>`); return; }
     UI.modal(`<h2>${esc(c.name)}</h2><div class="dx-big"><img src="${A.custIcon(id, true)}" alt=""></div>
       <p class="muted">${n}번 왔어요${n >= D.REGULAR_AT ? ' · ★ 단골' : ` · ${D.REGULAR_AT}번 오면 단골이 돼요`}</p>
       <p>· ${esc(c.lines[0])}</p><p>${n >= D.REGULAR_AT ? '· ' + esc(c.lines[1]) : `<span class="muted">· 단골이 되면 이야기가 하나 더 열려요 (${n}/${D.REGULAR_AT})</span>`}</p>
@@ -736,7 +781,10 @@
     const body = $('.sbody', el);
     const draw = () => {
       let h = '';
-      for (const p of D.PRODUCTS) {
+      // "광고 없이 보상 받기"는 광고를 한 번이라도 본 뒤에 맨 위로 (그 전엔 아래쪽)
+      const list = D.PRODUCTS.slice();
+      if ((s.stats.ads || 0) < 1) { const i = list.findIndex((p) => p.id === 'remove_ads'); list.push(list.splice(i, 1)[0]); list.push(list.splice(list.findIndex((p) => p.id === 'tip'), 1)[0]); }
+      for (const p of list) {
         const owned = p.type === 'once' && ownsProduct(s, p.id);
         const pic = productPic(p);
         const tryBtn = p.cosmetic && !owned ? `<button class="btn sm ghost" data-s="try" data-id="${p.cosmetic}">입어 보기</button>` : '';
