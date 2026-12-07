@@ -12,7 +12,12 @@
   };
   D.POS = { left: '왼쪽 굽기', counter: '주문대', right: '오른쪽 굽기' };
   // 주문대에서 주문 하나 받는 데 걸리는 시간(초)
-  D.ORDER_TIME = { cheese: 1.6, mochi: 1.8, kongi: [5.5, 3.0, 1.4, 1.1] }; // 콩이는 용기 단계별
+  D.ORDER_TIME = { cheese: 1.3, mochi: 1.5, kongi: [6.0, 3.2, 1.1, 0.8] }; // 콩이는 용기 단계별
+  // 콩이 응원: 용기 0·1단계 콩이는 손님 앞에서 얼어붙어요. 톡 누르면 바로 주문을 받고 저금통이 두 배로 차요
+  // (안 눌러도 천천히 받아요. 얼어 있는 동안 줄 선 손님은 기다려 줘요: 실패 없음)
+  D.CHEER = { piggyMul: 2, courage: 1 };
+  // 하트·신바람: 고양이를 쓰다듬으면 하트가 모이고, 가득 차면 잠깐 굽기 2배·손님 1.5배
+  D.FEVER = { need: 12, sec: 15, bake: 2, cust: 1.5 };
   D.COURAGE = { stage1: 25, stage2: 120, stage3: 2000, awayMin: 20 }; // 고비 장면: 결심한 뒤 20분 넘게 비웠다 돌아오면
 
   // ── 메뉴 ─────────────────────────────
@@ -26,18 +31,20 @@
 
   // ── 여러 번 올리는 업그레이드 ─────────────
   D.UPGRADES = {
-    mold: { name: '붕어빵 틀', icon: 'mold', max: 6, base: 1500, mul: 4.2, about: '한 번에 굽는 붕어빵이 늘어요' },
-    heat: { name: '불 세기', icon: 'flame', max: 25, base: 400, mul: 1.72, about: '더 빨리 구워져요' },
-    tray: { name: '큰 쟁반', icon: 'tray', max: 10, base: 600, mul: 2.1, about: '구워 둘 수 있는 붕어빵이 늘어요' },
-    sign: { name: '간판', icon: 'sign', max: 25, base: 800, mul: 1.78, about: '손님이 더 자주 와요' },
-    dough: { name: '반죽 비법', icon: 'whisk', max: 25, base: 1500, mul: 1.76, about: '붕어빵 값을 더 받아요' },
+    mold: { name: '붕어빵 틀', icon: 'mold', max: 6, base: 900, mul: 5.2, about: '한 번에 굽는 붕어빵이 늘어요' },
+    heat: { name: '불 세기', icon: 'flame', max: 25, base: 150, mul: 1.86, about: '더 빨리 구워져요' },
+    tray: { name: '큰 쟁반', icon: 'tray', max: 10, base: 400, mul: 2.4, about: '구워 둘 수 있는 붕어빵이 늘어요' },
+    sign: { name: '간판', icon: 'sign', max: 25, base: 300, mul: 1.88, about: '손님이 더 자주 와요' },
+    dough: { name: '반죽 비법', icon: 'whisk', max: 25, base: 600, mul: 1.84, about: '붕어빵 값을 더 받아요' },
   };
+  // 처음엔 손님이 넉넉해서 굽는 속도(불·틀)를 올리면 바로 수입이 늘어요. 굽는 게 빨라지면 간판(손님)이 필요해져요
   D.eff = {
     molds: (lv) => 2 + lv,
-    bakeTime: (lv) => Math.max(1.5, 7 * Math.pow(0.94, lv)),
+    bakeTime: (lv) => Math.max(1.5, 6 * Math.pow(0.92, lv)),
     trayCap: (lv) => 6 + 3 * lv,
-    custInterval: (lv) => 12 / (1 + 0.12 * lv),
-    priceMul: (lv) => 1 + 0.06 * lv,
+    custInterval: (lv) => 4.5 / (1 + 0.15 * lv),
+    priceMul: (lv) => 1 + 0.08 * lv,
+    buyMax: (lv) => 3 + Math.floor(lv / 6), // 간판이 커지면 한 번에 더 많이 사 가요
   };
   D.upCost = (id, lv) => Math.round(D.UPGRADES[id].base * Math.pow(D.UPGRADES[id].mul, lv) / 10) * 10;
 
@@ -340,6 +347,35 @@
     { id: 'earn', text: '오늘 {n} 벌기', n: [1, 1], stat: 'earned', money: true },
     { id: 'cat', text: '고양이 쓰다듬기 {n}번', n: [5, 10], stat: 'pets' },
   ];
+  // 가게 목표: 하나씩 차례대로, 지금 바로 할 수 있는 것만. r.min = 분당 수입 몇 분치, r.coupon = 손님 몰려오기 쿠폰
+  // go: 하러 가기 단추 (탭 이름), tip: 장면에서 손가락으로 알려 줄 곳
+  D.MISSIONS = [
+    { text: '붕어빵 틀을 톡톡 5번 누르기', stat: 'taps', n: 5, tip: 'molds', r: { min: 1 } },
+    { text: '불 세기를 2단계로 올리기', lv: 'heat', n: 2, go: 'shop', r: { min: 1 } },
+    { text: '붕어빵 30개 팔기', stat: 'sold', n: 30, r: { min: 1.5 } },
+    { text: '붕어빵 틀 하나 더 놓기', lv: 'mold', n: 1, go: 'shop', r: { min: 1.5 } },
+    { text: '고양이를 쓰다듬어 하트 가득 채우기', stat: 'fevers', n: 1, tip: 'cats', r: { coupon: 1 } },
+    { text: '간판을 3단계로 올리기', lv: 'sign', n: 3, go: 'shop', r: { min: 2 } },
+    { text: '콩이를 주문대에 세우기', counter: 1, r: { min: 2 } },
+    { text: '얼어붙은 콩이를 3번 응원하기', stat: 'cheers', n: 3, tip: 'kongi', r: { min: 2 } },
+    { text: '반죽 비법을 3단계로 올리기', lv: 'dough', n: 3, go: 'shop', r: { min: 2 } },
+    { text: '슈크림 붕어빵 메뉴 열기', menu: 'cream', go: 'menu', r: { min: 3 } },
+    { text: '고양이에게 옷 한 벌 사 주기', outfit: 1, go: 'cats', r: { coupon: 1 } },
+    { text: '콩이 발판 들여놓기', decor: 'step', go: 'decor', r: { min: 3 } },
+    { text: '붕어빵 틀을 4개로 늘리기', lv: 'mold', n: 2, go: 'shop', r: { min: 3 } },
+    { text: '분당 5만 원 벌기', rate: 50000, go: 'shop', r: { min: 3 } },
+    { text: '손님 300명 받기', stat: 'served', n: 300, r: { min: 4 } },
+    { text: '신바람 타임 5번 열기', stat: 'fevers', n: 5, tip: 'cats', r: { coupon: 1 } },
+    { text: '고구마 붕어빵 메뉴 열기', menu: 'goguma', go: 'menu', r: { min: 4 } },
+    { text: '모찌 방석 들여놓기', decor: 'cushion', go: 'decor', r: { min: 4 } },
+    { text: '고양이 옷 3벌 모으기', outfit: 3, go: 'cats', r: { coupon: 2 } },
+    { text: '불 세기를 12단계로 올리기', lv: 'heat', n: 12, go: 'shop', r: { min: 5 } },
+    { text: '분당 30만 원 벌기', rate: 300000, go: 'shop', r: { min: 5 } },
+    { text: '초코 붕어빵 메뉴 열기', menu: 'choco', go: 'menu', r: { min: 5 } },
+    { text: '손님 2,000명 받기', stat: 'served', n: 2000, r: { coupon: 2 } },
+    { text: '고양이 옷 6벌 모으기', outfit: 6, go: 'cats', r: { coupon: 3 } },
+    { text: '피자 붕어빵 메뉴 열기', menu: 'pizza', go: 'menu', r: { min: 6 } },
+  ];
   // 7일 출석 선물
   D.ATTEND = [
     { day: 1, type: 'money', min: 10, text: '10분치 장사 수입' },
@@ -354,6 +390,13 @@
   // ── 꾸밈 아이템 (능력치 없음, 모양만) ─────────
   D.COSMETICS = {
     bell: { name: '콩이 방울 목걸이', cat: 'kongi', how: '7일 출석 선물' },
+    // 가게 돈으로 사는 옷 (cost)
+    ribbon: { name: '콩이 분홍 리본', cat: 'kongi', cost: 3000 },
+    beanie: { name: '콩이 털모자', cat: 'kongi', cost: 150000 },
+    flower: { name: '모찌 꽃핀', cat: 'mochi', cost: 8000 },
+    nightcap: { name: '모찌 잠옷 모자', cat: 'mochi', cost: 400000 },
+    bandana: { name: '치즈 반다나', cat: 'cheese', cost: 20000 },
+    glasses: { name: '치즈 동그란 안경', cat: 'cheese', cost: 900000 },
     scarf: { name: '콩이 빨간 목도리', cat: 'kongi', how: '상점', product: 'outfit_kongi' },
     beret: { name: '모찌 베레모', cat: 'mochi', how: '상점', product: 'outfit_mochi' },
     chefhat: { name: '치즈 요리사 모자', cat: 'cheese', how: '상점', product: 'outfit_cheese' },

@@ -20,7 +20,9 @@
       cos: { owned: [], equip: { kongi: null, mochi: null, cheese: null, theme: null, sign: null } },
       iap: { adFree: false, supporter: false, tips: 0 },
       rush: { until: 0, cdUntil: 0, coupons: 0 },
-      stats: { served: 0, taps: 0, buys: 0, kongiMeets: 0, earned: 0, pets: 0, lost: 0 },
+      fever: { heart: 0, until: 0 },
+      mission: { i: 0 },
+      stats: { served: 0, taps: 0, buys: 0, kongiMeets: 0, earned: 0, pets: 0, lost: 0, sold: 0, cheers: 0, fevers: 0 },
       daily: { day: '', quests: [], bonusClaimed: false },
       attend: { last: '', count: 0, pending: 0 },
       settings: { music: true, sfx: true },
@@ -40,6 +42,8 @@
     if (G.has(s, 'awning')) custMul *= 1.2;
     const rushing = s.rush.until > now;
     if (rushing) custMul *= D.RUSH.mul;
+    const fever = !!(s.fever && s.fever.until > now);
+    if (fever) custMul *= D.FEVER.cust;
     let priceMul = e.priceMul(s.lv.dough) * (1 + D.GIFT_BONUS * s.gifts.length);
     if (G.has(s, 'radio')) priceMul *= 1.1;
     if (s.courage.stage >= 3) priceMul *= 1.05;
@@ -48,7 +52,7 @@
     menus.forEach((m, i) => { wSum += i + 1; pSum += m.price * (i + 1); });
     return {
       molds: e.molds(s.lv.mold), bakeTime: e.bakeTime(s.lv.heat), trayCap: e.trayCap(s.lv.tray),
-      custInterval: e.custInterval(s.lv.sign) / custMul, custMul, rushing,
+      custInterval: e.custInterval(s.lv.sign) / custMul, custMul, rushing, fever, bakeMul: fever ? D.FEVER.bake : 1,
       priceMul, avgPrice: (pSum / wSum) * priceMul,
       patience: 16 * (G.has(s, 'stove') ? 2 : 1),
       offlineEff: D.OFFLINE.eff + (G.has(s, 'stove') ? 0.1 : 0),
@@ -71,14 +75,15 @@
     const sides = { left: Math.ceil(d.molds / 2), right: Math.floor(d.molds / 2) };
     const mochiAwake = G.has(s, 'cushion') ? 40 / 50 : 20 / 30;
     const bakeOf = (cat) => (cat === 'mochi' ? D.CATS.mochi.bake * mochiAwake : D.CATS[cat].bake);
-    const prod = (sides.left * bakeOf(s.pos.left) + sides.right * bakeOf(s.pos.right)) * (60 / d.bakeTime);
-    const buyAvg = 2.1;
+    const prod = (sides.left * bakeOf(s.pos.left) + sides.right * bakeOf(s.pos.right)) * (60 / d.bakeTime) * d.bakeMul;
+    const buyAvg = (1 + D.eff.buyMax(s.lv.sign)) / 2 + 0.1;
     const demand = (60 / d.custInterval) * buyAvg;
     let ot = G.orderTime(s, s.pos.counter);
     if (s.pos.counter === 'mochi') ot *= 30 / 20 * (G.has(s, 'cushion') ? 50 / 40 / 1.5 : 1);
-    const counterCap = (60 / (ot + 0.8)) * buyAvg;
+    const counterCap = (60 / (ot + 0.5)) * buyAvg;
     const eat = s.pos && !G.has(s, 'plate') ? 60 / D.CATS.cheese.eatEvery : 0;
     const sold = Math.max(0, Math.min(demand, prod - eat, counterCap));
+    G.lastLimit = counterCap <= Math.min(demand, prod - eat) ? 'counter' : demand <= prod - eat ? 'demand' : 'prod';
     return sold * d.avgPrice;
   };
 
@@ -112,7 +117,7 @@
       const pool = D.CUSTOMERS.filter((c) => !(c.night && !G.env.night));
       type = NG.pickWeighted(pool, (c) => c.w);
     }
-    const [a, b] = type.buy || [1, 3];
+    const [a, b] = type.buy || [1, D.eff.buyMax(s.lv.sign)];
     let want = NG.randi(a, b);
     const regular = type.id !== 'haru' && s.dex[type.id] >= D.REGULAR_AT;
     const menus = D.MENUS.filter((m) => s.menus.includes(m.id));
@@ -159,7 +164,7 @@
     rt.molds.forEach((m, i) => {
       if (m.flash > 0) m.flash -= dt;
       const side = i % 2 === 0 ? 'left' : 'right';
-      const sp = G.catBake(s, rt, s.pos[side]) / d.bakeTime;
+      const sp = (G.catBake(s, rt, s.pos[side]) / d.bakeTime) * d.bakeMul;
       if (m.p < 1) m.p = Math.min(1, m.p + dt * sp);
       if (m.p >= 1 && s.tray < d.trayCap) { s.tray++; m.p = 0; m.flash = 0.25; ev(rt, 'bake', { i }); }
     });
@@ -179,7 +184,8 @@
       const tx = G.SLOT_X[Math.min(c.slot, G.SLOT_X.length - 1)] + (c.slot >= G.SLOT_X.length ? (c.slot - G.SLOT_X.length + 1) * 14 : 0);
       if (Math.abs(c.x - tx) > 0.5) { c.x += Math.sign(tx - c.x) * Math.min(Math.abs(tx - c.x), 40 * dt); c.moving = true; }
       else c.moving = false;
-      if (!c.haru || c.state !== 'story') {
+      // 콩이가 얼어 있는 동안엔 줄 선 손님이 기다려 줘요 (콩이 때문에 손님을 잃지 않게)
+      if ((!c.haru || c.state !== 'story') && !rt.counter.shy) {
         c.patience -= dt;
         if (c.patience <= 0 && !c.haru) {
           // 받은 만큼만 내고 가요 (실패해서 잃는 건 없어요)
@@ -199,10 +205,14 @@
       if (cc === 'kongi' && !front.met) {
         front.met = true;
         G.addMeet(s, rt);
-        // 손님 앞에선 숨지 않고 얼굴이 빨개져요 (숨는 건 하루가 올 때만)
+        // 손님 앞에선 숨지 않고 얼굴이 빨개져 얼어붙어요 (숨는 건 하루가 올 때만). 톡 누르면 응원 → 바로 주문
         if (front.haru) { km.mood = 'hide'; km.moodT = 3; }
-        else if (s.courage.stage === 0) { km.mood = 'fluster'; km.moodT = 2.8; }
-        else if (s.courage.stage === 1) { km.mood = 'shy'; km.moodT = 1.6; }
+        else if (s.courage.stage <= 1) {
+          ctr.shy = true;
+          km.mood = s.courage.stage === 0 ? 'fluster' : 'shy'; km.moodT = ctr.t;
+          front.patience = Math.max(front.patience, ctr.t + 6);
+          ev(rt, 'freeze');
+        }
         if (!front.haru) ev(rt, 'kongiHello', { stage: s.courage.stage });
       }
       if (front.haru && !rt.quiet) { front.state = 'story'; ctr.phase = 'story'; ev(rt, 'haruFront', { id: front.id }); }
@@ -210,7 +220,7 @@
     if (ctr.cust && ctr.phase === 'order') {
       const sleeping = cc === 'mochi' && rt.cats.mochi.asleep;
       if (!sleeping) ctr.t -= dt;
-      if (ctr.t <= 0) { ctr.phase = 'serve'; ev(rt, 'order', { id: ctr.cust.id }); }
+      if (ctr.t <= 0) { ctr.phase = 'serve'; ctr.shy = false; ev(rt, 'order', { id: ctr.cust.id }); }
     }
     if (ctr.cust && ctr.phase === 'serve') {
       const c = ctr.cust;
@@ -219,6 +229,7 @@
       if (c.got >= c.want) { pay(s, rt, c, d); ctr.cust = null; ctr.phase = 'idle'; }
     }
     if (ctr.cust && ctr.cust.state === 'sad') { ctr.cust = null; ctr.phase = 'idle'; }
+    if (!ctr.cust || ctr.phase !== 'order' || s.pos.counter !== 'kongi') ctr.shy = false;
 
     // 치즈 수첩·생각 풍선 (화면에서만)
     if (!rt.quiet) {
@@ -256,12 +267,13 @@
     const menu = D.MENUS.find((m) => m.id === c.menu) || D.MENUS[0];
     const n = c.got;
     const earned = Math.round(menu.price * d.priceMul * n);
-    s.money += earned; s.totalEarned += earned; s.stats.earned += earned; s.stats.served++;
+    s.money += earned; s.totalEarned += earned; s.stats.earned += earned; s.stats.served++; s.stats.sold += n;
     c.state = 'leave';
     let pig = 0;
     if (s.pos.counter === 'kongi') {
       const base = D.PIGGY.base[s.courage.stage];
       pig = base * d.piggyMul;
+      if (c.cheered) pig *= D.CHEER.piggyMul;
       if (c.regular && s.courage.stage >= 2) pig += D.PIGGY.regular;
       pig = Math.round(pig);
       if (!s.story.bikeBought) s.piggy = Math.min(D.BIKE_COST, s.piggy + pig); else pig = 0;
@@ -367,7 +379,7 @@
     const other = Object.keys(s.pos).find((p) => s.pos[p] === cat);
     if (!other || other === pos) return;
     s.pos[other] = s.pos[pos]; s.pos[pos] = cat;
-    if (rt) { rt.counter.cust = null; rt.counter.phase = 'idle'; }
+    if (rt) { rt.counter.cust = null; rt.counter.phase = 'idle'; rt.counter.shy = false; }
   };
   G.tapMold = function (s, rt, i) {
     const m = rt.molds[i]; if (!m) return;
@@ -378,6 +390,7 @@
   G.PET_CD = 12; // 같은 고양이는 12초에 한 번만 효과
   G.petCat = function (s, rt, cat) {
     s.stats.pets++;
+    G.addHeart(s, rt, 1);
     if (cat === 'mochi' && rt.cats.mochi.asleep && s.secrets.mochi === 0) {
       s.secrets.mochiTaps++;
       if (s.secrets.mochiTaps >= 3) { s.secrets.mochi = 1; ev(rt, 'secret', { key: 'mochi', part: 1 }); }
@@ -390,6 +403,62 @@
     if (cat === 'cheese' && !G.has(s, 'plate')) { rt.cats.cheese.eatT = Math.min(rt.cats.cheese.eatT + 25, 120); return { text: '치즈가 꾹 참아요', good: 1 }; }
     if (cat === 'kongi' && s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) { G.addMeet(s, rt, 0.5); return { text: '용기가 조금 생겼어요', good: 1 }; }
     return { text: '골골…' };
+  };
+  // 얼어붙은 콩이 응원하기: 바로 주문을 받고, 저금통 두 배, 용기 조금 더
+  G.canCheer = (s, rt) => !!(rt.counter.shy && rt.counter.cust && rt.counter.phase === 'order');
+  G.cheer = function (s, rt) {
+    if (!G.canCheer(s, rt)) return false;
+    const ctr = rt.counter;
+    ctr.t = Math.min(ctr.t, 0.25); ctr.shy = false; ctr.cust.cheered = true;
+    rt.cats.kongi.mood = 'up'; rt.cats.kongi.moodT = 1.4;
+    s.stats.cheers++;
+    if (s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) G.addMeet(s, rt, D.CHEER.courage);
+    G.addHeart(s, rt, 1);
+    ev(rt, 'cheer');
+    return true;
+  };
+  // 하트: 가득 차면 신바람 타임
+  G.addHeart = function (s, rt, n) {
+    const f = s.fever;
+    if (f.until > NG.now()) return;
+    f.heart = Math.min(D.FEVER.need, f.heart + n);
+    if (f.heart >= D.FEVER.need) { f.heart = 0; f.until = NG.now() + D.FEVER.sec * 1000; s.stats.fevers++; if (rt) ev(rt, 'fever'); }
+  };
+
+  // ── 가게 목표 (차례대로 하나씩) ─────────────────
+  G.mission = function (s) {
+    const m = D.MISSIONS[s.mission.i];
+    if (!m) return null;
+    let prog = 0, need = 1;
+    if (m.stat) { prog = s.stats[m.stat] || 0; need = m.n; }
+    else if (m.lv) { prog = s.lv[m.lv]; need = m.n; }
+    else if (m.menu) prog = s.menus.includes(m.menu) ? 1 : 0;
+    else if (m.decor) prog = G.has(s, m.decor) ? 1 : 0;
+    else if (m.counter) prog = s.pos.counter === 'kongi' ? 1 : 0;
+    else if (m.outfit) { prog = s.cos.owned.filter((id) => D.COSMETICS[id] && D.COSMETICS[id].cat).length; need = m.outfit; }
+    else if (m.rate) { prog = Math.floor(G.incomePerMin(s)); need = m.rate; }
+    prog = Math.min(prog, need);
+    return { m, prog, need, done: prog >= need, reward: G.missionReward(s, m), no: s.mission.i + 1 };
+  };
+  G.missionReward = function (s, m) {
+    if (m.r.coupon) return { coupon: m.r.coupon };
+    return { money: Math.max(300, Math.round((Math.max(9000, G.incomePerMin(s)) * m.r.min) / 100) * 100) };
+  };
+  G.claimMission = function (s) {
+    const info = G.mission(s);
+    if (!info || !info.done) return null;
+    const r = info.reward;
+    if (r.money) { s.money += r.money; s.totalEarned += r.money; }
+    if (r.coupon) s.rush.coupons += r.coupon;
+    s.mission.i++;
+    return r;
+  };
+  // 가게 돈으로 사는 고양이 옷 (능력치 없음)
+  G.buyCos = function (s, id) {
+    const c = D.COSMETICS[id];
+    if (!c || !c.cost || s.cos.owned.includes(id) || s.money < c.cost) return false;
+    s.money -= c.cost; s.cos.owned.push(id); s.cos.equip[c.cat] = id; s.stats.buys++;
+    return true;
   };
   G.tapNotebook = function (s, rt) {
     if (!rt.notebook) return;
@@ -413,11 +482,11 @@
     const simSec = capped * d.offlineEff;
     const before = { money: s.money, piggy: s.piggy, served: s.stats.served, meets: s.courage.meets, gifts: s.gifts.length, dex: Object.assign({}, s.dex), lost: s.stats.lost };
     const rt = G.newRuntime(s); rt.quiet = true;
-    const saveRush = s.rush.until; // 비운 동안엔 몰려오기 효과를 쓰지 않아요
-    s.rush.until = 0;
+    const saveRush = s.rush.until, saveFever = s.fever.until; // 비운 동안엔 몰려오기·신바람 효과를 쓰지 않아요
+    s.rush.until = 0; s.fever.until = 0;
     const dt = 0.5;
     for (let t = 0; t < simSec; t += dt) G.step(s, rt, dt);
-    s.rush.until = saveRush;
+    s.rush.until = saveRush; s.fever.until = saveFever;
     const who = {};
     for (const k in s.dex) if (s.dex[k] > before.dex[k]) who[k] = s.dex[k] - before.dex[k];
     return {

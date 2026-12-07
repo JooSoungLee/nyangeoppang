@@ -144,6 +144,9 @@
       else if (e.type === 'secret') { AU.fx('secret'); s.tut.newSecret = true; UI.toast(`비밀을 찾았어요! 「${D.SECRETS[e.key].title}」 (${e.part}/3)`, 'secret'); }
       else if (e.type === 'notebook') { AU.fx('ui'); }
       else if (e.type === 'haruFront') { pending = { kind: 'visit' }; AU.fx('haru'); }
+      else if (e.type === 'cheer') { AU.fx('stage'); if (UI.hintAt === 'kongi') { UI.hint(null); s.tut.cheerDone = true; } }
+      else if (e.type === 'fever') { AU.fx('rush'); if (!s.tut.feverTip) { s.tut.feverTip = true; UI.toast(`신바람 타임! ${D.FEVER.sec}초 동안 붕어빵이 두 배로 빨리 구워져요`, 'heart'); } if (UI.hintAt === 'cats') UI.hint(null); }
+      else if (e.type === 'freeze') { if (!s.tut.cheerDone && !UI.hintFor && !ST.playing) UI.hint('kongi', '콩이가 얼어붙었어요! 콩이를 톡 눌러 응원해 주세요'); }
       else if (e.type === 'full' ) { /* 없음 */ }
     }
     rt.events.length = 0;
@@ -258,7 +261,12 @@
       if (!running || ST.playing) return;
       AU.unlock();
       const s = game.s, rt = game.rt;
-      const h = S.hit(s, rt, S.toLogical(e.clientX, e.clientY));
+      const pt = S.toLogical(e.clientX, e.clientY);
+      // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원
+      if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
+        G.cheer(s, rt); AU.fx('meow'); return;
+      }
+      const h = S.hit(s, rt, pt);
       if (!h) return;
       if (h.kind === 'mold') {
         G.tapMold(s, rt, h.i); AU.fx('tap');
@@ -287,6 +295,11 @@
     if (!s.tut.buyDone && s.stats.buys > 0) { s.tut.buyDone = true; if (UI.hintFor) UI.hint(null); }
     if (!s.tut.fullTip && S.caseFull && s.story.visit >= 2) { s.tut.fullTip = true; UI.toast('진열장이 꽉 찼어요. 진열장을 늘리거나 간판을 올려 손님을 더 불러 보세요.', 'tray'); }
     if (!s.tut.bookTip && Object.keys(s.letters).length) { s.tut.bookTip = true; }
+    // 가게 목표가 쓰다듬기일 때: 고양이 아래 손가락 (세 번 쓰다듬으면 사라져요)
+    const mi = G.mission(s);
+    if (mi && !mi.done && mi.m.tip === 'cats' && !s.tut.petTip && !UI.hintFor && s.tut.buyDone) { s.tut.petTip = s.stats.pets + 3; UI.hint('cats', '고양이를 톡톡 쓰다듬으면 하트가 모여요'); }
+    if (UI.hintAt === 'cats' && s.tut.petTip && s.stats.pets >= s.tut.petTip) UI.hint(null);
+    if (UI.hintAt === 'kongi' && !G.canCheer(s, game.rt)) UI.hint(null);
   }
 
   // ── 앱을 껐다 켤 때 ─────────────────────────

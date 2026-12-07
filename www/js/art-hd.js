@@ -218,6 +218,67 @@
   }
   function drawCos(B, P, cos, O) {
     if (!cos) return;
+    if (cos === 'ribbon') { // 오른쪽 귀 옆 분홍 리본
+      const K = [21.4, O + 3.7];
+      const Lp = [K[0], K[1], 18.2, O + 1.5, 18.4, O + 5.3], Rp = [K[0], K[1], 24.7, O + 1.2, 24.9, O + 5.0];
+      layer(B, (u, v) => inRoundTri(u, v, Lp, 0.6) || inRoundTri(u, v, Rp, 0.6), (u, v) => {
+        if (Math.hypot(u - (u < K[0] ? 19.2 : 23.6), v - (O + 2.2)) < 0.55) return '#fcd3de';
+        return v > K[1] + 0.7 ? '#e46d8d' : '#f591ad';
+      }, INK, 0.4);
+      layer(B, (u, v) => inEll(u, v, K[0], K[1] + 0.1, 1.05, 1.15), (u, v) => (v > K[1] + 0.4 ? '#d95a7c' : '#ee7f9d'), INK, 0.35);
+    }
+    if (cos === 'beanie') { // 귀 사이에 얹은 털모자 + 방울
+      const cy = O + 5.4;
+      layer(B, (u, v) => (inEll(u, v, 16, cy, 8.1, 5.6) && v < O + 7.2) || Math.hypot(u - 16, v - (O - 0.9)) < 1.9, (u, v, x) => {
+        if (Math.hypot(u - 16, v - (O - 0.9)) < 1.9) return Math.hypot(u - 15.4, v - (O - 1.5)) < 0.7 ? '#ffffff' : v > O - 0.4 ? '#eadcc4' : '#fff6e6';
+        if (v > O + 5.0) return ((x >> 2) % 3 === 0) ? '#c9832c' : '#e0a040';
+        if (Math.abs(v - (O + 2.6)) < 0.45) return '#d9504a';
+        return u > 20.5 ? '#e5ae4c' : '#f4c35e';
+      }, INK, 0.45);
+    }
+    if (cos === 'flower') { // 왼쪽 귀 옆 파란 꽃핀 (모찌 앞발 색)
+      const fx = 10.4, fy = O + 3.7;
+      const petal = (u, v) => { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; if (Math.hypot(u - (fx + Math.cos(a) * 1.45), v - (fy + Math.sin(a) * 1.45)) < 1.25) return true; } return false; };
+      layer(B, (u, v) => petal(u, v) || Math.hypot(u - fx, v - fy) < 1, (u, v) => {
+        const d = Math.hypot(u - fx, v - fy);
+        if (d < 0.75) return d < 0.3 ? '#fff8d0' : '#f6c94c';
+        return v > fy + 0.6 ? '#7aa6e0' : '#9cc4f2';
+      }, INK, 0.38);
+    }
+    if (cos === 'nightcap') { // 오른쪽으로 축 늘어진 잠옷 모자
+      const spine = [];
+      for (let i = 0; i <= 40; i++) { const t = i / 40; const ax = 16, ay = O + 4.2, bx = 16.8, by = O - 4.2, cx = 25.0, cy = O - 0.6; spine.push([(1 - t) * (1 - t) * ax + 2 * (1 - t) * t * bx + t * t * cx, (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * by + t * t * cy, 7.2 * (1 - t) + 0.5 * t]); }
+      const trimTop = (u) => O + 3.6 + 0.028 * (u - 16) ** 2;
+      const inCap = (u, v) => v < trimTop(u) + 0.6 && spine.some(([x, y, w]) => Math.hypot(u - x, v - y) < w);
+      layer(B, inCap, (u, v) => {
+        if ((Math.round(u * 0.9) + Math.round(v * 0.9)) % 4 === 0 && Math.hypot(u - Math.round(u * 0.9) / 0.9, v - Math.round(v * 0.9) / 0.9) < 0.3) return '#eef3ff';
+        return u > 19.5 && v > O ? '#6f8fcf' : '#86a6e2';
+      }, INK, 0.45);
+      layer(B, (u, v) => Math.abs(u - 16) < 7.9 && v >= trimTop(u) && v <= trimTop(u) + 1.5, (u, v) => (v > trimTop(u) + 0.9 ? '#e6e0d6' : '#ffffff'), INK, 0.4);
+      layer(B, (u, v) => Math.hypot(u - 25.4, v - (O + 0.1)) < 1.45, (u, v) => (Math.hypot(u - 25.0, v - (O - 0.3)) < 0.5 ? '#ffffff' : v > O + 0.5 ? '#e6e0d6' : '#fbf8f2'), INK, 0.38);
+    }
+    if (cos === 'bandana') { // 목에 두른 빨간 물방울 반다나
+      layer(B, (u, v) => {
+        const top = O + 18.5 + 0.012 * (u - 16) ** 2;
+        return (Math.abs(u - 16) < 9.2 && v >= top && v <= top + 1.5) || inRoundTri(u, v, [12.4, O + 19.4, 19.6, O + 19.4, 16, O + 22.0], 0.4);
+      }, (u, v) => {
+        const gx = Math.round(u / 1.8) * 1.8, gy = Math.round((v - (Math.round(u / 1.8) % 2 ? 0.9 : 0)) / 1.8) * 1.8 + (Math.round(u / 1.8) % 2 ? 0.9 : 0);
+        if (Math.hypot(u - gx, v - gy) < 0.36) return '#fbe9df';
+        return u > 20 ? '#c4423c' : '#de5248';
+      }, INK, 0.4);
+    }
+    if (cos === 'glasses') { // 동그란 갈색 안경
+      const EY = O + 12.3;
+      paint(B, (u, v) => {
+        for (const ex of [11.3, 20.7]) {
+          const d = Math.hypot(u - ex, v - EY);
+          if (Math.abs(d - 2.5) < 0.3) return '#6a4028';
+          if (d < 2.2 && segD(u, v, ex - 1.5, EY - 0.4, ex - 0.4, EY - 1.5) < 0.2) return '#ffffff';
+        }
+        if (segD(u, v, 13.8, EY - 0.3, 18.2, EY - 0.3) < 0.22 && v < EY - 0.1 + 0.05 * Math.abs(u - 16)) return '#6a4028';
+        if (segD(u, v, 8.8, EY - 0.5, 3.6, EY - 1.1) < 0.2 || segD(u, v, 23.2, EY - 0.5, 28.4, EY - 1.1) < 0.2) return '#6a4028';
+      }, [3, EY - 3.2, 29, EY + 3.2]);
+    }
     if (cos === 'bell') {
       layer(B, (u, v) => { const top = O + 19.3 + 0.014 * (u - 16) ** 2; return Math.abs(u - 16) < 7.8 && v >= top && v <= top + 1.0; },
         (u, v) => (v < O + 19.55 + 0.014 * (u - 16) ** 2 ? '#ec6a5a' : '#d9504a'), INK, 0.35);
