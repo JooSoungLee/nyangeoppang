@@ -342,22 +342,30 @@
       const hp = $('#bHeart'); hp.classList.remove('bump'); void hp.offsetWidth; hp.classList.add('bump');
     };
   };
+  // 콩이 용기 막대를 누르면: 용기가 뭔지, 다음 단계에서 콩이가 어떻게 달라지는지
   UI.heartInfo = function () {
-    const s = st();
-    UI.modal(`<h2>${ic('heart')} 하트 · 신바람 타임</h2>
-      <p>고양이를 <b>톡톡 쓰다듬으면</b> 하트가 하나씩 모여요. 얼어붙은 콩이를 응원해도 모여요.</p>
-      <p>하트 ${D.FEVER.need}개가 가득 차면 <b>신바람 타임</b>! ${D.FEVER.sec}초 동안 붕어빵이 두 배로 빨리 구워지고 손님도 더 와요.</p>
-      <p class="muted">지금 하트 ${s.fever.heart} / ${D.FEVER.need} · 지금까지 신바람 ${s.stats.fevers}번</p>`);
+    const s = st(), c = s.courage, pg = G.courageProg(s);
+    const how = c.stage === 0 ? `손님 앞에서 <b>얼어붙은 콩이를 톡</b> 응원해 주세요. 응원 ${D.COURAGE.cheers1}번이면 1단계가 돼요. (안 눌러도 손님을 ${D.COURAGE.stage1}명 만나면 돼요)`
+      : c.stage === 1 ? (c.ready ? '콩이가 무언가 결심했어요. 모찌가 오면 그날이 와요.' : `콩이는 이제 손님 두 명 중 한 명 앞에서만 얼어요. 얼었을 때 응원 ${D.COURAGE.cheers2}번이면 콩이가 결심해요.`)
+      : c.stage === 2 ? `이제 얼지 않고 혼자 주문을 받아요. 손님을 더 만나면 씩씩한 가게 얼굴이 돼요.` : '콩이가 다 컸어요!';
+    UI.modal(`<h2>콩이의 용기</h2>
+      <div class="dx-big"><img src="${A.catIcon('kongi')}" alt=""></div>
+      <p>콩이는 손님 앞에만 서면 얼굴이 빨개져서 얼어붙어요. 응원해 주면 조금씩 용기가 생겨요.</p>
+      <p>${how}</p>
+      <p class="muted">지금 용기 ${c.stage}단계 · ${STAGE_TEXT[c.stage]}${pg && !c.ready ? ` · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}` : ''}</p>
+      ${s.pos.counter !== 'kongi' ? '<button class="btn wide hot" data-close data-act-g="go">콩이를 주문대로</button>' : ''}`, { onAct: (a) => a === 'go' && UI.act('kongiCounter') });
   };
 
   // ── 몰려오기 단추 ─────────────────────────────
   function renderBoost() {
     const s = st(), now = NG.now();
-    // 하트 (신바람)
-    const hp = $('#bHeart'), fv = s.fever.until > now;
-    hp.classList.toggle('on', fv);
-    $('.h-txt', hp).textContent = fv ? `신바람! ${fmtClock((s.fever.until - now) / 1000)}` : `하트 ${s.fever.heart}/${D.FEVER.need}`;
-    $('.hbar i', hp).style.width = (fv ? ((s.fever.until - now) / (D.FEVER.sec * 1000)) * 100 : (s.fever.heart / D.FEVER.need) * 100).toFixed(0) + '%';
+    // 콩이 용기 (예전 하트 자리): 지금 단계와 다음 단계까지 얼마나 찼는지
+    const hp = $('#bHeart'), c = s.courage, pg = G.courageProg(s);
+    if (!hp._ic) { hp._ic = 1; const im = $('img', hp); im.src = A.catIcon('kongi'); }
+    hp.classList.toggle('on', !!c.ready);
+    const ht = !pg ? `콩이 용기 ${c.stage} · 다 컸어요!` : c.ready ? `콩이 용기 ${c.stage} · 결심했어요…` : `콩이 용기 ${c.stage} · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}`;
+    $('.h-txt', hp).textContent = ht;
+    $('.hbar i', hp).style.width = (!pg || c.ready ? 100 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1) * 100).toFixed(0) + '%';
     const b = $('#bRush');
     const on = s.rush.until > now, cd = s.rush.cdUntil > now;
     let t, sub = '';

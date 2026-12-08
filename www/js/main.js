@@ -168,7 +168,11 @@
       else if (e.type === 'sad') AU.fx('sad');
       else if (e.type === 'gift') AU.fx('gift'); // 토스트는 목표 달성·이야기·용기 단계만 (기념품은 도감에서)
       else if (e.type === 'letter') { AU.fx('letter'); UI.toast('편지가 왔어요! 이야기책에서 읽어 보세요.', 'letter'); }
-      else if (e.type === 'stage') { AU.fx('stage'); UI.toast(e.stage === 1 ? `콩이 용기 1단계! 이제 주문을 더 빨리 받고, 콩이 손님은 붕어빵 값을 ${D.KONGI_TIP[1]}배 내요` : `콩이 용기 3단계! 주문을 제일 빨리 받고, 콩이 손님은 ${D.KONGI_TIP[3]}배 · 붕어빵 값 +5%`, 'star'); }
+      else if (e.type === 'stage') {
+        AU.fx('stage');
+        if (e.stage === 1) pending = pending || { kind: 'courage1' }; // 콩이가 처음으로 "어서 오세요"를 끝까지 말하는 장면
+        else UI.toast(`콩이 용기 3단계! 주문을 제일 빨리 받고, 콩이 손님은 ${D.KONGI_TIP[3]}배 · 붕어빵 값 +5%`, 'star');
+      }
       else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5, 3); }
       else if (e.type === 'secret') { AU.fx('secret'); s.tut.newSecret = true; UI.toast(`비밀을 찾았어요! 「${D.SECRETS[e.key].title}」 (${e.part}/3)`, 'secret'); }
       else if (e.type === 'notebook') { AU.fx('ui'); }
@@ -193,6 +197,13 @@
     if (p.kind === 'visit') playVisit();
     if (p.kind === 'haruCome') playHaruCome();
     if (p.kind === 'crisis') crisis();
+    if (p.kind === 'courage1') courage1();
+  }
+  async function courage1() {
+    const s = game.s;
+    await ST.play(D.COURAGE1_SCENE, { title: '콩이 용기 1단계' });
+    UI.toast(`콩이 용기 1단계! 콩이 손님은 붕어빵 값을 ${D.KONGI_TIP[1]}배 내요`, 'star');
+    UI.dirty = true; game.save();
   }
   // 하루가 골목 끝에서 다가와요: 숨기 / 자리 바꾸기 / 고개 내밀기
   async function playHaruCome() {
@@ -241,7 +252,7 @@
           const ok = a.menu === ord.menu && Number(id) === ord.n;
           const money = G.haruServe(s, rt, ok); served = true; AU.fx(ok ? 'stage' : 'coin');
           return ok
-            ? [{ who: 'haru', text: '와, 딱 맞아요! 고마워요!' }, { who: 'narr', text: `하루가 활짝 웃었어요. (하트 +${D.HARU_ORDER.hearts} · +${NG.fmt(money)})` }]
+            ? [{ who: 'haru', text: '와, 딱 맞아요! 고마워요!' }, { who: 'narr', text: `하루가 활짝 웃었어요. (+${NG.fmt(money)})` }]
             : [{ who: 'haru', text: '어? 이것도 맛있겠다! 고마워요!' }, { who: 'narr', text: `하루는 웃으며 받아 갔어요. (+${NG.fmt(money)}) 하루가 좋아하는 건 ${mn} ${KN[ord.n]} 개예요.` }];
         },
       });

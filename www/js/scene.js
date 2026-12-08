@@ -200,7 +200,7 @@
       let off = 0, dx = 0;
       if (id === 'kongi') {
         off = q4(S.fx.kongiOff) - (G.has(s, 'step') && kMood === 'normal' ? 1 : 0);
-        if (kMood === 'hide' || kMood === 'fluster') dx = Math.sin(t * 38) > 0 ? 0.25 : -0.25; // 덜덜 떨어요
+        if (kMood === 'hide' || kMood === 'fluster' || kMood === 'shy') dx = Math.sin(t * 38) > 0 ? 0.25 : -0.25; // 덜덜 떨어요
         // 얼굴이 빨개지면 머리에서 김이 폴폴
         if (kMood === 'fluster' && Math.random() < dt * 6) S.parts.push({ kind: 'puff', x: C.catX[pos] + 8 + Math.random() * 15, y: C.catY - 3 + off, vx: NG.rand(-3, 3), vy: -9, t: 0, life: 0.9 });
       }
@@ -212,6 +212,8 @@
       const y = C.catY - A.CAT_TOP - LIFT + off;
       const hgt = C.counterY - y;
       if (hgt > 0) A.putPart(L, img, 0, 0, 32, hgt, C.catX[pos] + dx, y);
+      // 얼어붙은 콩이: 몸 둘레에 얼음 조각이 반짝여요 (응원할 때라는 걸 한눈에)
+      if (id === 'kongi' && pos === 'counter' && rt.counter.shy && !S.panel && !S.stage) drawFrost(L, C.catX[pos], y, hgt, t);
       // 굽는 앞발 (혼자일 땐 주문대에서도 구워요. 얼어붙으면 앞발도 멈춰요)
       if ((pos !== 'counter' || solo) && !(id === 'mochi' && asleep)) {
         const sp = id === 'mochi' ? 5 : id === 'kongi' ? 2.5 : 3.5;
@@ -431,6 +433,23 @@
     }
     S.paws = S.paws.filter((pw) => pw.t < pw.life);
   }
+  // 얼음 테두리: 콩이 그림(32칸 너비) 둘레에 하늘색 얼음 조각, 위쪽엔 눈송이가 깜빡
+  function drawFrost(L, x, y, hgt, t) {
+    const top = y + 4, bot = y + hgt - 1, l = x + 2, r = x + 30;
+    L.fillStyle = 'rgba(170,220,255,.22)'; L.fillRect(l, top, r - l, bot - top); // 살짝 서리
+    L.fillStyle = '#bfe8ff';
+    for (let i = 0; i < 9; i++) {
+      const k = i / 8, yy = top + (bot - top) * k;
+      const w = 1 + ((i * 7) % 3) * 0.5;
+      L.fillRect(q4(l - w), q4(yy), w, 0.75); L.fillRect(q4(r), q4(yy + 0.5), w, 0.75);
+    }
+    L.fillStyle = '#ffffff';
+    for (let i = 0; i < 4; i++) {
+      if (Math.floor(t * 3 + i * 1.7) % 3 === 0) continue;
+      const sx = l + 3 + i * 7, sy = top - 2 - (i % 2) * 2;
+      L.fillRect(q4(sx), q4(sy - 1), 0.5, 2.5); L.fillRect(q4(sx - 1), q4(sy), 2.5, 0.5);
+    }
+  }
   // 떠 있는 확대 풍선을 눌렀는지 (눌렀으면 그 틀 번호). 풍선을 눌러도 틀을 누른 걸로 쳐요
   S.zoomAt = function (s, rt, pt) {
     const z = S.zoom; if (!z || !rt.molds[z.i]) return -1;
@@ -620,7 +639,9 @@
   S.onEvent = function (s, rt, e) {
     const C = A.CART;
     if (e.type === 'coin') {
-      S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
+      // 응원받은 손님은 더 크게, 분홍으로 (응원 덕에 더 벌었다는 걸 알게)
+      if (e.cheered) S.float('응원 +' + NG.fmt(e.amount), NG.clamp(e.x, 24, 136), 108, { color: '#ffb0c8', size: 12, life: 1.6, pri: 3 });
+      else S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
       if (e.regular) S.parts.push({ kind: 'heart', x: e.x - 2, y: 110, vy: -12, t: 0, life: 1.2 });
     }
     if (e.type === 'eat') { S.fx.eatT = 1.6; }
@@ -640,9 +661,11 @@
       if (S.parts.length < 60) S.parts.push({ kind: 'bread', x0: p.x + 2, y0: p.y - 1, x1: 74 + Math.random() * 16, y1: A.CART.bodyY + 9, x: p.x, y: p.y, t: 0, life: 0.5 });
     }
     if (e.type === 'cheer') {
-      const kp = where(s, 'kongi');
-      for (let i = 0; i < 4; i++) S.parts.push({ kind: 'heart', x: A.CART.catX[kp] + 8 + i * 4, y: 68, vx: (i - 1.5) * 6, vy: -16, t: 0, life: 1.1 });
-      S.float('힘내, 콩이!', 0, 62, { cat: 'kongi', color: '#ffd0da', size: 11, life: 1.4, rise: 8, pri: 3 });
+      const kp = where(s, 'kongi'), kx = A.CART.catX[kp];
+      // 얼음이 깨지듯 조각이 튀고, 콩이 위에 크게 "어서 오세요!"와 용기가 얼마나 찼는지
+      for (let i = 0; i < 10; i++) S.parts.push({ kind: 'spark', x: kx + 4 + Math.random() * 24, y: 66 + Math.random() * 20, vx: NG.rand(-20, 20), vy: NG.rand(-26, -8), t: 0, life: 0.7 });
+      const pg = e.prog;
+      S.big(pg ? `어서 오세요! · 용기 ${pg.have - (pg.from || 0)}/${pg.need - (pg.from || 0)}` : '어서 오세요!', '#ffd0da', { size: 13, life: 1.6, stroke: '#7a2a3a' });
       S.fx.hop.kongi = 0.35;
     }
     if (e.type === 'fever') {

@@ -53,11 +53,24 @@
   // (안 눌러도 천천히 받아요. 얼어 있는 동안 줄 선 손님은 기다려 줘요: 실패 없음)
   D.CHEER = { payMul: 1.5, courage: 1 };
   D.FREEZE1 = 0.5; // 용기 1단계 콩이가 손님 앞에서 얼어붙는 몫 (0단계는 늘)
+  // 얼어붙어 있는 시간(초, 용기 0·1단계). 안 눌러도 이만큼 지나면 콩이가 혼자 받아요 (실패 없음)
+  // 예전엔 주문 시간(2.5초)과 같아서 알아채기 전에 풀렸어요 (AI 사용자 테스트 3명 모두 첫 응원을 놓침)
+  D.FREEZE_SEC = [6, 5];
   D.REGULAR_TIP = 1.2; // 용기 2단계 콩이가 받은 단골은 웃돈을 얹어 줘요
-  // 하트·신바람: 고양이를 쓰다듬으면 하트가 모이고, 가득 차면 잠깐 굽기 2배·손님 1.5배
+  // 하트·신바람은 2026-12-08에 뺐어요 (눌러도 달라지는 게 안 보인다는 테스트 결과). 옛 저장의 fever 값은 그냥 둬요
   D.FEVER = { need: 12, sec: 15, bake: 2, cust: 1.5 };
-  // 용기: 손님을 만날수록 쌓여요(stage1·stage3). 2단계는 용기 1단계 콩이를 응원한 횟수(cheers2)로: 다 차면 고비 장면
-  D.COURAGE = { stage1: 25, cheers2: 12, stage3: 2000 };
+  // 용기: 화면 위 "콩이 용기" 막대로 보여요
+  // 0단계 → 1단계: 얼어붙은 콩이를 응원 cheers1번 (안 눌러도 손님 stage1명을 만나면 올라요)
+  // 1단계 → 2단계: 응원 cheers2번이면 결심 → 고비 장면. 2단계 → 3단계: 손님 stage3명
+  D.COURAGE = { stage1: 25, cheers1: 5, cheers2: 12, stage3: 2000 };
+  // 용기 1단계가 되는 짧은 장면 (콩이가 처음으로 "어서 오세요"를 끝까지 말해요)
+  D.COURAGE1_SCENE = [
+    { who: 'narr', text: '또 손님이 왔어요. 콩이 꼬리가 바르르 떨려요.', act: 'shy' },
+    { who: 'kongi', text: '(혼자 연습했잖아. 할 수 있어…)', act: 'shy' },
+    { who: 'kongi', text: '어, 어서… 어서 오세요!', act: 'up' },
+    { who: 'cheese', text: '콩이야! 방금 끝까지 말했어!' },
+    { who: 'narr', text: '콩이 용기 1단계! 이제 손님 두 명 중 한 명 앞에서만 얼어붙어요.' },
+  ];
 
   // ── 메뉴 ─────────────────────────────
   D.MENUS = [
@@ -537,7 +550,7 @@
     { id: 'buy', text: '업그레이드 {n}번 하기', n: [1, 3], stat: 'buys' },
     { id: 'kongi', text: '콩이가 주문대에서 손님 {n}명 만나기', n: [10, 20], stat: 'kongiMeets' },
     { id: 'earn', text: '오늘 {n} 벌기', n: [1, 1], stat: 'earned', money: true },
-    { id: 'cat', text: '고양이 쓰다듬기 {n}번', n: [5, 10], stat: 'pets' },
+    { id: 'cat', text: '고양이 쓰다듬기 {n}번', n: [5, 10], stat: 'pets', old: true }, // 하트를 빼서 새로 뽑지 않아요 (옛 저장용)
   ];
   // 가게 목표: 하나씩 차례대로, 지금 바로 할 수 있는 것만. r.coupon = 손님 몰려오기 쿠폰
   // r.min = 분당 수입 몇 분치. 작게 줘요: 보상을 받아도 다음 것을 사려면 20~60초쯤 더 모아야 해요
@@ -552,7 +565,7 @@
     { text: '간판을 3단계로 올리기', lv: 'sign', n: 3, go: 'shop:sign', r: { min: 0.3 } },
     { text: '얼어붙은 콩이를 5번 응원하기', stat: 'cheers', n: 5, tip: 'kongi', r: { min: 0.3 } },
     { text: '모찌 고용하기', hire: 'mochi', go: 'shop:hire', r: { min: 0.5 } },
-    { text: '고양이를 쓰다듬어 하트 가득 채우기', stat: 'fevers', n: 1, tip: 'cats', r: { coupon: 1 } },
+    { text: '콩이 용기 1단계 만들기', courage: 1, tip: 'kongi', r: { coupon: 1 } }, // 예전: 하트 가득 채우기 (자리 그대로라 저장 번호가 안 어긋나요)
     { text: '반죽 그릇을 3단계로 올리기', lv: 'dough', n: 3, go: 'shop:dough', r: { min: 0.4 } },
     { text: '슈크림 붕어빵 메뉴 열기', menu: 'cream', go: 'menu', r: { min: 0.4 } },
     { text: '붕어빵 틀을 4개로 늘리기', lv: 'mold', n: 3, go: 'shop:mold', r: { min: 0.4 } },
@@ -563,7 +576,7 @@
     { text: '콩이 발판 들여놓기', decor: 'step', go: 'decor', r: { min: 0.5 } },
     { text: '분당 50만 냥 벌기', rate: 500000, go: 'shop', r: { min: 0.5 } },
     { text: '자전거 안장 사기', bike: 2, go: 'shop:bike', r: { min: 0.6 } },
-    { text: '신바람 타임 5번 열기', stat: 'fevers', n: 5, tip: 'cats', r: { coupon: 1 } },
+    { text: '콩이 용기 2단계 만들기', courage: 2, tip: 'kongi', r: { coupon: 1 } }, // 예전: 신바람 5번
     { text: '고구마 붕어빵 메뉴 열기', menu: 'goguma', go: 'menu', r: { min: 0.6 } },
     { text: '작은 가게로 넓히기', shop: 2, go: 'shop:stage', r: { min: 0.8 } },
     { text: '단추 고용하기', hire: 'danchu', go: 'shop:hire', r: { min: 0.8 } },

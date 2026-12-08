@@ -262,7 +262,7 @@
         // 손님 앞에선 숨지 않고 얼굴이 빨개져 얼어붙어요 (숨는 건 하루가 올 때만). 톡 누르면 응원 → 바로 주문
         if (front.haru) { if (!rt.haruChoice) { km.mood = 'hide'; km.moodT = 3; } }
         else if (s.courage.stage === 0 || (s.courage.stage === 1 && Math.random() < D.FREEZE1)) { // 1단계는 두 명 중 한 명꼴로만
-          ctr.shy = true;
+          ctr.shy = true; ctr.t = D.FREEZE_SEC[s.courage.stage]; // 알아챌 만큼 얼어 있어요 (안 눌러도 이 시간 뒤엔 혼자 받아요)
           km.mood = s.courage.stage === 0 ? 'fluster' : 'shy'; km.moodT = ctr.t;
           front.patience = Math.max(front.patience, ctr.t + 6);
           ev(rt, 'freeze');
@@ -273,7 +273,7 @@
     }
     if (ctr.cust && ctr.phase === 'order') {
       const sleeping = cc === 'mochi' && rt.cats.mochi.asleep;
-      if (!sleeping) ctr.t -= dt * d.orderMul;
+      if (!sleeping) ctr.t -= dt * (ctr.shy ? 1 : d.orderMul);
       if (ctr.t <= 0) { ctr.phase = 'serve'; ctr.shy = false; ev(rt, 'order', { id: ctr.cust.id }); }
     }
     if (ctr.cust && ctr.phase === 'serve') {
@@ -412,7 +412,11 @@
   // 용기 막대: 지금 단계에서 다음 단계까지 { have, need, unit }
   G.courageProg = function (s) {
     const c = s.courage;
-    if (c.stage === 0) return { have: Math.floor(c.meets), need: D.COURAGE.stage1, unit: '손님' };
+    // 0단계: 응원(cheers1번)과 손님 만나기(stage1명) 중 더 많이 찬 쪽으로 보여 줘요
+    if (c.stage === 0) {
+      const ch = Math.min(c.cheers1 || 0, D.COURAGE.cheers1), mt = Math.floor(c.meets);
+      return ch / D.COURAGE.cheers1 >= mt / D.COURAGE.stage1 ? { have: ch, need: D.COURAGE.cheers1, unit: '응원' } : { have: mt, need: D.COURAGE.stage1, unit: '손님' };
+    }
     if (c.stage === 1) return { have: Math.min(c.cheers || 0, D.COURAGE.cheers2), need: D.COURAGE.cheers2, unit: '응원' };
     if (c.stage === 2) return { have: Math.floor(c.meets), need: D.COURAGE.stage3, unit: '손님', from: D.COURAGE.stage1 };
     return null;
@@ -429,7 +433,7 @@
     const H = D.HARU_ORDER;
     const money = Math.max(300, Math.round((G.incomePerMin(s) * (ok ? H.rightMin : H.wrongMin)) / 10) * 10);
     s.money += money; s.totalEarned += money; s.stats.earned += money;
-    if (ok) { G.addHeart(s, rt, H.hearts, 'kongi'); s.stats.haruRight = (s.stats.haruRight || 0) + 1; }
+    if (ok) s.stats.haruRight = (s.stats.haruRight || 0) + 1;
     return money;
   };
   // 고개를 내밀었으면: 용기 + 다음 방문은 기다리지 않아요
@@ -563,10 +567,8 @@
   // 돌려주는 값: text(고양이 위에 띄울 글씨, 효과가 있을 때만), good, heart(하트가 쌓였는지)
   G.petCat = function (s, rt, cat) {
     s.stats.pets++; s.petBy[cat] = (s.petBy[cat] || 0) + 1;
-    rt.heartCd = rt.heartCd || {}; rt.petCd = rt.petCd || {};
-    const fresh = (rt.heartCd[cat] || 0) <= rt.t; // 연타해도 하트는 12초에 하나
-    if (fresh) rt.heartCd[cat] = rt.t + G.PET_CD;
-    const heart = fresh && G.addHeart(s, rt, 1, cat);
+    rt.petCd = rt.petCd || {};
+    const heart = false; // 하트는 뺐어요 (쓰다듬으면 고양이가 반응만 해요)
     if (cat === 'mochi' && rt.cats.mochi.asleep && s.secrets.mochi === 0) {
       s.secrets.mochiTaps++;
       if (s.secrets.mochiTaps >= 3) { s.secrets.mochi = 1; ev(rt, 'secret', { key: 'mochi', part: 1 }); }
@@ -602,7 +604,6 @@
     if (w.fx === 'tray') s.tray = Math.max(s.tray, G.trayCap(s));
     if (w.fx === 'money2') money *= 2;
     s.money += money; s.totalEarned += money; s.stats.earned += money; s.stats.wants++;
-    G.addHeart(s, rt, D.WANT.hearts - (hearted ? 1 : 0), cat);
     ev(rt, 'wantDone', { cat, money });
     return { text: `${w.done} +${NG.fmt(money)}`, good: 1, heart: true, want: true, money };
   };
@@ -618,28 +619,28 @@
     ctr.t = Math.min(ctr.t, 0.25); ctr.shy = false; ctr.cust.cheered = true;
     rt.cats.kongi.mood = 'up'; rt.cats.kongi.moodT = 1.4;
     s.stats.cheers++;
+    const st0 = s.courage.stage;
     if (s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready)) G.addMeet(s, rt, D.CHEER.courage);
     G.addCheer(s, rt, 1);
-    G.addHeart(s, rt, 1, 'kongi');
-    ev(rt, 'cheer');
+    const pg = G.courageProg(s);
+    // 화면: 콩이 위에 크게 "어서 오세요!" + 용기가 얼마나 찼는지 (단계가 바뀌었으면 그 장면이 따로 나와요)
+    ev(rt, 'cheer', { prog: s.courage.stage === st0 && pg ? pg : null });
     return true;
   };
-  // 용기 1단계 응원 횟수: 다 차면 콩이가 결심해요 → 고비 장면 (main.js)
+  // 응원 횟수: 0단계는 cheers1번이면 1단계, 1단계는 cheers2번이면 결심 → 고비 장면 (main.js)
   G.addCheer = function (s, rt, n) {
     const c = s.courage;
+    if (c.stage === 0) {
+      c.cheers1 = (c.cheers1 || 0) + n;
+      if (c.cheers1 >= D.COURAGE.cheers1) { c.stage = 1; ev(rt, 'stage', { stage: 1 }); }
+      return;
+    }
     if (c.stage !== 1 || c.ready) return;
     c.cheers = (c.cheers || 0) + n;
     if (c.cheers >= D.COURAGE.cheers2) { c.ready = true; ev(rt, 'ready'); }
   };
-  // 하트: 가득 차면 신바람 타임
-  G.addHeart = function (s, rt, n, cat) {
-    const f = s.fever;
-    if (f.until > NG.now()) return false; // 신바람 중엔 안 쌓여요
-    f.heart = Math.min(D.FEVER.need, f.heart + n);
-    if (rt && cat) ev(rt, 'heart', { cat }); // 화면: 고양이 → 하트 막대로 하트가 날아가요
-    if (f.heart >= D.FEVER.need) { f.heart = 0; f.until = NG.now() + D.FEVER.sec * 1000; s.stats.fevers++; if (rt) ev(rt, 'fever'); }
-    return true;
-  };
+  // 하트·신바람은 뺐어요 (2026-12-08). 부르는 곳이 남아 있어도 아무 일 없게
+  G.addHeart = () => false;
 
   // ── 가게 목표 (차례대로 하나씩) ─────────────────
   G.mission = function (s) {
@@ -651,6 +652,7 @@
     else if (m.menu) prog = s.menus.includes(m.menu) ? 1 : 0;
     else if (m.decor) prog = G.has(s, m.decor) ? 1 : 0;
     else if (m.counter) prog = s.pos.counter === 'kongi' ? 1 : 0;
+    else if (m.courage) prog = s.courage.stage >= m.courage ? 1 : 0;
     else if (m.hire) prog = G.hired(s, m.hire) ? 1 : 0;
     else if (m.shop) prog = s.shop >= m.shop ? 1 : 0;
     else if (m.bike) prog = s.bike >= m.bike ? 1 : 0;
@@ -677,7 +679,7 @@
   // 처음엔 돈·장면·다음 목표·가게 탭만. 할 일이 생길 때 하나씩 열어요
   const curMission = (s) => D.MISSIONS[s.mission.i] || {};
   G.OPEN = {
-    heart: (s) => s.stats.pets > 0 || s.stats.fevers > 0 || curMission(s).tip === 'cats', // 하트 막대: 첫 쓰다듬기
+    heart: (s) => !!s.story.prologue, // 이 자리는 이제 "콩이 용기" 막대 (예전 하트 막대). 처음부터 보여요
     coupon: (s) => s.rush.coupons > 0 || s.rush.cdUntil > 0 || !!s.open.boost, // 손님 몰려오기 단추: 첫 쿠폰을 받을 때 (예전 저장은 그대로)
     story: (s) => s.hired.length >= 2, // 이야기 한 줄·자전거 부품: 치즈가 오면 하루도 와요
     book: (s) => s.hired.length >= 2,
@@ -740,7 +742,7 @@
   G.refreshDaily = function (s) {
     const today = NG.dayKey();
     if (s.daily.day !== today) {
-      const pool = D.QUESTS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+      const pool = D.QUESTS.filter((q) => !q.old).sort(() => Math.random() - 0.5).slice(0, 3);
       const inc = Math.max(3000, G.incomePerMin(s));
       s.daily = {
         day: today, bonusClaimed: false,
