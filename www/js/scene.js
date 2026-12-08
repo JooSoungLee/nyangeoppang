@@ -431,6 +431,12 @@
     }
     S.paws = S.paws.filter((pw) => pw.t < pw.life);
   }
+  // 떠 있는 확대 풍선을 눌렀는지 (눌렀으면 그 틀 번호). 풍선을 눌러도 틀을 누른 걸로 쳐요
+  S.zoomAt = function (s, rt, pt) {
+    const z = S.zoom; if (!z || !rt.molds[z.i]) return -1;
+    const p = moldPos(s, z.i), cx = NG.clamp(p.x + 4.5, 16, W - 16), cy = p.y - 17;
+    return (pt.x - cx) ** 2 + (pt.y - cy) ** 2 <= 16 * 16 ? z.i : -1;
+  };
   function drawZoom(L, s, rt, t, dt) {
     const z = S.zoom; if (!z) return;
     z.t += dt;

@@ -98,7 +98,7 @@
     await ST.play(D.PROLOGUE_SHORT, { title: '프롤로그' }); // 긴 프롤로그는 이야기책에서 다시 보기로
     // 첫 장사 날 이야기는 치즈를 고용할 때 나와요
     s.story.prologue = true; s.story.lastVisitAt = NG.now(); s.story.haruDailyAt = NG.now(); s.lastSeen = NG.now();
-    G.refreshDaily(s); s.attend.pending = 0; // 첫날 출석은 바로 줘요
+    G.refreshDaily(s); // 첫날 출석 선물은 달력(빨간 점)에서 직접 받아요. 예전엔 받은 표시만 하고 선물은 안 줬어요
     s.money += 300;
     game.save();
     UI.hint('molds', '틀을 톡톡 누르면 더 빨리 구워져요');
@@ -407,6 +407,9 @@
       AU.unlock();
       const s = game.s, rt = game.rt;
       const pt = S.toLogical(e.clientX, e.clientY);
+      // 톡톡 하다 뜬 확대 풍선을 눌러도 그 틀을 누른 걸로 (고양이 머리 위라 쓰다듬기로 잘못 가지 않게)
+      const zi = S.zoomAt(s, rt, pt);
+      if (zi >= 0) { G.tapMold(s, rt, zi); AU.fx('sizzle'); AU.fx('tapCoin'); s.tut.taps = (s.tut.taps || 0) + 1; return; }
       // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원
       if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
         G.cheer(s, rt); AU.fx('meow'); return;

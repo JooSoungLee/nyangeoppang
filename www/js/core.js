@@ -69,6 +69,8 @@
       molds: e.molds(s.lv.mold), bakeTime: e.bakeTime(s.lv.heat), trayCap: G.trayCap(s),
       bakeBonus: G.hired(s, 'latte') ? 1.3 : 1, buyPlus, buyAvg: (1 + e.buyMax(s.lv.sign)) / 2 + 0.1 + buyPlus,
       custInterval: e.custInterval(s.lv.sign) / custMul, custMul, rushing, fever, bakeMul: (fever ? D.FEVER.bake : 1) * bakeBoost,
+      // 몰려오기·신바람 동안엔 주문도 빨리 받아요 (주문대가 막혀 있으면 손님만 늘고 수입은 그대로였어요)
+      orderMul: (rushing ? D.RUSH.mul : 1) * (fever ? D.FEVER.cust : 1),
       priceMul, avgPrice: (pSum / wSum) * priceMul,
       patience: 16 * (G.has(s, 'stove') ? 2 : 1),
       offlineEff: D.OFFLINE.eff + (G.has(s, 'stove') ? 0.1 : 0),
@@ -128,7 +130,7 @@
     const cc = s.pos.counter;
     let ot = G.orderTime(s, cc);
     if (cc === 'mochi') ot *= 30 / 20 * (G.has(s, 'cushion') ? 50 / 40 / 1.5 : 1);
-    const counterCap = (60 / (ot + 0.5)) * d.buyAvg;
+    const counterCap = (60 / (ot / d.orderMul + 0.5)) * d.buyAvg;
     const eat = G.cheeseEats(s) ? 60 / D.CATS.cheese.eatEvery : 0;
     const sold = Math.max(0, Math.min(demand, prod - eat, counterCap));
     G.lastLimit = counterCap <= Math.min(demand, prod - eat) ? 'counter' : demand <= prod - eat ? 'demand' : 'prod';
@@ -271,7 +273,7 @@
     }
     if (ctr.cust && ctr.phase === 'order') {
       const sleeping = cc === 'mochi' && rt.cats.mochi.asleep;
-      if (!sleeping) ctr.t -= dt;
+      if (!sleeping) ctr.t -= dt * d.orderMul;
       if (ctr.t <= 0) { ctr.phase = 'serve'; ctr.shy = false; ev(rt, 'order', { id: ctr.cust.id }); }
     }
     if (ctr.cust && ctr.phase === 'serve') {
