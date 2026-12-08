@@ -6,6 +6,9 @@
   let lines = [], idx = 0, typing = false, shown = 0, full = '', done = null, lastMusic = null;
   let answers = {}, choiceEl = null; // 고르기 줄 (choices): 고른 것은 answers[key]에, opts.onChoice가 돌려준 줄은 바로 뒤에 끼워요
   let typeT = 0;
+  // 대사를 넘기던 연타가 선택지를 잘못 누르지 않게: 글이 다 나오고 이만큼(ms) 지나야 고를 수 있어요
+  const CHOICE_GUARD = 700;
+  let choiceReadyAt = 0;
 
   ST.init = function () {
     el = document.getElementById('story');
@@ -61,14 +64,25 @@
     textEl.textContent = ''; nextEl.hidden = true;
     if (choiceEl) { choiceEl.remove(); choiceEl = null; }
     if (ln.choices) {
-      choiceEl = document.createElement('div'); choiceEl.className = 'st-choices';
+      choiceEl = document.createElement('div'); choiceEl.className = 'st-choices wait';
+      choiceReadyAt = Infinity;
       choiceEl.innerHTML = ln.choices.map((c) => `<button data-choice="${c.id}"><b>${NG.UI ? NG.UI.esc(c.text) : c.text}</b>${c.sub ? `<small>${NG.UI ? NG.UI.esc(c.sub) : c.sub}</small>` : ''}</button>`).join('');
       el.querySelector('.st-box').appendChild(choiceEl);
     }
     AU.fx('page');
   }
+  // 글이 다 나오면 잠깐 뒤 선택지를 열어요
+  function textDone() {
+    typing = false; nextEl.hidden = !!choiceEl;
+    if (choiceEl && choiceReadyAt === Infinity) {
+      choiceReadyAt = performance.now() + CHOICE_GUARD;
+      const c = choiceEl; setTimeout(() => c.classList.remove('wait'), CHOICE_GUARD);
+    }
+  }
   function choose(id) {
     if (!ST.playing || !choiceEl) return;
+    if (typing) { advance(); return; }
+    if (performance.now() < choiceReadyAt) return;
     const ln = lines[idx];
     answers[ln.key || 'choice'] = id;
     choiceEl.remove(); choiceEl = null;
@@ -86,12 +100,12 @@
       shown = Math.min(full.length, want);
       textEl.textContent = full.slice(0, shown);
       if (full[shown - 1] && full[shown - 1] !== ' ') AU.talk(lines[idx].who);
-      if (shown >= full.length) { typing = false; nextEl.hidden = !!choiceEl; }
+      if (shown >= full.length) textDone();
     }
   };
   function advance() {
     if (!ST.playing) return;
-    if (typing) { shown = full.length; textEl.textContent = full; typing = false; nextEl.hidden = !!choiceEl; return; }
+    if (typing) { shown = full.length; textEl.textContent = full; textDone(); return; }
     if (choiceEl) return; // 고르기 줄은 단추를 눌러야 넘어가요
     idx++;
     if (idx >= lines.length) finish(); else show();

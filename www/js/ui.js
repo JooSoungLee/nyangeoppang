@@ -8,6 +8,8 @@
   const ic = (name, cls) => `<img class="ic ${cls || ''}" src="${A.icon(name, 2)}" alt="">`;
   let game = null;
   const st = () => game.s, rtm = () => game.rt;
+  const HOLD_MAX = 5; // 꾹 누르기 한 번에 오르는 단계
+  const MODAL_GUARD = 600; // 창이 뜬 뒤 이 시간(ms) 동안은 눌러도 무시
 
   const MENU_ABOUT = {
     pat: '가장 기본. 언제나 잘 팔려요.',
@@ -41,7 +43,8 @@
       e.preventDefault(); stopHold();
       const id = b.dataset.id;
       if (!UI.act('up', id)) return;
-      hold = { t: setTimeout(() => { hold.iv = setInterval(() => { if (!UI.act('up', id, true)) stopHold(); }, 110); }, 380) };
+      // 한 번 꾹 누르면 최대 HOLD_MAX단계까지만 (모아 둔 돈이 한꺼번에 사라지지 않게)
+      hold = { n: 1, t: setTimeout(() => { hold.iv = setInterval(() => { if (++hold.n > HOLD_MAX || !UI.act('up', id, true)) stopHold(); }, 160); }, 380) };
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => panel.addEventListener(ev, stopHold));
     panel.addEventListener('click', (e) => {
@@ -216,7 +219,7 @@
     else if (m.hire && G.canHire(s, m.hire)) btn = { act: 'hire', id: m.hire, text: '고용하기', hot: true };
     else if (m.shop && s.shop === m.shop - 1 && G.canStage(s)) btn = { act: 'stage', text: '넓히기', hot: true };
     else if (m.bike && s.bike === m.bike - 1 && G.canPart(s)) btn = { act: 'part', text: '사기', hot: true };
-    else if (m.counter) btn = { act: 'kongiCounter', text: '주문대로' };
+    else if (m.counter || (m.stat === 'cheers' && s.pos.counter !== 'kongi')) btn = { act: 'kongiCounter', text: '주문대로' }; // 응원은 주문대의 콩이만
     else if (m.go) btn = { act: 'go', id: m.go + ':' + (m.lv || m.menu || m.decor || ''), text: '하러 가기' };
     return { icon: done ? 'gift' : 'star', no, title: m.text, sub: done ? `다 했어요! 보상 ${rTxt}` : `${progTxt ? progTxt + ' · ' : ''}보상 ${rTxt}`, btn, pct: hc ? Math.min(1, s.money / hc) : prog / need, done };
   }
@@ -267,7 +270,7 @@
         else { sub = kongiAt ? `얼어붙은 콩이를 톡 응원해 주세요 (${pg.have}/${pg.need}번)` : '콩이를 주문대에 세워 응원해 주세요'; btn = counterBtn; }
       }
       if (r.parts && s.bike < r.parts) { const p = G.nextPart(s); sub = `자전거 부품을 ${r.parts}개 모으면 하루가 와요 (지금 ${s.bike}개${p ? ` · 다음: ${p.name} ${NG.fmt(p.cost)}` : ''})`; btn = G.canPart(s) ? { act: 'part', text: '부품 사기', hot: true } : { act: 'go', id: 'shop:bike', text: '부품 보기' }; }
-      if (left > 0) sub = `⏱ ${NG.fmtTime(left)} · ` + sub;
+      if (left > 0) sub = sub + ` (그리고 하루가 오기까지 ${NG.fmtTime(left)})`; // 숫자만 있으면 뜻을 몰라서 말로
       return { icon: 'lock', title, sub, btn };
     }
     if (left > 0) {
@@ -493,7 +496,7 @@
           <div class="it-main"><b>${esc(u.keepName ? u.name : look.name)} <small>Lv.${lv}${max ? ' (최고)' : '/' + u.max}</small></b><span>${max ? esc(a) : `${g > 0 ? `<em>분당 +${NG.fmt(g)}</em> · ` : ''}${esc(a)} → ${esc(b)}`}</span>${nx}</div>
           ${max ? '<span class="done">최고 단계</span>' : `<button class="buy" data-act="up" data-id="${id}" style="--p:${p.toFixed(0)}%">${NG.fmt(cost)}</button>`}</div>`;
       }
-      h += `<p class="tip">단추를 꾹 누르고 있으면 계속 올려요. 단추 안이 차오르면 곧 살 수 있어요.</p>`;
+      h += `<p class="tip">단추를 꾹 누르고 있으면 ${HOLD_MAX}단계까지 한 번에 올려요. 단추 안이 차오르면 곧 살 수 있어요.</p>`;
     }
     if (UI.tab === 'menu') {
       for (const m of D.MENUS) {
@@ -581,7 +584,10 @@
     document.body.appendChild(el);
     stack.push({ el, opts });
     requestAnimationFrame(() => el.classList.add('show'));
+    const openedAt = performance.now();
     el.addEventListener('click', (e) => {
+      // 이야기를 넘기던 연타가 막 뜬 창을 바로 닫거나 누르지 않게 잠깐 기다려요
+      if (performance.now() - openedAt < MODAL_GUARD) return;
       if ((e.target === el && !opts.noBackdrop) || e.target.closest('.m-x')) { UI.close(el); return; }
       const a = e.target.closest('[data-act-g]');
       if (a && opts.onAct) opts.onAct(a.dataset.actG, a.dataset.id, a);
@@ -658,7 +664,7 @@
       else if (i === s.story.visit) {
         const nv = G.nextVisit(s);
         const left = nv && nv.readyAt ? (nv.readyAt - now) / 1000 : 0;
-        h += `<li class="next"><span>${i + 1}. ${esc(v.title)}</span><small>${left > 0 ? '⏱ ' + NG.fmtTime(left) + ' 뒤' : nv && nv.met ? '곧 와요!' : '조건이 남았어요'}</small></li>`;
+        h += `<li class="next"><span>${i + 1}. ${esc(v.title)}</span><small>${nv && !nv.met ? '조건이 남았어요' : left > 0 ? '하루가 오기까지 ' + NG.fmtTime(left) : '곧 와요!'}</small></li>`;
       } else h += `<li class="locked">${ic('lock', 'sm')}<span>${i + 1}. ???</span></li>`;
     });
     h += s.story.chapterDone ? `<li class="seen"><span>끝. 빨간 자전거</span><button class="btn sm ghost" data-replay="finale">다시 보기</button></li>` : `<li class="locked">${ic('lock', 'sm')}<span>끝. ???</span></li>`;

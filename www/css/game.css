@@ -328,7 +328,8 @@ iframe.doc { flex: 1; width: 100%; border: 0; background: #fff; border-radius: 4
 .vlist.side li.next .btn { white-space: nowrap; }
 
 /* 6단계: 이야기 상자 속 고르기 단추 (하루 맞이·주문 건네기) */
-.st-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.st-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; transition: opacity .25s; }
+.st-choices.wait { opacity: .45; } /* 글이 다 나오기 전엔 흐리게 (누르면 대사만 넘어가요) */
 .st-choices button { flex: 1 1 calc(50% - 6px); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 10px; background: #fff; color: #2a2530; border: 2px solid #2a2530; border-radius: 6px; box-shadow: 0 3px 0 #2a2530; text-align: left; }
 .st-choices button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a2530; }
 .st-choices button b { font-size: 14px; }
