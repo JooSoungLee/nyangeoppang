@@ -61,7 +61,7 @@ function buyFollow(s, rt) {
 function doMission(s) {
   const mi = G.mission(s); if (!mi || mi.done) return;
   if (mi.m.attend && s.attend.pending) G.claimAttend(s);
-  if (mi.m.side) { const x = D.SIDE.find((q) => q.id === mi.m.side); if (x && s.money >= x.cost) G.buySide(s, x.id); }
+  if (mi.m.side) { const x = D.SIDE.find((q) => q.id === mi.m.side); if (x) G.openSide(s, x.id); }
 }
 // 콩이 자리: 주문대가 더 벌면 주문대로 (이야기도 콩이가 주문대에 있어야 나아가요)
 function placeKongi(s, rt) {

@@ -159,6 +159,7 @@
     if (act === 'callHaru') { game.callHaru(); return true; }
     if (act === 'greetHaru') { game.greetHaru(); return true; }
     if (act === 'kongiTalk') { game.kongiTalk(); return true; }
+    if (act === 'side') { game.openSide(id); return true; }
     if (act === 'bike') { game.buyBike(); return true; }
     if (act === 'rush') { game.rush(); return true; }
     if (act === 'shopItem') { UI.open('shop'); return true; }
@@ -255,14 +256,20 @@
   // 이야기 한 줄 (목표 카드 아래)
   function storyShort() {
     const s = st(), now = NG.now(), nv = G.nextVisit(s);
+    const ts = !s.story.chapterDone && G.todaySide(s);
+    if (ts) return { text: `오늘의 이야기 「${ts.title}」 ›`, warn: true };
     if (!nv) return null;
     const left = (nv.readyAt - now) / 1000;
+    if (nv.dayGate && nv.met) return { text: `「${nv.visit.title}」 ${dayWord(s, nv.visit.id)} 와요` };
     if (nv.daily) return { text: left > 0 ? `하루가 또 놀러 와요 · ${NG.fmtTime(left)}` : '하루가 오고 있어요!' };
     const v = nv.visit;
     if (!nv.met) return { text: `「${v.title}」 조건이 남았어요 ›`, warn: true };
     if (left > 0) return { text: `「${v.title}」 ${NG.fmtTime(left)} 뒤` };
     return { text: `「${v.title}」 곧 와요!`, warn: true };
   }
+  // 그 장면이 오는 날을 말로: "내일" / "3일 뒤"
+  function dayWord(s, key) { const n = G.dayOf(key) - G.storyDay(s); return n <= 1 ? '내일' : `${n}일 뒤에`; }
+  UI.dayWord = dayWord;
   function goalInfo() {
     const s = st(), now = NG.now();
     const kongiAt = s.pos.counter === 'kongi';
@@ -274,6 +281,11 @@
     }
     const kt = G.kongiTalk(s);
     if (kt) return { icon: 'star', title: '콩이가 할 말이 있대요', sub: kt === 'courage1' ? '콩이 용기 1단계! 콩이를 눌러 들어 보세요' : '콩이가 무언가 결심했어요. 콩이를 눌러 들어 보세요', btn: { act: 'kongiTalk', text: '들어 보기', hot: true } };
+    const ts = !s.story.chapterDone && G.todaySide(s);
+    if (ts) {
+      const who = ts.need.cat ? `${D.CATS[ts.need.cat].name}${NG.josa(D.CATS[ts.need.cat].name, '이', '가')} 들려주는 이야기` : '단골손님 이야기';
+      return { icon: 'book', title: `오늘의 이야기 「${ts.title}」`, sub: `${who} · ${G.storyDay(s)}일째`, btn: { act: 'side', id: ts.id, text: '보기', hot: true } };
+    }
     if (G.canBuyBike(s)) return { icon: 'bike', title: '빨간 자전거를 선물할 수 있어요!', sub: '부품을 다 모아 자전거가 완성됐어요', btn: { act: 'bike', text: '선물하러 가기', hot: true } };
     if (s.story.chapterDone) {
       const nv = G.nextVisit(s);
@@ -308,6 +320,11 @@
       if (left > 0) sub = sub + ` (그리고 하루가 오기까지 ${NG.fmtTime(left)})`; // 숫자만 있으면 뜻을 몰라서 말로
       return { icon: 'lock', title, sub, btn };
     }
+    if (left > 0 && nv.dayGate) {
+      // 내일 오는 게 뒷이야기면 그 제목도 ("내일 볼 게 없다"로 안 보이게)
+      const tk = D.SCHEDULE[G.storyDay(s)], tx = tk && tk.startsWith('side:') && D.SIDE.find((q) => 'side:' + q.id === tk);
+      return { icon: 'clock', title, sub: tx ? `내일은 「${tx.title}」 · 하루는 ${dayWord(s, v.id)} 와요` : `하루는 ${dayWord(s, v.id)} 와요 · 오늘 이야기는 다 봤어요`, time: true };
+    }
     if (left > 0) {
       const can = G.canCallHaru(s) && left > 600;
       return { icon: 'clock', title, sub: `하루가 오기까지 ${NG.fmtTime(left)}`, time: true, btn: can ? { act: 'callHaru', text: s.iap.adFree ? '1시간 당기기' : '▶ 1시간 당기기', ad: !s.iap.adFree } : null };
@@ -320,7 +337,7 @@
     const el = $('#goal');
     if (!s.story.prologue) { el.hidden = true; return; }
     el.hidden = false;
-    const mi = G.canBuyBike(s) || G.haruWaiting(rtm()) || G.kongiTalk(s) ? null : missionInfo(); // 하루 맞이하기·콩이 할 말이 먼저
+    const mi = G.canBuyBike(s) || G.haruWaiting(rtm()) || G.kongiTalk(s) || (!s.story.chapterDone && G.todaySide(s)) ? null : missionInfo(); // 하루 맞이하기·콩이 할 말·오늘의 이야기가 먼저
     const g = mi || goalInfo();
     if (!g) return;
     const sig = JSON.stringify(g);
@@ -686,8 +703,7 @@
       const r = e.target.closest('[data-replay]'); if (r) { UI.close(el); game.replay(r.dataset.replay); return; }
       const sd = e.target.closest('[data-side]');
       if (sd) {
-        if (game.buySide(sd.dataset.side)) { UI.close(el); game.replay('side_' + sd.dataset.side); }
-        else { AU.fx('ui'); UI.toast('가게 돈이 조금 모자라요', 'coin'); }
+        UI.close(el); game.openSide(sd.dataset.side);
         return;
       }
       const d = e.target.closest('[data-dex]'); if (d) { dexDetail(d.dataset.dex); return; }
@@ -784,15 +800,16 @@
   // 뒷이야기: 고양이를 고용하거나 손님을 만나면 가게 돈으로 열어요 (하루 이야기는 팔지 않아요)
   function bookSide() {
     const s = st();
-    let h = `<p class="muted">고양이와 손님들의 짧은 이야기. 가게 돈으로 열어요.</p><ul class="vlist side">`;
+    let h = `<p class="muted">고양이와 손님들의 짧은 이야기. 날마다 하나씩 찾아와요. (오늘은 ${G.storyDay(s)}일째)</p><ul class="vlist side">`;
     // 새 알바가 온 날 (고용하면 바로 열려요, 돈 안 들어요)
     for (const id of D.HIRE_ORDER.slice(2)) if (G.hired(s, id) && D.HIRE_SCENES[id]) h += `<li class="seen"><img class="sic" src="${A.catIcon(id)}" alt=""><span>${esc(D.CATS[id].name)}${NG.josa(D.CATS[id].name, '이', '가')} 온 날</span><button class="btn sm ghost" data-replay="hire_${id}">다시 보기</button></li>`;
-    for (const x of D.SIDE) {
+    for (const x of D.SIDE.slice().sort((p, q) => G.dayOf('side:' + p.id) - G.dayOf('side:' + q.id))) { // 오는 날 차례로
       const icon = x.need.cat ? A.catIcon(x.need.cat) : A.custIcon(x.need.cust, (s.dex[x.need.cust] || 0) > 0);
       if (G.sideOpen(s, x.id)) h += `<li class="seen"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><button class="btn sm ghost" data-replay="side_${x.id}">다시 보기</button></li>`;
-      else if (G.sideMet(s, x)) h += `<li class="next"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><button class="btn sm ${s.money >= x.cost ? '' : 'ghost'}" data-side="${x.id}">${ic('book', 'xs')} ${NG.fmt(x.cost)}</button></li>`;
+      else if (G.sideReady(s, x)) h += `<li class="next"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><button class="btn sm hot" data-side="${x.id}">${ic('book', 'xs')} 보기</button></li>`;
+      else if (G.sideMet(s, x)) h += `<li class="locked"><img class="sic" src="${icon}" alt=""><span>${esc(x.title)}</span><small>${G.dayOf('side:' + x.id)}일째에 와요</small></li>`;
       else {
-        const who = x.need.cat ? `${D.CATS[x.need.cat].name}${NG.josa(D.CATS[x.need.cat].name, '을', '를')} 고용하면 열려요` : '어떤 손님을 만나면 열려요';
+        const who = (x.need.cat ? `${D.CATS[x.need.cat].name}${NG.josa(D.CATS[x.need.cat].name, '을', '를')} 고용하면` : '어떤 손님을 만나면') + ` · ${G.dayOf('side:' + x.id)}일째부터`;
         h += `<li class="locked">${ic('lock', 'sm')}<span>???</span><small>${esc(who)}</small></li>`;
       }
     }
@@ -810,7 +827,7 @@
       else if (i === s.story.visit) {
         const nv = G.nextVisit(s);
         const left = nv && nv.readyAt ? (nv.readyAt - now) / 1000 : 0;
-        h += `<li class="next"><span>${i + 1}. ${esc(v.title)}</span><small>${nv && !nv.met ? '조건이 남았어요' : left > 0 ? '하루가 오기까지 ' + NG.fmtTime(left) : '곧 와요!'}</small></li>`;
+        h += `<li class="next"><span>${i + 1}. ${esc(v.title)}</span><small>${nv && !nv.met ? '조건이 남았어요' : left > 0 && nv.dayGate ? `${G.dayOf(v.id)}일째 (${dayWord(s, v.id)})` : left > 0 ? '하루가 오기까지 ' + NG.fmtTime(left) : '곧 와요!'}</small></li>`;
       } else h += `<li class="locked">${ic('lock', 'sm')}<span>${i + 1}. ???</span></li>`;
     });
     h += s.story.chapterDone ? `<li class="seen"><span>끝. 빨간 자전거</span><button class="btn sm ghost" data-replay="finale">다시 보기</button></li>` : `<li class="locked">${ic('lock', 'sm')}<span>끝. ???</span></li>`;
@@ -1066,6 +1083,7 @@
     const t = `다음 이야기 「${esc(nv.visit.title)}」`;
     const need = UI.visitNeeds(s, nv.visit.req);
     if (need.length) return `${t} · ${need.map(esc).join(' + ')}${NG.josa(need[need.length - 1], '이', '가')} 있으면 하루가 와요`;
+    if (left > 0 && nv.dayGate) return `${t} · 하루가 ${dayWord(s, nv.visit.id)} 와요`;
     return left > 0 ? `${t} · ${NG.fmtTime(left)} 뒤에 하루가 와요` : `${t} · 하루가 곧 와요!`;
   };
   UI.returnCard = function (r, onDone) {

@@ -47,6 +47,12 @@
       if (s.mission.i >= 8) s.mission.i += 4;
       s.v = 4;
     }
+    if (v < 5) {
+      // 20일 이야기 (2026-12-09): 지금까지 본 데서 이어지게, 다음 하루 방문 날이 오늘이 되도록 첫날을 맞춰요
+      const next = s.story.chapterDone ? D.SCHEDULE.length : G.dayOf((D.VISITS[s.story.visit] || D.VISITS[D.VISITS.length - 1]).id);
+      s.story.startDay = G.dayNum(NG.now()) - Math.max(1, next) + 1;
+      s.v = 5;
+    }
     // 도감 빨간 점이 만남만 보던 때(dexSeen) → 만남·단골·기념품(dexMark). 이미 본 손님의 단골·기념품은 본 것으로
     if (!s.tut.dexMark) { s.tut.dexMark = {}; for (const k of s.tut.dexSeen || []) s.tut.dexMark[k] = G.dexMask(s, k); }
     return s;
@@ -407,11 +413,14 @@
     if (!x.need.cust) return x.lines;
     return [Object.assign({ stage: { cust: { type: x.need.cust } } }, x.lines[0])].concat(x.lines.slice(1));
   }
-  game.buySide = function (id) {
-    if (!G.buySide(game.s, id)) return false;
+  // 오늘의 이야기 (뒷이야기) 보기: 그날이 되면 돈 없이 열려요
+  game.openSide = function (id) {
+    if (!G.openSide(game.s, id)) return false;
     AU.fx('unlock'); UI.dirty = true; game.save();
+    game.replay('side_' + id);
     return true;
   };
+  game.buySide = game.openSide;
   game.replay = function (id) {
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
     if (id === 'first' || id === 'hire_cheese') return ST.play(D.HIRE_SCENES.cheese, { title: HIRE_TITLE.cheese });
@@ -561,7 +570,10 @@
     if (!PF.native || s.settings.notify === false || !s.story.prologue) return;
     const list = [];
     const nv = G.nextVisit(s), now = NG.now();
-    if (nv && nv.met && nv.readyAt > now) list.push({ id: 1, at: nv.readyAt, title: '하루가 리어카 앞에 왔어요', body: nv.visit ? `「${nv.visit.title}」 이야기가 기다려요.` : '콩이가 하루를 기다리고 있어요.' });
+    // 새 날에 오는 하루는 새벽에 울리지 않게 아침 9시쯤 (한국 시각)
+    const kHour = (t) => new Date(t + 9 * 3600000).getUTCHours();
+    const noteAt = (t) => (kHour(t) < 9 ? t + (9 - kHour(t)) * 3600000 : t);
+    if (nv && nv.met && nv.readyAt > now) list.push({ id: 1, at: noteAt(nv.readyAt), title: '하루가 리어카 앞에 왔어요', body: nv.visit ? `「${nv.visit.title}」 이야기가 기다려요.` : '콩이가 하루를 기다리고 있어요.' });
     list.push({ id: 2, at: now + G.derived(s).offlineMaxH * 3600000, title: '가게가 꽉 찼어요', body: '고양이들이 번 돈을 받으러 와 주세요.' });
     PF.schedule(list);
   }
@@ -576,7 +588,7 @@
   function devTools() {
     NG.dev = {
       money(n) { game.s.money += n; },
-      skip() { game.s.story.lastVisitAt -= 24 * 3600 * 1000; },
+      skip() { game.s.story.lastVisitAt -= 24 * 3600 * 1000; game.s.story.startDay--; UI.dirty = true; }, // 하루 넘기기
       visit(n) { game.s.story.visit = n; game.s.story.seen = D.VISITS.slice(0, n).map((v) => v.id); },
       start() { running = true; game.s.story.prologue = true; document.getElementById('title').hidden = true; AU.play('shop'); },
       hire(id) { const s = game.s; s.money += D.CATS[id].cost; return G.hire(s, game.rt, id); },

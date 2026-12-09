@@ -9,7 +9,7 @@
     const now = NG.now();
     const dex = {}; for (const c of D.CUSTOMERS) dex[c.id] = 0;
     return {
-      v: 4, created: now, lastSeen: now,
+      v: 5, created: now, lastSeen: now,
       money: 0, totalEarned: 0, tray: 2,
       traySp: 0, // 진열장 붕어빵 중 특제 (먼저 팔려요)
       specSeen: 0, // 구워 본 특제 붕어빵 중 가장 높은 단계 (특제 도감)
@@ -22,7 +22,7 @@
       open: {}, // 화면에 열린 것 (G.checkOpen): 처음엔 돈·장면·목표·가게 탭만
       petBy: {}, // 고양이마다 쓰다듬은 횟수
       courage: { meets: 0, stage: 0, ready: false, cheers: 0 }, // cheers: 1단계에서 응원한 횟수
-      story: { prologue: false, visit: 0, lastVisitAt: now, chapterDone: false, bikeBought: false, haruDailyAt: now, seen: [] },
+      story: { prologue: false, visit: 0, lastVisitAt: now, startDay: G.dayNum(now), chapterDone: false, bikeBought: false, haruDailyAt: now, seen: [] },
       dex, haruCount: 0, gifts: [], letters: {}, secrets: { mochi: 0, cheese: 0, mochiTaps: 0 },
       cos: { owned: [], equip: { kongi: null, mochi: null, cheese: null, theme: null, sign: null } },
       iap: { adFree: false, supporter: false, tips: 0, starter: false, lucky: false, packs: 0 },
@@ -504,6 +504,12 @@
     ev(rt, 'letter', { id });
   };
 
+  // ── 20일 이야기 (D.SCHEDULE): 며칠째인지 ─────────────
+  G.dayNum = (t) => Math.floor((t + (9 - D.DAY_START_H) * 3600000) / 86400000); // 한국 새벽 5시에 바뀌는 날 번호
+  G.dayStartAt = (n) => n * 86400000 - (9 - D.DAY_START_H) * 3600000;
+  G.storyDay = (s) => G.dayNum(NG.now()) - (s.story.startDay || 0) + 1; // 첫날이 1일째
+  G.dayOf = (key) => D.SCHEDULE.indexOf(key) + 1; // 그 장면이 열리는 날 (없으면 0 = 언제나)
+  G.dayOpensAt = (s, key) => G.dayStartAt((s.story.startDay || 0) + Math.max(1, G.dayOf(key)) - 1);
   // ── 하루의 방문 ─────────────────────────────
   G.reqMet = function (s, req) {
     if (!req) return true;
@@ -524,7 +530,9 @@
     }
     const v = D.VISITS[s.story.visit];
     if (!v) return null;
-    return { visit: v, readyAt: s.story.lastVisitAt + (s.story.skipWait ? 0 : v.wait * 1000), met: G.reqMet(s, v.req), hint: v.hint };
+    const waitAt = s.story.lastVisitAt + (s.story.skipWait ? 0 : v.wait * 1000), dayAt = G.dayOpensAt(s, v.id);
+    // dayGate: 그날이 안 돼서 기다리는 중 (광고로 당길 수 없어요)
+    return { visit: v, readyAt: Math.max(waitAt, dayAt), dayGate: dayAt > waitAt && dayAt > NG.now(), met: G.reqMet(s, v.req), hint: v.hint };
   };
   G.trySpawnHaru = function (s, rt) {
     if (rt.customers.some((c) => c.haru)) return false;
@@ -549,7 +557,7 @@
   // 광고 보고 하루 빨리 부르기 (방문마다 몇 번까지)
   G.canCallHaru = function (s) {
     const nv = G.nextVisit(s);
-    return !!(nv && nv.visit && NG.now() < nv.readyAt && (s.story.calls || 0) < D.CALL_HARU.perVisit);
+    return !!(nv && nv.visit && !nv.dayGate && NG.now() < nv.readyAt && (s.story.calls || 0) < D.CALL_HARU.perVisit);
   };
   G.callHaru = function (s) {
     if (!G.canCallHaru(s)) return false;
@@ -786,15 +794,19 @@
     if (cat === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; return { text: '모찌가 깼어요!', good: 1, heart }; }
     return { heart };
   };
-  // 뒷이야기: 고양이를 고용했거나 손님을 만났으면 가게 돈으로 열 수 있어요
+  // 뒷이야기: 그 고양이를 고용했거나 그 손님을 만났고, 그날(D.SCHEDULE)이 되면 "오늘의 이야기"로 와요 (돈 안 들어요)
   G.sideMet = (s, x) => (x.need.cat ? G.hired(s, x.need.cat) : (s.dex[x.need.cust] || 0) > 0);
   G.sideOpen = (s, id) => (s.sides || []).includes(id);
-  G.buySide = function (s, id) {
+  G.sideDayOk = (s, id) => G.storyDay(s) >= G.dayOf('side:' + id);
+  G.sideReady = (s, x) => !G.sideOpen(s, x.id) && G.sideMet(s, x) && G.sideDayOk(s, x.id);
+  G.todaySide = (s) => { for (const k of D.SCHEDULE) { if (!k.startsWith('side:')) continue; const x = D.SIDE.find((q) => 'side:' + q.id === k); if (x && G.sideReady(s, x)) return x; } return null; };
+  G.openSide = function (s, id) {
     const x = D.SIDE.find((q) => q.id === id);
-    if (!x || G.sideOpen(s, id) || !G.sideMet(s, x) || s.money < x.cost) return false;
-    s.money -= x.cost; s.sides.push(id); s.stats.buys++;
+    if (!x || !G.sideReady(s, x)) return false;
+    s.sides.push(id);
     return true;
   };
+  G.buySide = G.openSide; // 예전 이름 (시뮬레이터)
   // 요구 들어주기: 가게 8초치 수입 + 하트 2개 + 고양이마다 다른 효과
   G.wantReward = (s) => Math.max(50, Math.round((G.incomePerMin(s) / 60) * D.WANT.incomeSec));
   G.fulfillWant = function (s, rt, hearted) {
