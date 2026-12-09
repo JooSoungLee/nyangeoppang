@@ -151,7 +151,6 @@
       G.step(s, rt, dt);
       // 하루가 골목 끝에 나타나 기다려요. 창은 안 띄우고, 맞이하기(목표 카드·하루 누르기)를 눌러야 이야기가 시작돼요. 응원이 다 차면 고비 장면
       if (!ST.playing && G.trySpawnHaru(s, rt)) { AU.fx('haru'); UI.toast('하루가 골목 끝에 왔어요! 맞이해 주세요.', 'heart'); UI.dirty = true; }
-      if (!pending && !ST.playing && G.crisisReady(s)) pending = { kind: 'crisis' };
       handleEvents();
       checkPending();
       tutorial();
@@ -175,7 +174,7 @@
       else if (e.type === 'letter') { AU.fx('letter'); UI.toast('편지가 왔어요! 이야기책에서 읽어 보세요.', 'letter'); }
       else if (e.type === 'stage') {
         AU.fx('stage');
-        if (e.stage === 1) pending = pending || { kind: 'courage1' }; // 콩이가 처음으로 "어서 오세요"를 끝까지 말하는 장면
+        if (e.stage === 1) { s.story.kongiTalk = 'courage1'; UI.toast('콩이가 할 말이 있대요! 콩이를 눌러 보세요.', 'star'); UI.dirty = true; } // 콩이가 처음으로 "어서 오세요"를 끝까지 말하는 장면 (누르면)
         else UI.toast(`콩이 용기 3단계! 주문을 제일 빨리 받고, 콩이 손님은 ${D.KONGI_TIP[3]}배 · 붕어빵 값 +5%`, 'star');
       }
       else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5, 3); }
@@ -200,9 +199,17 @@
     if (!pending || ST.playing || UI.modalOpen()) return;
     const p = pending; pending = null;
     if (p.kind === 'visit') playVisit();
-    if (p.kind === 'crisis') crisis();
-    if (p.kind === 'courage1') courage1();
   }
+  // 콩이가 할 말이 있을 때 콩이(또는 목표 카드)를 누르면 장면을 봐요
+  game.kongiTalk = async function () {
+    const s = game.s, k = G.kongiTalk(s);
+    if (!k || ST.playing || UI.modalOpen()) return false;
+    AU.fx('ui');
+    if (k === 'courage1') { s.story.kongiTalk = null; await courage1(); }
+    else if (k === 'crisis') await crisis();
+    UI.dirty = true;
+    return true;
+  };
   async function courage1() {
     const s = game.s;
     await ST.play(D.COURAGE1_SCENE, { title: '콩이 용기 1단계' });
@@ -439,6 +446,11 @@
       // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원
       if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
         G.cheer(s, rt); AU.fx('meow'); return;
+      }
+      // 할 말이 있는 콩이 (머리 위 풍선까지) 누르면 장면
+      if (G.kongiTalk(s)) {
+        const a = S.catPos(s, 'kongi');
+        if (a && Math.abs(pt.x - a.x) <= 20 && pt.y >= a.y - 24 && pt.y <= a.y + 30) { game.kongiTalk(); return; }
       }
       // 골목 끝에서 기다리는 하루를 누르면 맞이하기
       const hw = G.haruWaiting(rt);

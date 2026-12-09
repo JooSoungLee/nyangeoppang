@@ -424,6 +424,8 @@
   };
   // 고비 장면: 용기 1단계 콩이를 응원한 횟수가 다 차면 (모찌·치즈가 조는 장면이라 둘 다 있어야 해요)
   G.crisisReady = (s) => s.courage.ready && s.courage.stage === 1 && G.hired(s, 'mochi');
+  // 콩이가 할 말이 있어요 (저절로 안 뜨고, 콩이·목표 카드를 누르면 장면): 용기 1단계 장면 또는 고비 장면
+  G.kongiTalk = (s) => s.story.kongiTalk || (G.crisisReady(s) ? 'crisis' : null);
   // 용기 막대: 지금 단계에서 다음 단계까지 { have, need, unit }
   G.courageProg = function (s) {
     const c = s.courage;

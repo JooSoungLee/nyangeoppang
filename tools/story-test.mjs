@@ -46,6 +46,11 @@ await ev('(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,ready:false,
 await sleep(600);
 await b.shot('crisis-00-before.png');
 await ev('NG.G.addCheer(NG.dev.game.s, NG.dev.game.rt, 1); 1');
+await sleep(2000);
+check(!(await ev('NG.STORY.playing')), '고비 장면이 저절로 안 뜸');
+check(!!(await ev('!!document.querySelector(\'#goal [data-act="kongiTalk"]\')')), '목표 카드에 콩이 들어 보기 단추');
+await b.shot('crisis-01-talk.png');
+ev('document.querySelector(\'#goal [data-act="kongiTalk"]\').click(); 1');
 await b.until('NG.STORY.playing', 5000);
 await runStory('crisis');
 await sleep(300);

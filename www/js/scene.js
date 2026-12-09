@@ -625,7 +625,13 @@
     const shy = rt.counter.shy && s.pos.counter === 'kongi' && !S.panel && !S.stage;
     // 고양이 요구 말풍선 (쓰다듬으면 들어줘요). 같은 고양이가 다른 말을 하는 동안엔 잠깐 비켜요
     const wn = rt.want;
-    if (wn && !big && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) && !(shy && wn.cat === 'kongi') && !(L && L.cat === wn.cat)) {
+    // 콩이가 할 말이 있으면 머리 위 풍선 (누르면 장면). 이때 요구 풍선은 숨어요 (같은 자리로 비켜 겹쳐서)
+    const talk = G.kongiTalk(s) && !big && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) && !shy;
+    if (talk) {
+      const a = anchor(s, 'kongi');
+      if (a) bubble('할 말이 있대요!', a.x, a.y - Math.abs(Math.sin(t * 4)) * 1.5, 10 * (1 + 0.08 * Math.sin(t * 7)), '#fff0f3', '#d9556e');
+    }
+    if (wn && !talk && !big && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) && !(shy && wn.cat === 'kongi') && !(L && L.cat === wn.cat)) {
       const a = anchor(s, wn.cat);
       if (a) {
         const left = wn.until - rt.t, blink = left < 5 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 6)) : 1; // 사라지기 전엔 깜빡깜빡
