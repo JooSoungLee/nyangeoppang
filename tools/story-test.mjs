@@ -29,7 +29,8 @@ async function runStory(tag) {
       await b.shot(`${tag}-${String(++n).padStart(2, '0')}-${s.panel || 'scene'}.png`);
       lastPanel = s.panel;
     }
-    await ev('document.getElementById("story").click(); document.getElementById("story").click(); 1');
+    // 고르기가 나오면 (잠깐 막힘이 풀린 뒤) 첫 번째를 골라요
+    await ev('(()=>{const c=document.querySelector("#story .st-choices:not(.wait) [data-choice]"); if(c){c.click();return 1} const st=document.getElementById("story"); st.click(); st.click(); return 1})()');
     await sleep(120);
   }
   return n;
@@ -49,6 +50,23 @@ await b.until('NG.STORY.playing', 5000);
 await runStory('crisis');
 await sleep(300);
 check((await ev('NG.dev.game.s.courage.stage')) === 2, '고비 장면 뒤 용기 2단계');
+await ev('NG.UI.closeAll(); 1');
+// 하루 방문: 골목 끝에서 기다리고, 맞이하기를 눌러야 이야기가 시작돼요
+await ev('(()=>{const s=NG.dev.game.s; s.story.visit=0; s.story.seen=[]; s.story.lastVisitAt=0; s.story.skipWait=false; return 1})()');
+await b.until('!!NG.G.haruWaiting(NG.dev.game.rt)', 8000).catch(() => {});
+check(!!(await ev('!!NG.G.haruWaiting(NG.dev.game.rt)')), '하루가 골목 끝에서 기다림');
+await sleep(2500);
+await b.shot('haru-00-waiting.png');
+check(!(await ev('NG.STORY.playing')), '하루가 와도 창이 저절로 안 뜸');
+check(!!(await ev('!!document.querySelector(\'#goal [data-act="greetHaru"]\')')), '목표 카드에 맞이하기 단추');
+ev('document.querySelector(\'#goal [data-act="greetHaru"]\').click(); 1');
+await b.until('NG.STORY.playing', 3000).catch(() => {});
+check(!!(await ev('NG.STORY.playing')), '맞이하기를 누르면 고르기 창');
+await runStory('haru-come');
+await b.until('NG.STORY.playing', 20000).catch(() => {});
+await runStory('haru-visit');
+await sleep(500);
+check((await ev('NG.dev.game.s.story.visit')) === 1, '하루 방문 1회 기록');
 await ev('NG.UI.closeAll(); 1');
 // 자전거 엔딩
 await ev('(()=>{const s=NG.dev.game.s; s.story.visit=10; s.story.seen=NG.DATA.VISITS.map(v=>v.id); s.bike=5; return 1})()');

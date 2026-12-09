@@ -176,21 +176,35 @@
     const menus = D.MENUS.filter((m) => s.menus.includes(m.id));
     const menu = type.id === 'haru' && s.menus.includes('cream') ? 'cream' : NG.pickWeighted(menus, (m) => menus.indexOf(m) + 1).id;
     const c = {
-      id: rt.nextId++, type: type.id, x: 175, slot: -1, state: 'walk', want, got: 0, menu,
+      id: rt.nextId++, type: type.id, x: 175, slot: -1, state: opts && opts.haru ? 'wait' : 'walk', want, got: 0, menu,
       patience: G.flow(s, d0).patience * (type.id === 'haru' ? 99 : 1), regular, walkPhase: Math.random() * 6,
       haru: !!(opts && opts.haru), met: false,
     };
     rt.customers.push(c);
     return c;
   }
+  // 골목 끝에서 기다리는 하루는 줄에 안 서요 (맞이하기를 누르면 들어와요)
   function queueList(rt) {
-    return rt.customers.filter((c) => c.state !== 'leave' && c.state !== 'sad');
+    return rt.customers.filter((c) => c.state !== 'leave' && c.state !== 'sad' && c.state !== 'wait');
   }
   function assignSlots(rt) {
     const q = queueList(rt).sort((a, b) => a.id - b.id);
-    // 하루는 맨 앞이 비면 먼저 (기다리게 하지 않게)
+    // 맞이한 하루는 지금 주문받는 손님 바로 다음 (오래 기다리게 하지 않게)
+    const h = q.find((c) => c.haru);
+    if (h && rt.counter.cust !== h) {
+      q.splice(q.indexOf(h), 1);
+      const at = rt.counter.cust ? q.indexOf(rt.counter.cust) + 1 : 0;
+      q.splice(at, 0, h);
+    }
     q.forEach((c, i) => { c.slot = i; });
   }
+  G.HARU_WAIT_X = 150;
+  G.haruWaiting = (rt) => rt.customers.find((c) => c.haru && c.state === 'wait') || null;
+  G.greetHaru = function (rt) {
+    const c = G.haruWaiting(rt); if (!c) return null;
+    c.state = 'walk';
+    return c;
+  };
 
   // ── 한 걸음 ─────────────────────────────
   G.step = function (s, rt, dt) {
@@ -235,7 +249,8 @@
     for (const c of rt.customers) {
       c.walkPhase += dt * 8;
       if (c.state === 'leave' || c.state === 'sad') { c.x += (c.state === 'sad' ? 34 : -34) * dt; continue; }
-      const tx = G.SLOT_X[Math.min(c.slot, G.SLOT_X.length - 1)] + (c.slot >= G.SLOT_X.length ? (c.slot - G.SLOT_X.length + 1) * 14 : 0);
+      if (c.state === 'wait') { const w = G.HARU_WAIT_X; c.moving = Math.abs(c.x - w) > 0.5; if (c.moving) c.x += Math.sign(w - c.x) * Math.min(Math.abs(w - c.x), 40 * dt); continue; }
+      const tx =G.SLOT_X[Math.min(c.slot, G.SLOT_X.length - 1)] + (c.slot >= G.SLOT_X.length ? (c.slot - G.SLOT_X.length + 1) * 14 : 0);
       if (Math.abs(c.x - tx) > 0.5) { c.x += Math.sign(tx - c.x) * Math.min(Math.abs(tx - c.x), 40 * dt); c.moving = true; }
       else c.moving = false;
       // 콩이가 얼어 있는 동안엔 줄 선 손님이 기다려 줘요 (콩이 때문에 손님을 잃지 않게)

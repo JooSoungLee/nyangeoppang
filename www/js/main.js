@@ -149,8 +149,8 @@
     const s = game.s, rt = game.rt;
     if (running) {
       G.step(s, rt, dt);
-      // 하루가 골목 끝에 나타나면 콩이가 어떻게 할지 골라요 (1장 하루 이야기만). 응원이 다 차면 고비 장면
-      if (!pending && !ST.playing && G.trySpawnHaru(s, rt) && G.nextVisit(s) && G.nextVisit(s).visit) pending = { kind: 'haruCome' };
+      // 하루가 골목 끝에 나타나 기다려요. 창은 안 띄우고, 맞이하기(목표 카드·하루 누르기)를 눌러야 이야기가 시작돼요. 응원이 다 차면 고비 장면
+      if (!ST.playing && G.trySpawnHaru(s, rt)) { AU.fx('haru'); UI.toast('하루가 골목 끝에 왔어요! 맞이해 주세요.', 'heart'); UI.dirty = true; }
       if (!pending && !ST.playing && G.crisisReady(s)) pending = { kind: 'crisis' };
       handleEvents();
       checkPending();
@@ -200,7 +200,6 @@
     if (!pending || ST.playing || UI.modalOpen()) return;
     const p = pending; pending = null;
     if (p.kind === 'visit') playVisit();
-    if (p.kind === 'haruCome') playHaruCome();
     if (p.kind === 'crisis') crisis();
     if (p.kind === 'courage1') courage1();
   }
@@ -210,6 +209,17 @@
     UI.toast(`콩이 용기 1단계! 콩이 손님은 붕어빵 값을 ${D.KONGI_TIP[1]}배 내요`, 'star');
     UI.dirty = true; game.save();
   }
+  // 기다리던 하루를 맞이해요: 하루가 줄로 들어오고, 1장 이야기면 콩이가 어떻게 할지 골라요
+  let greeting = false;
+  game.greetHaru = async function () {
+    const s = game.s, rt = game.rt;
+    if (greeting || ST.playing || UI.modalOpen() || !G.haruWaiting(rt)) return false;
+    greeting = true;
+    AU.fx('ui'); G.greetHaru(rt); UI.dirty = true;
+    const nv = G.nextVisit(s);
+    try { if (nv && nv.visit) await playHaruCome(); } finally { greeting = false; }
+    return true;
+  };
   // 하루가 골목 끝에서 다가와요: 숨기 / 자리 바꾸기 / 고개 내밀기
   async function playHaruCome() {
     const s = game.s, rt = game.rt, H = D.HARU_COME;
@@ -430,6 +440,9 @@
       if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
         G.cheer(s, rt); AU.fx('meow'); return;
       }
+      // 골목 끝에서 기다리는 하루를 누르면 맞이하기
+      const hw = G.haruWaiting(rt);
+      if (hw && Math.abs(pt.x - hw.x) <= 13 && pt.y >= 92 && pt.y <= 148) { game.greetHaru(); return; }
       // 요구 말풍선을 눌러도 그 고양이를 쓰다듬은 걸로
       let h = null;
       if (rt.want) {

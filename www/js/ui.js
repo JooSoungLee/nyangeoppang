@@ -148,6 +148,7 @@
     }
     if (act === 'tryon') { UI.tryOn(id); return true; }
     if (act === 'callHaru') { game.callHaru(); return true; }
+    if (act === 'greetHaru') { game.greetHaru(); return true; }
     if (act === 'bike') { game.buyBike(); return true; }
     if (act === 'rush') { game.rush(); return true; }
     if (act === 'shopItem') { UI.open('shop'); return true; }
@@ -246,6 +247,10 @@
     const kongiAt = s.pos.counter === 'kongi';
     const counterBtn = kongiAt ? null : { act: 'kongiCounter', text: '콩이를 주문대로' };
     if (!s.story.prologue) return null;
+    if (G.haruWaiting(rtm())) {
+      const nv = G.nextVisit(s), v = nv && nv.visit;
+      return { icon: 'heart', title: '하루가 왔어요!', sub: v ? `「${v.title}」 · 골목 끝에서 기다리고 있어요` : '골목 끝에서 기다리고 있어요', btn: { act: 'greetHaru', text: '맞이하기', hot: true } };
+    }
     if (G.canBuyBike(s)) return { icon: 'bike', title: '빨간 자전거를 선물할 수 있어요!', sub: '부품을 다 모아 자전거가 완성됐어요', btn: { act: 'bike', text: '선물하러 가기', hot: true } };
     if (s.story.chapterDone) {
       const nv = G.nextVisit(s);
@@ -292,7 +297,7 @@
     const el = $('#goal');
     if (!s.story.prologue) { el.hidden = true; return; }
     el.hidden = false;
-    const mi = G.canBuyBike(s) ? null : missionInfo();
+    const mi = G.canBuyBike(s) || G.haruWaiting(rtm()) ? null : missionInfo(); // 하루가 기다리면 맞이하기가 먼저
     const g = mi || goalInfo();
     if (!g) return;
     const sig = JSON.stringify(g);

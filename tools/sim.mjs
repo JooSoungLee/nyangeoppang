@@ -151,6 +151,7 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       if (G.canCheer(s, rt)) { cw += dt; if (cw >= 1) { G.cheer(s, rt); cw = 0; } } else cw = 0;
       if (G.crisisReady && G.crisisReady(s)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문, 응원 ${s.courage.cheers}번)`); }
       G.trySpawnHaru(s, rt);
+      if (G.haruWaiting(rt)) G.greetHaru(rt); // 골목 끝에서 기다리는 하루를 바로 맞이해요
       for (const e of rt.events) if (e.type === 'haruFront') {
         const nv = G.nextVisit(s);
         if (nv && nv.visit) log.push(`${at()}  하루 방문 ${nv.visit.id} ${nv.visit.title}  (돈 ${fmt(s.money)}, ${parts(s)})`);

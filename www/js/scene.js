@@ -281,7 +281,7 @@
 
     // 손님 (뒤에 선 사람부터)
     orders = [];
-    const cs = rt.customers.slice().sort((a, b) => b.x - a.x);
+    const cs = rt.customers.slice().sort((a, b) => (a.state === 'wait') - (b.state === 'wait') || b.x - a.x); // 기다리는 하루는 맨 앞에 보이게
     for (const c of cs) {
       const f = c.moving || c.state === 'leave' || c.state === 'sad' ? (Math.floor(c.walkPhase) % 2) + 1 : 0;
       const img = A.cust(c.haru ? 'haru' : c.type, f);
@@ -612,6 +612,12 @@
       else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, '#ffe14d', '#2a2530'); }
     }
     for (const o of orders) drawOrder(o);
+    // 골목 끝에서 기다리는 하루: 머리 위 "!" (누르면 맞이하기)
+    const hw = G.haruWaiting(rt);
+    if (hw && !hw.moving && !S.panel && !S.stage) {
+      const pulse = 1 + 0.08 * Math.sin(t * 7);
+      bubble('하루 왔어요!', hw.x, 110 - Math.abs(Math.sin(t * 4)) * 2, 10 * pulse, '#fff0f3', '#d9556e');
+    }
     // 장면 글자는 한 번에 하나만. 얼어붙은 콩이의 응원 풍선이 먼저예요 (큰 글자만 잠깐 덮어요)
     const L = S.line && S.line.t < S.line.life ? S.line : null;
     if (S.line) { S.line.t += 1 / 60; if (!L) S.line = null; }
