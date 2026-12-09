@@ -54,6 +54,15 @@
         const prev = S.stage || {};
         const nx = Object.assign({}, prev, ln.stage);
         if (ln.stage.cust) nx.cust = prev.cust && prev.cust.type === ln.stage.cust.type ? Object.assign(prev.cust, ln.stage.cust) : Object.assign({}, ln.stage.cust);
+        // 배우 고양이: 고양이마다 이어서 고쳐요 (서 있던 자리에서 다음 자리로 걸어가요). null이면 퇴장
+        if (ln.stage.actors) {
+          nx.actors = Object.assign({}, prev.actors);
+          for (const id in ln.stage.actors) {
+            const v = ln.stage.actors[id];
+            if (!v) delete nx.actors[id];
+            else nx.actors[id] = Object.assign(prev.actors && prev.actors[id] ? prev.actors[id] : {}, v);
+          }
+        }
         S.stage = nx;
       }
     }

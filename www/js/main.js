@@ -106,7 +106,7 @@
     G.refreshDaily(s); // 첫날 출석 선물은 달력(빨간 점)에서 직접 받아요. 예전엔 받은 표시만 하고 선물은 안 줬어요
     s.money += 300;
     game.save();
-    UI.hint('molds', '틀을 톡톡 누르면 더 빨리 구워져요');
+    UI.hint('molds', '틀을 톡톡 누르면 바로 구워져요');
   }
   async function welcomeBack(away) {
     const s = game.s;
@@ -182,6 +182,9 @@
       else if (e.type === 'notebook') { AU.fx('ui'); }
       else if (e.type === 'haruFront') { pending = { kind: 'visit' }; AU.fx('haru'); }
       else if (e.type === 'heart') UI.flyHeart(e.cat);
+      else if (e.type === 'combo') comboQ.push(e.id); // 창이 없을 때 발견 카드
+      else if (e.type === 'goldfish') AU.fx('unlock');
+      else if (e.type === 'concert') { AU.fx('rush'); S.say('nabi', '♪ 붕어빵 사세요~ ♪', 4, 3); }
       else if (e.type === 'cheer') { AU.fx('stage'); if (UI.hintAt === 'kongi') { UI.hint(null); s.tut.cheerDone = true; } }
       else if (e.type === 'fever') { AU.fx('rush'); if (UI.hintAt === 'cats') UI.hint(null); }
       else if (e.type === 'freeze') { if (!s.tut.cheerDone && !UI.hintFor && !ST.playing) UI.hint('kongi', '콩이가 얼어붙었어요! 콩이를 톡 눌러 응원해 주세요'); }
@@ -195,7 +198,9 @@
       dexPrev[c.id] = n;
     }
   }
+  const comboQ = [];
   function checkPending() {
+    if (comboQ.length && !ST.playing && !UI.modalOpen() && !S.fx.reveal) { AU.fx('secret'); UI.revealCombo(comboQ.shift()); game.save(); return; }
     if (!pending || ST.playing || UI.modalOpen()) return;
     const p = pending; pending = null;
     if (p.kind === 'visit') playVisit();
@@ -299,7 +304,7 @@
   // 하루가 가면: 바꾼 자리를 되돌리고 콩이도 다시 나와요
   function endHaru() {
     const s = game.s, rt = game.rt;
-    if (rt.haruSwap) { const p = JSON.parse(rt.haruSwap); if (Object.values(p).every((c) => !c || G.hired(s, c))) { s.pos = p; rt.counter.cust = null; rt.counter.phase = 'idle'; } }
+    if (rt.haruSwap) { const p = JSON.parse(rt.haruSwap); if (Object.values(p).every((c) => !c || G.hired(s, c))) { s.pos = p; G.resetCounters(rt); } }
     rt.haruSwap = null; rt.haruChoice = null; S.hold = null;
   }
   function counterTip() {
@@ -314,8 +319,8 @@
   }
 
   // ── 단추가 부르는 일 ─────────────────────────
-  // 고용: 치즈·모찌는 짧은 장면, 새 알바는 한 줄 알림
-  const HIRE_TITLE = { cheese: '치즈가 온 날', mochi: '모찌가 온 날' };
+  // 고용: 고양이마다 짧은 장면 (고용이 끝난 뒤에 틀어요. 건너뛰거나 새로고침해도 고용은 그대로, 다시 안 틀어요)
+  const HIRE_TITLE = {}; for (const id of D.HIRE_ORDER) HIRE_TITLE[id] = D.CATS[id].name + NG.josa(D.CATS[id].name, '이', '가') + ' 온 날';
   const HIRE_TOAST = {
     cheese: '치즈를 고용했어요! 치즈가 주문을 받고, 콩이는 굽기만 해요',
     mochi: '모찌를 고용했어요! 굽는 손이 늘어 틀을 더 놓을 수 있어요',
@@ -338,12 +343,18 @@
     return out;
   }
   game.buyStage = async function () {
-    const s = game.s;
+    const s = game.s, from = s.shop || 0;
     if (!G.buyStage(s, game.rt)) return false;
     const st = G.stage(s);
     AU.fx('unlock'); UI.hint(null); UI.dirty = true; game.save();
+    // 옛 가게에 공사 먼지 → 번쩍 새 가게 (그다음 고양이 한마디)
+    setTimeout(() => AU.fx('stage'), 1400);
+    await S.revealStage(from, st.name);
     const L = stageLines(st);
     if (L) await ST.play(L, { title: st.name });
+    // 가게 특기 셋 중 하나 고르기
+    const pk = await UI.pickPerk(G.perkChoices());
+    if (pk) { G.takePerk(s, pk); AU.fx('stage'); }
     const nh = G.nextHire(s);
     UI.toast(`${st.name}${NG.josa(st.name, '이', '가')} 됐어요! 고양이 자리 ${st.seats}개${nh && G.hireRoom(s) ? ` · 이제 ${D.CATS[nh].name}${NG.josa(D.CATS[nh].name, '을', '를')} 고용할 수 있어요` : ''}`, 'star');
     UI.dirty = true; game.save();
@@ -404,7 +415,7 @@
   game.replay = function (id) {
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
     if (id === 'first' || id === 'hire_cheese') return ST.play(D.HIRE_SCENES.cheese, { title: HIRE_TITLE.cheese });
-    if (id === 'hire_mochi') return ST.play(D.HIRE_SCENES.mochi, { title: HIRE_TITLE.mochi });
+    if (id.startsWith('hire_') && D.HIRE_SCENES[id.slice(5)]) return ST.play(D.HIRE_SCENES[id.slice(5)], { title: HIRE_TITLE[id.slice(5)] });
     if (id === 'finale') return ST.play(D.FINALE, { music: 'finale', title: '빨간 자전거' });
     const st = D.SHOP_STAGES.find((x) => 'stage_' + x.id === id);
     if (st) return ST.play(stageLines(st), { title: st.name });
@@ -428,7 +439,19 @@
       s.cos.equip[slot] = p.cosmetic;
     }
     if (id === 'tip') { s.iap.tips++; if (s.letters.dev) s.letters.dev.read = false; else G.giveLetter(s, game.rt, 'dev'); }
-    if (!silent) { AU.fx('unlock'); UI.toast(id === 'tip' ? '고마워요! 만든 사람이 편지를 보냈어요.' : '고마워요! 바로 쓸 수 있어요.', 'heart'); }
+    if (id === 'lucky') s.iap.lucky = true;
+    // 냥 꾸러미: 산 그때 가게 수입으로 계산 (첫 장사 꾸러미는 다시 받기를 해도 한 번만)
+    let got = 0;
+    if (p.pack && !(id === 'starter' && s.iap.starter)) {
+      got = G.packAmount(s, id); s.money += got; s.iap.packs++;
+      if (id === 'starter') { s.iap.starter = true; s.rush.coupons += D.PACKS.starter.coupons; }
+      S.packRain && S.packRain(got);
+    }
+    if (!silent) {
+      AU.fx('unlock');
+      const msg = id === 'tip' ? '고마워요! 만든 사람이 편지를 보냈어요.' : got ? `+${NG.fmt(got)} 받았어요! 고마워요.` : id === 'lucky' ? '복고양이가 왔어요! 이제 번 돈이 2배예요.' : '고마워요! 바로 쓸 수 있어요.';
+      UI.toast(msg, got ? 'coin' : 'heart');
+    }
     UI.dirty = true; game.save();
   };
 
@@ -442,10 +465,10 @@
       const pt = S.toLogical(e.clientX, e.clientY);
       // 톡톡 하다 뜬 확대 풍선을 눌러도 그 틀을 누른 걸로 (고양이 머리 위라 쓰다듬기로 잘못 가지 않게)
       const zi = S.zoomAt(s, rt, pt);
-      if (zi >= 0) { G.tapMold(s, rt, zi); AU.fx('sizzle'); AU.fx('tapCoin'); s.tut.taps = (s.tut.taps || 0) + 1; return; }
-      // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원
+      if (zi >= 0) { bake(zi); return; }
+      // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원 + 바로 건네기
       if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
-        G.cheer(s, rt); AU.fx('meow'); return;
+        AU.fx('meow'); serve(); return;
       }
       // 할 말이 있는 콩이 (머리 위 풍선까지) 누르면 장면
       if (G.kongiTalk(s)) {
@@ -455,38 +478,60 @@
       // 골목 끝에서 기다리는 하루를 누르면 맞이하기
       const hw = G.haruWaiting(rt);
       if (hw && Math.abs(pt.x - hw.x) <= 13 && pt.y >= 92 && pt.y <= 148) { game.greetHaru(); return; }
-      // 요구 말풍선을 눌러도 그 고양이를 쓰다듬은 걸로
-      let h = null;
+      // 요구 말풍선은 말풍선을 눌러야만 들어줘요 (뜬 지 0.8초 안엔 무시: 연타하다 모르고 눌리지 않게)
       if (rt.want) {
         const a = S.catPos(s, rt.want.cat);
-        if (a && Math.abs(pt.x - a.x) <= 20 && pt.y >= a.y - 20 && pt.y <= a.y) h = { kind: 'cat', id: rt.want.cat };
+        if (a && Math.abs(pt.x - a.x) <= 20 && pt.y >= a.y - 20 && pt.y <= a.y) {
+          const cat = rt.want.cat, r = G.tapWant(s, rt);
+          if (r) { S.wantPop(cat); S.pet(s, cat, r); AU.fx('pop'); AU.fx('unlock'); UI.dirty = true; game.save(); }
+          return;
+        }
       }
-      h = h || S.hit(s, rt, pt);
+      const h = S.hit(s, rt, pt);
       if (!h) return;
-      if (h.kind === 'mold') {
-        G.tapMold(s, rt, h.i); AU.fx('sizzle'); AU.fx('tapCoin');
-        s.tut.taps = (s.tut.taps || 0) + 1;
+      if (h.kind === 'mold') bake(h.i);
+      // 주문대 고양이 = 바로 건네기, 굽는 고양이 = 그 틀 바로 굽기 (고양이 몸을 누르는 건 언제나 일)
+      else if (h.kind === 'cat' && s.pos.counter === h.id) serve();
+      else if (h.kind === 'cat' && G.isBaker(s, h.id)) {
+        if (h.id === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; S.pet(s, 'mochi', { text: '모찌가 깼어요!', good: 1 }); }
+        const i = G.moldOf(s, rt, h.id); if (i >= 0) bake(i);
       } else if (h.kind === 'cat') {
         const r = G.petCat(s, rt, h.id); S.pet(s, h.id, r); AU.fx('meow');
-        if (r && r.want) { AU.fx('unlock'); UI.dirty = true; game.save(); }
-        else if (r && r.good) AU.fx('ui');
-        else if (Math.random() < 0.35 && D.THOUGHTS[h.id]) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
+        if (r && r.good) AU.fx('ui');
+        else {
+          const ct = D.COS_TALK[s.cos.equip[h.id]];
+          if (ct && Math.random() < 0.5) S.say(h.id, ct.pet[Math.floor(Math.random() * ct.pet.length)], 2.6);
+          else if (Math.random() < 0.35 && D.THOUGHTS[h.id]) { const th = D.THOUGHTS[h.id]; S.say(h.id, th[Math.floor(Math.random() * th.length)], 2.6); }
+        }
       } else if (h.kind === 'notebook') {
         G.tapNotebook(s, rt);
       } else if (h.kind === 'cust') {
         const c = h.c, def = D.CUSTOMERS.find((x) => x.id === c.type), n = s.dex[c.type] || 0;
         S.talk(c.id, n ? `${def.name}: ${def.lines[n >= D.REGULAR_AT ? 1 : 0]}` : '처음 보는 손님이에요', 2.8);
         AU.fx('ui');
-      } else if (h.kind === 'case') {
-        S.float(`진열장 ${s.tray}/${G.trayCap(s)}`, 82, 96, { color: '#ffffff', size: 10, pri: 3 });
-      }
+      } else if (h.kind === 'case') serve(h.lane);
     });
+  }
+
+  // 굽기·건네기 (누른 손의 소리·도움말)
+  function bake(i) {
+    const s = game.s, n = G.tapBake(s, game.rt, i);
+    if (n) { AU.fx('sizzle'); s.tut.taps = (s.tut.taps || 0) + 1; } else AU.fx('ui');
+  }
+  function serve(lane) {
+    const s = game.s, r = G.tapServe(s, game.rt, lane);
+    if (r.ok) { AU.fx(r.money ? 'tapCoin' : 'sizzle'); s.tut.serves = (s.tut.serves || 0) + 1; }
+    else AU.fx('ui');
   }
 
   // ── 처음 하는 사람 도움말 ─────────────────────
   function tutorial() {
     const s = game.s;
-    if (UI.hintFor === '틀을 톡톡 누르면 더 빨리 구워져요' && (s.tut.taps || 0) >= 3) { UI.hint(null); s.tut.tapDone = true; }
+    if (UI.hintFor === '틀을 톡톡 누르면 바로 구워져요' && (s.tut.taps || 0) >= 3) { UI.hint(null); s.tut.tapDone = true; }
+    // 다음: 주문대 고양이를 누르면 바로 건네요 (손님이 기다리고 붕어빵이 있을 때 한 번)
+    const ctr = game.rt.counter;
+    if (s.tut.tapDone && !s.tut.serveTip && !UI.hintFor && !ST.playing && ctr.cust && !ctr.cust.haru && s.tray >= ctr.cust.want - ctr.cust.got) { s.tut.serveTip = (s.tut.serves || 0) + 2; UI.hint('counter', '주문대 고양이나 진열장을 누르면 손님에게 바로 건네요'); }
+    if (UI.hintAt === 'counter' && (s.tut.serves || 0) >= s.tut.serveTip) UI.hint(null);
     // 치즈를 고용할 돈이 모이면 아래 목록을 가리켜요. 고용한 뒤엔 불 세기
     if (s.tut.tapDone && !s.tut.hireTip && G.canHire(s, 'cheese') && !UI.hintFor) { s.tut.hireTip = 1; UI.hint('panel', '돈이 모였어요! 아래에서 치즈를 고용해 보세요'); }
     if (!s.tut.buyDone && Object.keys(D.UPGRADES).some((id) => s.lv[id] > 0)) { s.tut.buyDone = true; if (UI.hintAt === 'panel') UI.hint(null); }

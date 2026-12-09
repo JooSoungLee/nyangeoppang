@@ -37,18 +37,20 @@ function buyGreedy(s, rt, cap = Infinity) {
   const got = [];
   for (const [k, id, cost] of want) {
     if (s.money < cost || cost > cap) continue;
-    const ok = k === 'up' ? G.buyUp(s, rt, id) : k === 'menu' ? G.buyMenu(s, id) : k === 'decor' ? G.buyDecor(s, id) : k === 'stage' ? G.buyStage(s, rt) : k === 'part' ? G.buyPart(s) : G.hire(s, rt, id);
+    const ok = k === 'up' ? G.buyUp(s, rt, id) : k === 'menu' ? G.buyMenu(s, id) : k === 'decor' ? G.buyDecor(s, id) : k === 'stage' ? simStage(s, rt) : k === 'part' ? G.buyPart(s) : G.hire(s, rt, id);
     if (ok) got.push(k === 'hire' ? `${D.CATS[id].name} 고용` : k === 'stage' ? `가게 단계: ${G.stage(s).name}` : k === 'part' ? `자전거 ${D.BIKE_PARTS[s.bike - 1].name} (${s.bike}/5)` : k === 'up' ? `${D.UPGRADES[id].name} ${s.lv[id]}` : k === 'menu' ? `메뉴 ${id}` : `꾸미기 ${id}`);
   }
   return got;
 }
+// 가게를 넓히면 특기 셋 중 첫 번째를 골라요 (게임에선 사람이 고름)
+function simStage(s, rt) { if (!G.buyStage(s, rt)) return false; if (G.perkChoices) G.takePerk(s, G.perkChoices()[0].id); return true; }
 // "다음:" 한 줄을 따라가는 사람: 다음 것을 살 수 있으면 먼저 사고, 그 밖엔 다음 것 값의 30%보다 싼 것만 사요
 function buyFollow(s, rt) {
   if (!G.nextGoal) return buyGreedy(s, rt);
   const got = [];
   for (let k = 0; k < 30; k++) {
     const g = G.nextGoal(s); if (!g || !g.can) break;
-    const ok = g.kind === 'hire' ? G.hire(s, rt, g.id) : g.kind === 'shop' ? G.buyStage(s, rt) : G.buyPart(s);
+    const ok = g.kind === 'hire' ? G.hire(s, rt, g.id) : g.kind === 'shop' ? simStage(s, rt) : G.buyPart(s);
     if (!ok) break;
     got.push(g.kind === 'hire' ? `${D.CATS[g.id].name} 고용` : g.kind === 'shop' ? `가게 단계: ${G.stage(s).name}` : `자전거 ${D.BIKE_PARTS[s.bike - 1].name} (${s.bike}/5)`);
   }
@@ -88,14 +90,18 @@ function firstMinutes() {
   for (let step = 0; clock - t0 < 15 * 60000; step++) {
     const dt = 0.1; clock += dt * 1000;
     G.step(s, rt, dt);
-    // 처음 3분은 1초에 두 번, 그 뒤엔 1초에 한 번 틀을 눌러요
+    // 1초에 두 번 눌러요: 손님이 기다리고 붕어빵이 있으면 주문대 고양이(건네기), 아니면 굽는 틀
     tapT += dt;
-    const rate = clock - t0 < 180000 ? 0.5 : 1;
-    if (tapT >= rate && rt.molds.length) { tapT = 0; tapEarned += G.tapMold(s, rt, Math.floor(Math.random() * rt.molds.length)) || 0; }
+    if (tapT >= 0.5 && rt.molds.length) {
+      tapT = 0;
+      const c = (G.counters ? G.counters(rt).slice(0, G.lanes(s)) : [rt.counter]).map((k) => k.cust).find((q) => q && !q.haru && s.tray >= q.want - q.got);
+      if (G.tapServe && c) { const r = G.tapServe(s, rt); if (r.money) tapEarned += r.money; }
+      else (G.tapBake || G.tapMold)(s, rt, Math.floor(Math.random() * rt.molds.length));
+    }
     // 얼어붙은 콩이는 0.8초 뒤에 응원
     if (G.canCheer && G.canCheer(s, rt)) { cheerWait += dt; if (cheerWait > 0.8) { G.cheer(s, rt); cheerWait = 0; } } else cheerWait = 0;
-    // 고양이 요구 말풍선은 2초 뒤에 쓰다듬어 들어줘요
-    if (rt.want && rt.t - (rt.want.until - D.WANT.life) > 2) { const r = G.petCat(s, rt, rt.want.cat); if (r && r.want) { wantEarned += r.money; wants++; } }
+    // 고양이 요구 말풍선은 2초 뒤에 눌러 들어줘요
+    if (rt.want && rt.t - (rt.want.until - D.WANT.life) > 2) { const r = G.tapWant ? G.tapWant(s, rt) : G.petCat(s, rt, rt.want.cat); if (r && r.want) { wantEarned += r.money; wants++; } }
     rt.events.length = 0;
     // 목표 보상은 바로 받아요
     while (G.mission(s) && G.mission(s).done) { const m = G.mission(s); const r = G.claimMission(s); out.push(`${mm()}  목표 ${m.no} 「${m.m.text}」 → ${r.money ? '+' + fmt(r.money) : '쿠폰 ' + r.coupon}`); }
@@ -109,7 +115,7 @@ function firstMinutes() {
       if (got.length) { const gap = (clock - lastBuy) / 1000; if (gap > longest) { longest = gap; waitFrom = lastBuy; } lastBuy = clock; }
     }
     const min = (clock - t0) / 60000;
-    for (const m of marks) if (min >= m) { marks.delete(m); out.push(`${String(m).padStart(2)}분: 누르기로 번 돈 ${fmt(tapEarned)}${s.lv.paw !== undefined ? ' (앞발 ' + s.lv.paw + ')' : ''} / 돈 ${fmt(s.money)} / 분당 ${fmt(G.incomePerMin(s))} / 고양이 ${(s.hired || ['kongi', 'cheese', 'mochi']).length} / 틀 ${rt.molds.length} / 손님 ${s.stats.served}명 · 그냥 간 손님 ${s.stats.lost}명 · ${lvs()}`); }
+    for (const m of marks) if (min >= m) { marks.delete(m); out.push(`${String(m).padStart(2)}분: 손으로 건네 번 돈 ${fmt(tapEarned)}${s.lv.paw !== undefined ? ' (앞발 ' + s.lv.paw + ')' : ''} / 돈 ${fmt(s.money)} / 분당 ${fmt(G.incomePerMin(s))} / 고양이 ${(s.hired || ['kongi', 'cheese', 'mochi']).length} / 틀 ${rt.molds.length} / 손님 ${s.stats.served}명 · 그냥 간 손님 ${s.stats.lost}명 · ${lvs()}`); }
   }
   if (D.WANT) out.push(`고양이 요구 들어준 횟수 ${wants}번 · 그걸로 번 돈 ${fmt(wantEarned)}`);
   out.push(`아무것도 못 사고 기다린 가장 긴 시간: ${Math.round(longest)}초 (${Math.floor((waitFrom - t0) / 60000)}분째부터)`);
@@ -119,7 +125,7 @@ function firstMinutes() {
 
 const DAYS = Number(process.argv[2] || 21);
 const SESSIONS = [[8, 10], [12.5, 10], [19, 30], [22.5, 12]]; // 한국 시각, 분
-console.log('== 처음 15분 (톡톡 누르고 응원하는 사람) ==');
+console.log('== 처음 15분 (1초에 두 번 굽기·건네기를 누르고 응원하는 사람) ==');
 console.log(firstMinutes().join('\n'));
 console.log('\n== 하루 네 번 들어와 노는 사람 ==');
 

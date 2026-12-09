@@ -16,8 +16,12 @@
     danchu: { name: '단추', desc: '턱시도 고양이. 깔끔쟁이라 붕어빵을 자로 잰 듯 줄 세워요.', job: '진열', about: '진열장이 1.5배 · 치즈가 몰래 못 먹게 지켜요', station: 'case', cost: 60000000 },
     latte: { name: '라떼', desc: '샴 고양이. 반죽에 깐깐한 장인이에요. 절대 졸지 않아요.', job: '반죽 준비', about: '모든 틀이 30% 더 빨리 구워져요', station: 'dough', cost: 400000000 },
     kkamang: { name: '까망', desc: '까만 고양이. 말은 없지만 봉투 접는 솜씨는 최고예요.', job: '포장', about: '손님이 한 번에 1개 더 사 가요', station: 'pack', cost: 1500000000 },
+    // 1장 뒤 (가게 단계 6·7·8에서 자리가 생겨요)
+    bori: { name: '보리', desc: '고등어 무늬 고양이. 늘 뛰어다니는 배달꾼. 멈춰 있으면 제자리에서 통통 뛰어요.', job: '배달', about: '가게를 비운 동안 수입이 15% 더 쌓여요', station: 'deliver', cost: 4000000000 },
+    hodu: { name: '호두', desc: '갈색 줄무늬 통통 고양이. 느긋한 화가라 붕어빵마다 초코로 얼굴을 그려요.', job: '그림', about: '붕어빵 값을 15% 더 받아요', station: 'paint', cost: 12000000000 },
+    byeol: { name: '별이', desc: '은빛 러시안블루. 창틀에 앉아 늘 하늘을 봐요. 말수는 적지만 다 보고 있어요.', job: '별 보기', about: '틀을 누르면 특제 붕어빵이 더 자주 나와요', station: 'sky', cost: 30000000000 },
   };
-  D.HIRE_ORDER = ['cheese', 'mochi', 'nabi', 'danchu', 'latte', 'kkamang'];
+  D.HIRE_ORDER = ['cheese', 'mochi', 'nabi', 'danchu', 'latte', 'kkamang', 'bori', 'hodu', 'byeol'];
   D.MAIN_CATS = ['kongi', 'cheese', 'mochi']; // 굽기·주문대 자리를 바꿀 수 있는 고양이
   // ── 가게 단계: 가게 돈으로 넓혀요. 자리(고용할 수 있는 고양이 수)가 늘고 손님·값도 올라요 ──
   // cust: 손님 배수, price: 붕어빵 값 배수 (처음부터 따진 값). silly: 터무니없는 단계
@@ -26,22 +30,22 @@
     { id: 'tent', name: '포장마차', seats: 4, cost: 900000, cust: 1.2, price: 1.1, about: '주황 천막에 비닐 문. 추운 날에도 손님이 들어와요.' },
     { id: 'shop', name: '작은 가게', seats: 5, cost: 25000000, cust: 1.45, price: 1.25, about: '벽과 문이 있는 진짜 가게. 간판도 커져요.' },
     { id: 'two', name: '2층 붕어빵집', seats: 6, cost: 200000000, cust: 1.75, price: 1.45, about: '위층에 창문이 생겨요. 골목에서 제일 높은 집.' },
-    { id: 'street', name: '붕어빵 거리', seats: 7, cost: 800000000, cust: 2.1, price: 1.7, about: '골목 전체가 붕어빵 가게. 다 우리 분점이에요.' },
-    { id: 'city', name: '붕어빵 도시', seats: 7, cost: 3000000000, cust: 2.5, price: 2.1, silly: 1, about: '빌딩도 붕어빵 모양. 시장님도 고양이래요.' },
-    { id: 'island', name: '붕어빵 섬', seats: 7, cost: 8000000000, cust: 2.9, price: 2.7, silly: 1, about: '붕어빵 모양 섬을 샀어요. 왜냐고요? 묻지 마세요.' },
-    { id: 'space', name: '붕어빵 우주정거장', seats: 7, cost: 20000000000, cust: 3.4, price: 3.6, silly: 1, about: '지구엔 자리가 없대요. 그래서 우주로.' },
+    { id: 'street', name: '붕어빵 거리', seats: 7, cost: 1800000000, cust: 2.1, price: 1.7, about: '골목 전체가 붕어빵 가게. 다 우리 분점이에요.' },
+    { id: 'city', name: '붕어빵 도시', seats: 8, cost: 3000000000, cust: 2.5, price: 2.1, silly: 1, about: '빌딩도 붕어빵 모양. 시장님도 고양이래요.' },
+    { id: 'island', name: '붕어빵 섬', seats: 9, cost: 8000000000, cust: 2.9, price: 2.7, silly: 1, about: '붕어빵 모양 섬을 샀어요. 왜냐고요? 묻지 마세요.' },
+    { id: 'space', name: '붕어빵 우주정거장', seats: 10, cost: 20000000000, cust: 3.4, price: 3.6, silly: 1, about: '지구엔 자리가 없대요. 그래서 우주로.' },
   ];
   // ── 빨간 자전거: 가게 돈으로 부품을 하나씩 사서 리어카 옆에서 조립해요 ──
   D.BIKE_PARTS = [
     { id: 'wheel', name: '바퀴', cost: 300000 }, // 40만 → 30만 (2026-12-09)
     { id: 'saddle', name: '안장', cost: 10000000 },
     { id: 'basket', name: '바구니', cost: 150000000 },
-    { id: 'bell', name: '벨', cost: 500000000 },
-    { id: 'paint', name: '빨간 페인트', cost: 1000000000 },
+    { id: 'bell', name: '벨', cost: 1200000000 },
+    { id: 'paint', name: '빨간 페인트', cost: 3000000000 },
   ];
   D.OLD_BIKE_COST = 300000; // 예전 저금통 (저장 옮길 때만)
   // 화면 위 "다음:" 한 줄 차례. 고용 → 가게 단계 → 자전거 부품이 번갈아 나와요
-  D.ROADMAP = ['hire:cheese', 'hire:mochi', 'bike:1', 'shop:1', 'hire:nabi', 'bike:2', 'shop:2', 'hire:danchu', 'bike:3', 'shop:3', 'hire:latte', 'bike:4', 'shop:4', 'bike:5', 'hire:kkamang', 'shop:5', 'shop:6', 'shop:7'];
+  D.ROADMAP = ['hire:cheese', 'hire:mochi', 'bike:1', 'shop:1', 'hire:nabi', 'bike:2', 'shop:2', 'hire:danchu', 'bike:3', 'shop:3', 'hire:latte', 'bike:4', 'shop:4', 'bike:5', 'hire:kkamang', 'shop:5', 'hire:bori', 'shop:6', 'hire:hodu', 'shop:7', 'hire:byeol'];
   D.POS = { left: '왼쪽 굽기', counter: '주문대', right: '오른쪽 굽기' };
   D.SOLO_BAKE = 0.35; // 혼자 일할 때는 주문까지 받느라 굽는 손이 느려요
   D.MOLDS_PER_SEAT = { counter: 2, side: 4 }; // 자리 하나에 놓을 수 있는 틀 (혼자일 땐 주문대 앞에 2개까지)
@@ -86,8 +90,9 @@
   D.UPGRADES = {
     mold: { name: '붕어빵 틀', icon: 'mold', max: 7, base: 900, mul: 5.2, about: '한 번에 굽는 붕어빵이 늘어요', looks: [[0, '무쇠 붕어빵 틀'], [3, '구리 붕어빵 틀'], [6, '황금 붕어빵 틀']] },
     // 첫 생김새 변화는 처음 몇 분 안에 보이게 (2026-12-09: 화로 5→3, 진열장 4→3, 간판 6→4, 반죽 5→3)
-    heat: { name: '화로', icon: 'flame', max: 25, base: 150, mul: 1.86, about: '더 빨리 구워져요', looks: [[0, '연탄 화로'], [3, '숯불 화로'], [9, '무쇠 화로'], [16, '푸른 불꽃 화로'], [22, '용암 화로']] },
-    paw: { name: '앞발 힘', icon: 'paw', max: 25, base: 300, mul: 2.0, keepName: true, about: '틀을 누를 때 버는 돈이 늘어요', looks: [[0, '말랑 앞발'], [3, '꾹꾹 앞발'], [10, '번개 앞발'], [20, '황금 앞발']] },
+    // looks: [레벨, 이름, 등장할 때 한마디]. 다음 모습은 목록에 실루엣으로 보여 줘요 (2026-12-09: 화로·앞발 7단계로)
+    heat: { name: '화로', icon: 'flame', max: 25, base: 150, mul: 1.86, about: '더 빨리 구워져요', looks: [[0, '연탄 화로', '콩이가 처음 피운 연탄불'], [3, '숯불 화로', '불똥이 톡톡 튀어요'], [6, '무쇠 화로', '하얗게 달아오른 불'], [10, '푸른 불꽃 화로', '파란 불은 더 뜨겁대요'], [14, '마법 불꽃 화로', '보랏빛 불꽃이 춤춰요'], [18, '용암 화로', '틀 밑에 용암이 부글부글'], [22, '태양 화로', '작은 해가 붕어빵을 구워요']] },
+    paw: { name: '앞발 힘', icon: 'paw', max: 25, base: 800, mul: 2.3, keepName: true, about: '누를 때 한 번에 굽는 붕어빵이 늘고, 단계마다 새 특제 붕어빵이 열려요', looks: [[0, '말랑 앞발', '톡! 분홍 발도장'], [3, '꾹꾹 앞발', '꾹 누르면 동그란 물결이 퍼져요'], [6, '불꽃 앞발', '발도장에서 불꽃이 피어올라요'], [9, '번개 앞발', '번개가 옆 틀까지 튀어서 같이 구워요'], [13, '무지개 앞발', '누르면 무지개가 번져요'], [17, '황금 앞발', '누를 때마다 금가루가 날려요'], [21, '별빛 앞발', '별똥별이 떨어져요']] },
     tray: { name: '진열장', icon: 'tray', max: 10, base: 400, mul: 2.4, about: '구워 둘 수 있는 붕어빵이 늘어요', looks: [[0, '나무 진열장'], [3, '유리 진열장'], [7, '반짝 진열장']] },
     sign: { name: '간판', icon: 'sign', max: 25, base: 300, mul: 1.88, about: '손님이 더 자주 와요', looks: [[0, '나무 간판'], [4, '네온 간판'], [11, '전광판'], [19, '무지개 전광판']] },
     dough: { name: '반죽 그릇', icon: 'whisk', max: 25, base: 600, mul: 1.84, about: '붕어빵 값을 더 받아요', looks: [[0, '나무 주걱'], [3, '반죽 항아리'], [9, '전동 반죽기'], [17, '황금 반죽기']] },
@@ -96,7 +101,7 @@
   D.upLook = function (id, lv) {
     const L = D.UPGRADES[id].looks; let k = 0;
     for (let i = 0; i < L.length; i++) if (lv >= L[i][0]) k = i;
-    return { tier: k, name: L[k][1], next: L[k + 1] || null };
+    return { tier: k, name: L[k][1], line: L[k][2] || '', next: L[k + 1] || null };
   };
   // 처음엔 손님이 넉넉해서 굽는 속도(불·틀)를 올리면 바로 수입이 늘어요. 굽는 게 빨라지면 간판(손님)이 필요해져요
   D.eff = {
@@ -109,7 +114,41 @@
     paw: (lv) => 1 + 0.25 * lv, // 앞발 힘: 누를 때 버는 돈 배율
   };
   // 틀을 누르면 바로 버는 돈 = (붕어빵 한 개 값의 5% + 가게 1초 수입의 5%) × 앞발 힘. 최근 10초 합계를 위에 보여 줘요
-  D.TAP = { price: 0.05, income: 0.05, window: 10 };
+  // 누르기 (2026-12-09 개편): 굽는 고양이·틀을 누르면 그 틀이 바로 구워져 진열장으로, 주문대 고양이를 누르면 맨 앞 손님에게 바로 건네요
+  // 손으로 건넨 손님 수만큼 새 손님이 서둘러 와요 (줄은 최대 5명). 그냥 두면 예전처럼 굴러가요
+  // breads: 한 번 누를 때 굽는 개수 (앞발 힘 단계) · spec: 누를 때 구운 붕어빵이 특제일 확률 · byeol: 별이가 있으면 더
+  D.TAP = { window: 10, breads: (lv) => 1 + Math.floor(lv / 5), spec: 0.3, byeol: 0.15, rushSpeed: 1.8, rushDelay: 0.8, rushK: 0.45, wantGuard: 0.8 };
+  // 특제 붕어빵: 앞발 힘 n단계에 n번째가 열려요. 손님이 고른 맛 그대로 특제로 구워서 값을 더 받아요 (맛이 엇갈리지 않게)
+  D.LANE2_SHOP = 1; // 이 가게 단계부터 창구 둘 (포장마차)
+  D.LANE_SWITCH = 0.5; // 주문대 고양이가 다른 창구로 옮기는 데 걸리는 초
+  D.SPECIAL_MUL = (t) => 1.5 + 0.15 * (t - 1);
+  D.SPECIALS = [
+    { name: '반짝 설탕 붕어빵', line: '설탕 알갱이가 햇빛에 반짝반짝.' },
+    { name: '깨송송 붕어빵', line: '검은깨 흰깨가 송송. 고소한 냄새가 골목 끝까지.' },
+    { name: '초코 꼬리 붕어빵', line: '꼬리만 초코에 퐁당. 꼬리부터 먹는 사람 손!' },
+    { name: '딸기 크림 붕어빵', line: '머리 위에 딸기 한 알. 아이들이 줄을 서요.' },
+    { name: '말차 팥 붕어빵', line: '쌉싸름한 말차에 생크림 한 숟갈.' },
+    { name: '꿀단지 붕어빵', line: '꿀이 주르륵. 벌도 한 마리 따라왔어요.' },
+    { name: '군고구마 붕어빵', line: '쩍 갈라진 틈으로 노란 속이 모락모락.' },
+    { name: '흑백 초코 붕어빵', line: '진한 초코에 하얀 줄무늬, 금박 세 조각.' },
+    { name: '눈꽃 붕어빵', line: '한 입 베면 사르르 녹는 눈 결정.' },
+    { name: '불꽃 붕어빵', line: '지느러미가 활활! 그래도 혀는 안 데어요.' },
+    { name: '바다 붕어빵', line: '파도 비늘에 불가사리. 보글보글 소리가 나요.' },
+    { name: '벚꽃 붕어빵', line: '꽃잎이 날리는 날에만 굽는다는 그 붕어빵.' },
+    { name: '번개 붕어빵', line: '찌릿! 먹으면 잠이 확 깨요.' },
+    { name: '호박 붕어빵', line: '꼭지에 덩굴까지. 진짜 호박인 줄 알았대요.' },
+    { name: '냥냥 붕어빵', line: '귀가 쫑긋, 수염이 삐죽. 콩이를 닮았나요?' },
+    { name: '무지개 붕어빵', line: '일곱 빛깔 띠. 비 갠 날 구름 한 조각 덤.' },
+    { name: '왕관 붕어빵', line: '금박 몸에 보석 왕관. 붕어빵의 임금님.' },
+    { name: '보석 붕어빵', line: '깎은 보석처럼 면마다 빛이 달라요.' },
+    { name: '솜사탕 붕어빵', line: '몽실몽실 구름에 폭 싸인 붕어빵.' },
+    { name: '달빛 붕어빵', line: '밤하늘을 구워 넣었어요. 초승달이 떴어요.' },
+    { name: '용 붕어빵', line: '뿔과 갈기, 긴 수염. 물을 거슬러 오른 붕어.' },
+    { name: '은하 붕어빵', line: '토성 고리를 두른 성운 붕어빵.' },
+    { name: '천사 붕어빵', line: '날개와 금빛 고리. 먹기 아까워요.' },
+    { name: '태양 붕어빵', line: '햇살이 사방으로. 들고만 있어도 따뜻해요.' },
+    { name: '전설의 별빛 붕어빵', line: '본 사람은 소원이 이뤄진다는 전설의 붕어빵.' },
+  ];
   D.upCost = (id, lv) => Math.round(D.UPGRADES[id].base * Math.pow(D.UPGRADES[id].mul, lv) / 10) * 10;
 
   // ── 꾸미기 (한 번 사면 끝) ─────────────────
@@ -121,7 +160,63 @@
     { id: 'lights', name: '줄전구', cost: 1500000, about: '반짝반짝. 손님이 15% 더 와요.', brings: 'snowman' },
     { id: 'radio', name: '라디오', cost: 5000000, about: '노래가 흐르는 가게. 붕어빵 값을 10% 더 받아요.', brings: 'painter' },
     { id: 'awning', name: '새 천막', cost: 15000000, about: '멀리서도 보이는 큰 천막. 손님이 20% 더 와요.', brings: 'mania' },
+    // ── 세트 아이템 (2026-12-09): fx = 작은 효과 (cust 손님·price 값·bake 굽기·patience 기다림·offline 비운 동안·tray 진열장 칸·tap 누르기·courage 용기) ──
+    // 콩이의 인사 연습
+    { id: 'greet', name: '인사 팻말', cost: 25000, fx: { cust: 0.04 }, about: '앞은 "어서 오세요", 뒤는 하트. 콩이가 자꾸 뒤집어 봐요.' },
+    { id: 'wordbook', name: '말문 공책', cost: 80000, fx: { courage: 0.3 }, about: '첫 장엔 "어서오…", 응원받을 때마다 한 장씩 넘어가요. 용기가 30% 빨리 쌓여요.' },
+    { id: 'mirror', name: '인사 거울', cost: 300000, fx: { price: 0.04 }, about: '콩이가 틈틈이 거울 보고 웃는 연습을 해요.' },
+    { id: 'opensign', name: '영업 중 간판', cost: 1200000, fx: { offline: 0.05 }, about: '간판 아래 "영업 중" 판. 불빛이 하나씩 반짝여요.' },
+    // 붕어빵 주방 도구
+    { id: 'tongs', name: '너무 긴 집게', cost: 15000, fx: { bake: 0.04 }, about: '뜨거운 붕어빵을 멀리서 집어요. 너무 길어서 기둥에 기대 놨어요.' },
+    { id: 'kettle', name: '반죽 주전자', cost: 50000, fx: { bake: 0.04 }, about: '주둥이가 뾰족한 주전자. 가끔 마지막 한 방울이 똑.' },
+    { id: 'rack', name: '식힘 선반', cost: 200000, fx: { tray: 2 }, about: '갓 구운 붕어빵을 잠깐 올려 둬요. 김이 모락모락. 진열장 칸 +2' },
+    { id: 'timer', name: '뒤집기 타이머', cost: 800000, fx: { bake: 0.06 }, about: '때가 되면 붕어 꼬리 바늘이 띵! 튀어나와요.' },
+    { id: 'bags', name: '창문 봉투', cost: 3000000, fx: { price: 0.06 }, about: '봉투 창으로 붕어빵 얼굴이 보여요. 꼭 밖을 보게 돌려 담아요.' },
+    // 가게 앞 풍경
+    { id: 'paws', name: '대기 발자국', cost: 30000, fx: { patience: 0.2 }, about: '줄 설 자리에 붙인 발자국. 맨 앞만 고양이 발이에요.' },
+    { id: 'bench', name: '두 칸 벤치', cost: 150000, fx: { cust: 0.05 }, about: '손님이 가끔 앉아서 먹고 가요.' },
+    { id: 'fishlamp', name: '붕어 가로등', cost: 600000, fx: { cust: 0.06 }, about: '밤이면 길바닥에 붕어 모양 불빛이 떠요.' },
+    { id: 'photo', name: '사진 찍는 붕어판', cost: 2500000, fx: { cust: 0.08 }, about: '얼굴을 쏙 내밀고 찰칵. 손님들이 줄 서서 찍어요.' },
+    { id: 'lantern', name: '붕어 종이등', cost: 10000000, fx: { price: 0.08 }, about: '천막 끝에 붕어 모양 등을 줄줄이. 살랑살랑 흔들려요.' },
+    // 고양이 쉼터 (방석·시식 접시·라디오와 같이)
+    { id: 'yarn', name: '실타래', cost: 500000, fx: { tap: 0.25 }, about: '혼자 데굴데굴 굴러다니는 실타래.' },
+    { id: 'groupphoto', name: '가게 식구 사진', cost: 30000000, fx: { price: 0.08 }, about: '고용한 고양이가 늘면 사진도 새로 찍어요.' },
+    // 겨울 골목 (난로·줄전구·새 천막과 같이)
+    { id: 'pot', name: '눈 맞은 화분', cost: 1000000, fx: { patience: 0.2 }, about: '잎에 눈이 소복이 쌓인 작은 화분.' },
+    { id: 'snowman', name: '붕어 눈사람', cost: 80000000, fx: { cust: 0.1 }, about: '붕어빵 모자를 쓴 눈사람. 골목 아이들이 제일 좋아해요.' },
   ];
+  // ── 꾸미기 세트: 차례대로 하나씩 열려요. 다음 것은 이름·값, 그 뒤는 실루엣. 다 모으면 세트 효과 ──
+  D.DECOR_SETS = [
+    { id: 'kongi', name: '콩이의 인사 연습', items: ['step', 'greet', 'wordbook', 'mirror', 'opensign'], fx: { price: 0.1 }, done: '콩이가 거울 없이도 웃어요. 붕어빵 값 +10%' },
+    { id: 'kitchen', name: '붕어빵 주방 도구', items: ['tongs', 'kettle', 'rack', 'timer', 'bags'], fx: { bake: 0.12 }, done: '장인의 주방 완성! 굽기 +12%' },
+    { id: 'front', name: '가게 앞 풍경', items: ['paws', 'bench', 'fishlamp', 'photo', 'lantern'], fx: { cust: 0.12 }, done: '골목 명소가 됐어요! 손님 +12%' },
+    { id: 'rest', name: '고양이 쉼터', items: ['cushion', 'plate', 'yarn', 'radio', 'groupphoto'], fx: { tap: 0.3 }, done: '고양이들이 신나서 틀을 더 세게 눌러요. 누를 때 붕어빵 +30%' },
+    { id: 'winter', name: '겨울 골목', items: ['stove', 'pot', 'lights', 'awning', 'snowman'], fx: { offline: 0.1 }, done: '눈 오는 골목에서 제일 따뜻한 가게. 비운 동안 수입 +10%' },
+  ];
+  // ── 조합: 둘 이상을 갖추면 숨은 효과가 터져요 (이야기책 "조합"에 ??? + 힌트) ──
+  // need: look {업그레이드: 생김새 단계 이상}, hired [고양이], decor [꾸미기], menus [메뉴], cos [옷 입힌 것]
+  D.COMBOS = [
+    { id: 'tasting', name: '시식 대장', need: { hired: ['cheese'], decor: ['plate'] }, hint: '치즈 + 꾸미기 하나', about: '치즈가 손님에게 시식을 건네요. 손님이 15% 더 오고 더 오래 기다려요.' },
+    { id: 'electric', name: '전기 구이', need: { look: { paw: 3, mold: 1 } }, hint: '번개 + 구리', about: '번개가 옆 틀로 튈 때 훨씬 더 구워져요.' },
+    { id: 'halfhalf', name: '반반 붕어빵', need: { menus: ['cream', 'goguma'] }, hint: '메뉴 둘', about: '슈크림 반 고구마 반! 붕어빵 값을 10% 더 받아요.' },
+    { id: 'bluefire', name: '푸른 장인', need: { look: { heat: 3 }, hired: ['latte'] }, hint: '푸른 불 + 반죽 장인', about: '라떼가 푸른 불을 다뤄요. 굽기가 20% 빨라져요.' },
+    { id: 'lullaby', name: '자장가', need: { hired: ['mochi'], decor: ['cushion', 'radio'] }, hint: '졸린 고양이 + 꾸미기 둘', about: '라디오 자장가에 모찌가 잠든 채로도 반쯤 구워요.' },
+    { id: 'concert', name: '골목 콘서트', need: { hired: ['nabi'], decor: ['lights'] }, hint: '노래쟁이 + 반짝이', about: '나비가 가끔 노래해요. 20초 동안 손님이 몰려와요.' },
+    { id: 'goldfish', name: '황금 붕어빵', need: { look: { mold: 2, dough: 3 } }, hint: '황금 + 황금', about: '가끔 황금 붕어빵이 구워져요. 8배 값에 팔려요!' },
+    { id: 'cozy', name: '포근한 콩이', need: { decor: ['stove'], cos: ['beanie'] }, hint: '따뜻한 것 + 콩이 옷', about: '털모자를 쓴 콩이가 난로 옆에서 꼬리를 살랑살랑. (기분만 좋아져요)' },
+  ];
+  // ── 가게 특기: 가게를 넓힐 때 셋 중 하나를 골라요 (같은 걸 또 고르면 겹쳐요) ──
+  D.PERKS = [
+    { id: 'cust', name: '소문난 가게', about: '손님이 8% 더 와요', icon: 'sign' },
+    { id: 'price', name: '고급 반죽', about: '붕어빵 값을 7% 더 받아요', icon: 'whisk' },
+    { id: 'bake', name: '불 조절 달인', about: '굽기가 8% 빨라요', icon: 'flame' },
+    { id: 'paw', name: '말랑 앞발', about: '누를 때 붕어빵이 30% 더 구워져요', icon: 'paw' },
+    { id: 'tip', name: '콩이 팬클럽', about: '콩이 손님이 10% 더 내요', icon: 'heart' },
+    { id: 'gold', name: '반짝 행운', about: '황금 붕어빵이 더 자주 나와요 (조합을 찾으면)', icon: 'star' },
+    { id: 'coupon', name: '단골 쿠폰', about: '손님 몰려오기 쿠폰 3장 바로', icon: 'ticket' },
+  ];
+  D.GOLDFISH = { chance: 0.04, mul: 8, perk: 0.03 };
+  D.CONCERT = { every: [100, 160], sec: 20 };
   // 메뉴·꾸미기의 brings: 들여놓으면 그 손님이 자주 와요 (오는 몫 3배, 희귀 손님은 6배). 경찰관은 따로 없이 언젠가 와요
   D.LURE = { mul: 3, rareMul: 6 };
 
@@ -152,6 +247,9 @@
     danchu: { ask: '삐뚤빼뚤…', done: '반듯반듯! 꽉 채움', fx: 'tray' },
     latte: { ask: '반죽 맛 좀…', done: '완벽해. 빨리 구워', fx: 'bake', mul: 1.3 },
     kkamang: { ask: '…', done: '골골… 두 배!', fx: 'money2' },
+    bori: { ask: '헉헉… 물…', done: '충전 완료! 달린다!', fx: 'cust', mul: 1.3 },
+    hodu: { ask: '물감이… 똑 떨어졌네', done: '음… 좋네. 두 배로 받자', fx: 'money2' },
+    byeol: { ask: '구름이 별을 가려…', done: '보인다. 빨리 굽자', fx: 'bake', mul: 1.3 },
   };
 
   // ── 뒷이야기: 이야기책에서 가게 돈으로 여는 짧은 장면 (고양이·손님). 하루 이야기는 돈으로 팔지 않아요 ──
@@ -242,6 +340,9 @@
     danchu: { name: '단추', color: '#c9c4d2' },
     latte: { name: '라떼', color: '#e8cfa8' },
     kkamang: { name: '까망', color: '#b3abc2' },
+    bori: { name: '보리', color: '#c8c09a' },
+    hodu: { name: '호두', color: '#d9a070' },
+    byeol: { name: '별이', color: '#a9bde0' },
     mom: { name: '하루 엄마', color: '#d9b8e8' },
     guest: { name: '손님', color: '#b8d4f0' },
   };
@@ -302,6 +403,86 @@
       { who: 'kongi', text: '(우와… 엄청 빠르다.)', act: 'up' },
       { who: 'mochi', text: '…다 했다. 쿨.', act: 'normal', stage: { mochiSleep: true } },
       { who: 'narr', text: '모찌는 손이 제일 빠르지만 자꾸 졸아요. 졸면 톡 쓰다듬어 깨워 주세요.' },
+    ],
+    // ── 새 알바 고용 장면 (성격표·컷 설계: docs/cats.md) ──
+    // 처음엔 세 고양이 자리를 고정(pos)해서 일자리 고양이를 숨기고, 새 고양이는 배우(actors)로 걸어 들어와요.
+    // 마지막 줄에서 pos: null + 배우 퇴장 → 새 고양이가 가게 일자리에 앉아 있어요. 길 위 배우: y 119.5, sc 0.72
+    // 나비: 골목 건너편 길거리 가수. 관객이 붕어빵 줄로 넘어가자 아예 넘어와요
+    nabi: [
+      { who: 'narr', text: '골목 건너편에서 노랫소리가 들려와요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { nabi: { x: 175, tx: 140, y: 119.5, legs: 1, eyes: 'happy', sing: true } }, cust: { type: 'student', tx: 118 } } },
+      { who: 'nabi', text: '추운 날엔~ 따끈한 게 최고~ ♪ 근데 나는~ 팔 게 없네~ ♪' },
+      { who: 'narr', text: '노래를 듣던 사람이 붕어빵 냄새를 따라 리어카 앞으로 갔어요.', stage: { cust: { type: 'student', tx: 80 }, actors: { nabi: { sing: false, eyes: 'wide', mark: '?' } } } },
+      { who: 'nabi', text: '…어? 내 관객이 저쪽으로 가잖아?' },
+      { who: 'cheese', text: '노래 잘하네. 근데 거기서 부르면 손님이 다 우리 쪽으로 오던데?', stage: { actors: { nabi: { tx: 112, mark: null, eyes: null } } } },
+      { who: 'nabi', text: '그럼~ 여기서 부르면~ 더 많이 오겠네~ ♪', stage: { actors: { nabi: { eyes: 'happy', sing: true } } } },
+      { who: 'narr', text: '그날부터 나비는 리어카 옆 상자를 무대로 삼았어요.', stage: { pos: null, actors: { nabi: null }, cust: { type: 'student', tx: -30 } } },
+      { who: 'kongi', text: '(나도… 저렇게 크게 "어서 오세요" 해 보고 싶다.)', act: 'shy' },
+    ],
+    // 단추: 이미 몰래 일하고 있었는데 아무도 몰랐어요. 끝까지 무표정
+    danchu: [
+      { who: 'narr', text: '요즘 아침마다 진열장 붕어빵이 자로 잰 듯 줄 서 있었어요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { danchu: { x: 66, y: 119.5, legs: 1, prop: 'ruler' } } } },
+      { who: 'cheese', text: '콩이, 너야? 이렇게 반듯하게 놓은 거.' },
+      { who: 'kongi', text: '아, 아니… 치즈가 한 거 아니었어?', act: 'fluster' },
+      { who: 'narr', text: '진열장 앞에서 턱시도 고양이가 자를 대고 있었어요. 아까부터 계속.', act: 'normal' },
+      { who: 'kongi', text: '(어, 언제부터…?)', act: 'peek', stage: { actors: { danchu: { tx: 74 } } } },
+      { who: 'narr', text: '단추는 대답하기 전에 붕어빵 하나를 1센티 옮겼어요.' },
+      { who: 'danchu', text: '지난주 화요일. 오전 6시 12분.' },
+      { who: 'cheese', text: '…돈도 안 받고?' },
+      { who: 'danchu', text: '삐뚤어진 건 두고 못 본다. 그래서 오늘은 이름표를 받으러 왔다.', stage: { actors: { danchu: { prop: null } } } },
+      { who: 'narr', text: '단추는 이름표를 받자마자 1센티 위로 고쳐 달았어요.', act: 'normal', stage: { pos: null, actors: { danchu: null } } },
+    ],
+    // 라떼: 반죽 공방에 갈 밀가루를 잘못 배달. 냄새를 맡고는 못 떠나요
+    latte: [
+      { who: 'narr', text: '밀가루 포대를 멘 샴 고양이가 리어카 앞에 섰어요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { latte: { x: 175, tx: 100, y: 119.5, legs: 1, prop: 'flour' } } } },
+      { who: 'latte', text: '반죽 공방에 밀가루 배달. …여긴 붕어빵 가게군. 주소를 잘못 봤어.' },
+      { who: 'narr', text: '돌아서던 라떼가 멈췄어요. 코끝이 반죽 그릇 쪽을 향해 있었어요.', stage: { actors: { latte: { tx: 130, mark: '…' } } } },
+      { who: 'latte', text: '물이 많아. 설탕은 한 꼬집 모자라고.', stage: { actors: { latte: { tx: 34, mark: null, eyes: 'blink' } } } },
+      { who: 'narr', text: '라떼는 허락도 받기 전에 반죽을 딱 세 번 저었어요.', stage: { actors: { latte: { eyes: null } } } },
+      { who: 'mochi', text: '…세 번 젓고… 눈도 한 번 안 감았어… 무서워… 쿨.' },
+      { who: 'latte', text: '이 반죽을 두고는 못 가. 밀가루 값은 여기서 일해서 갚지.' },
+      { who: 'narr', text: '그 밀가루 배달은 다음 날 다른 고양이가 대신 갔대요.', stage: { pos: null, actors: { latte: null } } },
+    ],
+    // 까망: 봉투 상자 속에 숨어 있던 고양이. 콩이가 처음으로 먼저 손을 내밀어요. 까망은 끝까지 말 대신 물건으로 대답
+    kkamang: [
+      { who: 'narr', text: '빈 봉투 상자가 자꾸 꿈틀거렸어요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { kkamang: { x: 114, y: 121, prop: 'box', shake: true, eyes: 'tight' } } } },
+      { who: 'kongi', text: '(누, 누가 있어…?)', act: 'peek' },
+      { who: 'narr', text: '상자 안에서 까만 고양이가 봉투를 접고 있었어요. 백 장쯤.', stage: { actors: { kkamang: { shake: false, eyes: 'wide' } } } },
+      { who: 'kkamang', text: '…' },
+      { who: 'kongi', text: '나, 나도 무서우면 숨어. 거기… 계속 있어도 돼.', act: 'shy' },
+      { who: 'narr', text: '까망은 대답 대신 봉투 세 장을 가지런히 펴 놓았어요.', act: 'normal', stage: { actors: { kkamang: { eyes: null, prop0: 'envelopes' } } } },
+      { who: 'narr', text: '맨 위 봉투엔 작게 "응"이라고 적혀 있었어요.', act: 'up', stage: { pos: null, actors: { kkamang: null } } },
+    ],
+    // 보리: 쌩 지나갔다가 뒷걸음질로 돌아오는 배달꾼. 멈추면 제자리에서 통통
+    bori: [
+      { who: 'narr', text: '무언가가 리어카 앞을 쌩 지나갔어요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { bori: { x: -20, tx: 185, y: 119.5, legs: 1, spd: 140, prop: 'bag' } } } },
+      { who: 'narr', text: '…그리고 뒷걸음질로 돌아왔어요.', stage: { actors: { bori: { tx: 96, spd: 35, mark: '!' } } } },
+      { who: 'bori', text: '헉, 헉… 방금… 붕어빵 냄새 맞죠?', stage: { actors: { bori: { mark: null, hop: true } } } },
+      { who: 'cheese', text: '맞는데… 어디 가던 길이야?' },
+      { who: 'bori', text: '골목 끝 할머니네요! 할머니가 "붕어빵 사 와" 하셨어요. 그래서 왔어요!', stage: { actors: { bori: { eyes: 'happy' } } } },
+      { who: 'narr', text: '보리 가방엔 골목 사람들 쪽지가 가득했어요. "붕어빵 갖다 주세요" "추워서 못 나가요"', stage: { actors: { bori: { eyes: null, hop: false } } } },
+      { who: 'bori', text: '가게 문이 닫혀 있어도 붕어빵은 제가 달릴게요! 헉, 헉.', stage: { pos: null, actors: { bori: null } } },
+    ],
+    // 호두: 붕어빵을 사더니 먹지 않고 얼굴을 그려서 돌려주는 손님. 늘 느긋한 눈웃음
+    hodu: [
+      { who: 'narr', text: '느릿느릿 걸어온 갈색 고양이 손님이 붕어빵 하나를 샀어요.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { hodu: { x: 175, tx: 82, y: 119.5, legs: 1, spd: 22, eyes: 'happy' } } } },
+      { who: 'hodu', text: '음… 하나 주세요. 천천히요.', stage: { actors: { hodu: { prop: 'bread' } } } },
+      { who: 'narr', text: '손님은 붕어빵을 먹지 않고 초코를 찍어 뭔가를 그렸어요.', stage: { actors: { hodu: { prop: 'brush', eyes: null } } } },
+      { who: 'kongi', text: '(머, 먹는 게 아니었어…?)', act: 'peek' },
+      { who: 'hodu', text: '음… 좋네. 웃는 얼굴. 돌려줄게요.', act: 'normal', stage: { actors: { hodu: { prop: 'facebread', eyes: 'happy' } } } },
+      { who: 'cheese', text: '…이거 진열장에 뒀더니 다들 이것만 달래.' },
+      { who: 'hodu', text: '그럼 전부 그릴게요. 천천히. 콩이 얼굴도.' },
+      { who: 'kongi', text: '(내, 내 얼굴은 빼 줘…)', act: 'fluster', stage: { pos: null, actors: { hodu: null } } },
+    ],
+    // 별이: 우주정거장 창밖에서 천천히 내려오는 관찰자. 다 보고 있었어요
+    byeol: [
+      { who: 'narr', text: '창밖에서 은빛 고양이가 천천히 내려왔어요. 망원경을 든 채로.', act: 'normal', stage: { pos: { left: 'kongi', counter: 'cheese', right: 'mochi' }, actors: { byeol: { x: 84, y: 50, ty: 108, spd: 16, float: true, sparkle: true, prop: 'telescope' } } } },
+      { who: 'kongi', text: '(우, 우주에서… 고양이가…?)', act: 'peek' },
+      { who: 'byeol', text: '…봤어.', stage: { actors: { byeol: { sparkle: false } } } },
+      { who: 'cheese', text: '뭘?' },
+      { who: 'byeol', text: '망원경으로. 지구에서 제일 맛있는 냄새가 나는 가게.' },
+      { who: 'byeol', text: '…그리고 콩이가 처음으로 "어서 오세요"를 끝까지 말한 날.', stage: { actors: { byeol: { eyes: 'blink' } } } },
+      { who: 'kongi', text: '(그, 그것까지 봤어…?!)', act: 'fluster', stage: { actors: { byeol: { eyes: null } } } },
+      { who: 'narr', text: '별이는 그날부터 창가에서 하늘을 봐요. 가끔은 콩이도 같이요.', act: 'normal', stage: { pos: null, actors: { byeol: null } } },
     ],
   };
 
@@ -557,7 +738,25 @@
     danchu: ['(삐뚤어졌잖아.)', '(줄은 반듯하게.)', '(치즈, 다 보고 있어.)'],
     latte: ['(반죽 온도 확인.)', '(이 정도면 합격.)', '(졸지 마, 모찌.)'],
     kkamang: ['…', '(…봉투 접기 완료.)', '(…리본도 묶을까.)'],
+    bori: ['헉, 헉, 다음 배달은?', '(골목 지도 다 외웠지!)', '멈추면 다리가 근질근질해!'],
+    hodu: ['음… 좋네.', '(이 붕어빵은… 윙크하는 얼굴.)', '(초코가 조금 더 있으면 좋겠는데.)'],
+    byeol: ['…봤어.', '(오늘은 오리온자리가 잘 보여.)', '(지구에서 보면 우리 가게도 별 같을까.)'],
   };
+
+  // ── 옷 반응 (능력치 없음, 보는 재미만): 손님이 칭찬하고 고양이가 반응해요. 쓰다듬으면 옷 이야기도 ──
+  D.COS_TALK = {
+    bell: { cust: ['딸랑딸랑~ 방울 소리 좋다', '방울 목걸이 귀여워요!'], cat: ['(딸, 딸랑… 부끄러워…)', '(소리 나서 숨을 수가 없어…)'], pet: ['(딸랑!) …앗.', '(방울, 하루한테도 들릴까?)'] },
+    ribbon: { cust: ['어머, 리본 너무 예쁘다!', '분홍 리본 잘 어울려요!'], cat: ['(예, 예쁘대…!)', '(가, 감사합니다… 얼굴 뜨거워…)'], pet: ['(리본 삐뚤어졌나…?)', '(분홍… 하루가 좋아하려나.)'] },
+    beanie: { cust: ['털모자 따뜻해 보여요~', '귀가 모자에 쏙 들어갔네!'], cat: ['(따, 따뜻해요… 헤헤.)', '(귀가 근질근질해…)'], pet: ['(포근포근…)', '(눈 와도 괜찮아.)'] },
+    flower: { cust: ['꽃핀 꽂은 고양이다!', '봄이 온 것 같아요~'], cat: ['쿨… (꽃향기…)', '(…예쁘다고? 오 분만 더 들을래.)'], pet: ['(꽃향기에 더 졸려…)', '쿨…'] },
+    nightcap: { cust: ['잠옷 모자 쓰고 일해요? ㅋㅋ', '졸린 얼굴이랑 딱이에요'], cat: ['(일하는 중… 아마도…)', '쿨… 쿨…'], pet: ['(이 모자 쓰면 꿈에서도 구워.)', '쿨…'] },
+    bandana: { cust: ['반다나 멋있어요!', '해적 붕어빵 가게?'], cat: ['헤헤, 멋있지? 붕어빵 하나 더 줄까?', '(…하나 더 주면 내 몫이 줄잖아.)'], pet: ['(반다나 쓰면 반죽이 잘 돼.)', '(맛있는 냄새…)'] },
+    glasses: { cust: ['안경 쓴 고양이라니 똑똑해 보여요', '수첩 쓰는 모습이 사장님 같아요'], cat: ['에헴. 오늘 매출은…', '(안경 쓰니까 붕어빵이 더 잘 보여.)'], pet: ['(앗, 안경 비뚤어졌어.)', '(수첩… 수첩…)'] },
+    scarf: { cust: ['빨간 목도리 따뜻하겠다~', '목도리 색이 자전거랑 똑같네요!'], cat: ['(빨간색… 자전거 색이랑 같아…)', '(목도리에 얼굴 숨겨도 되나…)'], pet: ['(목도리에 코를 묻으면 덜 무서워.)', '(따뜻해.)'] },
+    beret: { cust: ['베레모 쓴 화가 고양이?', '파리 같은 붕어빵 가게!'], cat: ['쿨… (예술은 잠에서 나와…)', '(오 분만… 영감이…)'], pet: ['(베레모… 베개로 써도 되나.)', '쿨…'] },
+    chefhat: { cust: ['요리사 모자! 진짜 셰프네요', '맛은 보장이겠다!'], cat: ['당연하지! 셰프 치즈 특제야!', '(셰프는 시식을 해야 하는데…)'], pet: ['(모자가 높아서 천막에 닿겠어.)', '(셰프 치즈, 오늘도 출근.)'] },
+  };
+  D.COS_TALK_EVERY = [22, 40]; // 초. 손님이 옷을 칭찬하는 간격
 
   // ── 오늘의 할 일 (매일 3개, 쉬운 것만) ─────────
   D.QUESTS = [
@@ -619,6 +818,10 @@
     { text: '붕어빵 도시로 넓히기 (?!)', shop: 5, go: 'shop:stage', r: { min: 1 } },
     { text: '붕어빵 섬 사기 (??)', shop: 6, go: 'shop:stage', r: { min: 1 } },
     { text: '붕어빵 우주정거장 세우기 (!!!)', shop: 7, go: 'shop:stage', r: { min: 1 } },
+    // 끝에 붙여요 (앞 번호가 안 바뀌게). 이미 고용했으면 바로 보상
+    { text: '보리 고용하기', hire: 'bori', go: 'shop:hire', r: { min: 1 } },
+    { text: '호두 고용하기', hire: 'hodu', go: 'shop:hire', r: { min: 1 } },
+    { text: '별이 고용하기', hire: 'byeol', go: 'shop:hire', r: { min: 1 } },
   ];
   // 가게 단계가 오르면: 고용한 고양이들이 한마디씩 (고용한 차례대로)
   D.SHOP_SCENES = {
@@ -656,6 +859,7 @@
       danchu: '도로 차선이 반듯해서 마음에 들어.',
       latte: '반죽 공장이 세 개는 필요해.',
       kkamang: '…봉투가 모자라.',
+      bori: '헉, 헉! 배달 구역이 백 배야! 좋아!',
     } },
     island: { narr: '도시가 바다 건너까지 퍼져서, 붕어빵 모양 섬을 하나 샀어요. 왜냐고요? 묻지 마세요.', lines: {
       kongi: '(겨울인데… 여긴 여름이야…)',
@@ -665,6 +869,8 @@
       danchu: '모래사장에 붕어빵을 줄 세워 봤어.',
       latte: '바닷바람 때문에 반죽이 예민해.',
       kkamang: '…봉투에 모래 들어가.',
+      bori: '바다 건너 배달? 헤엄쳐 갈게!',
+      hodu: '음… 모래에 붕어빵 얼굴 그려도 되나.',
     } },
     space: { narr: '이제 지구에는 붕어빵 가게를 열 자리가 없대요. 그래서… 우주로 갔어요.', lines: {
       kongi: '(우주는 넓으니까… 숨을 데가 많아서 좋다.)',
@@ -674,6 +880,9 @@
       danchu: '떠다니는 붕어빵도 반듯하게 줄 세우겠어.',
       latte: '반죽이 공처럼 뭉쳐. 흥미롭군.',
       kkamang: '…우주 배달, 시작.',
+      bori: '로켓 배달! 헉헉 안 해도 돼!',
+      hodu: '음… 별 모양 붕어빵 얼굴. 좋네.',
+      byeol: '…드디어 왔구나.',
     } },
   };
   // 7일 출석 선물
@@ -706,7 +915,20 @@
   };
 
   // ── 상점 (인앱 결제) ─────────────────────
+  // 냥 꾸러미: 지금 가게의 분당 수입 × min분 (가게가 커져도 쓸모 있게), 작은 가게에서도 섭섭하지 않게 바닥값
+  D.PACKS = {
+    starter: { min: 720, floor: 150000, coupons: 5 },
+    nyang_s: { min: 120, floor: 30000 },
+    nyang_m: { min: 600, floor: 200000 },
+    nyang_l: { min: 2160, floor: 1000000 },
+  };
+  D.LUCKY_MUL = 2; // 행운의 복고양이: 번 돈이 언제나 2배
   D.PRODUCTS = [
+    { id: 'starter', name: '첫 장사 꾸러미', price: '1,900원', type: 'once', pack: 1, about: '딱 한 번만 살 수 있어요. 가게 12시간치 냥 + 손님 몰려오기 쿠폰 5장.', badge: '한 번만 · 제일 이득' },
+    { id: 'nyang_s', name: '냥 주머니', price: '1,200원', type: 'consumable', pack: 1, about: '가게 2시간치 냥이 바로 들어와요.' },
+    { id: 'nyang_m', name: '냥 보따리', price: '3,900원', type: 'consumable', pack: 1, about: '가게 10시간치 냥이 바로 들어와요.', badge: '덤 +50%' },
+    { id: 'nyang_l', name: '냥 금고', price: '9,900원', type: 'consumable', pack: 1, about: '가게 36시간치 냥이 바로 들어와요.', badge: '덤 +120%' },
+    { id: 'lucky', name: '행운의 복고양이', price: '9,900원', type: 'once', about: '주문대 위에서 손을 흔들며 손님을 불러요. 번 돈이 언제나 2배예요. 가게를 비운 동안에도요.' },
     { id: 'remove_ads', name: '광고 없이 보상 받기', price: '3,900원', type: 'once', about: '"광고 보고 받기" 버튼을 누르면 광고 없이 바로 보상을 받아요.', badge: '인기' },
     { id: 'supporter', name: '단골 응원 팩', price: '6,900원', type: 'once', about: '광고 없이 보상 받기 + 콩이 빨간 목도리 + 금빛 간판 + 가게를 비워도 12시간까지 장사해요(원래 8시간).', badge: '제일 이득' },
     { id: 'outfit_kongi', name: '콩이 빨간 목도리', price: '1,900원', type: 'once', cosmetic: 'scarf', about: '하루가 좋아하던 색이에요.' },

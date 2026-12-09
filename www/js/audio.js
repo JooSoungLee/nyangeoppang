@@ -142,7 +142,16 @@
     gift() { ['E6', 'G6', 'B6', 'E7'].forEach((n, i) => tone(sfxBus, now() + i * 0.06, 0.12, hz(N(n)), { vol: 0.03, type: 'triangle' })); },
     stage() { ['C5', 'G5', 'C6', 'E6', 'G6'].forEach((n, i) => tone(sfxBus, now() + i * 0.08, 0.2, hz(N(n)), { vol: 0.05, type: 'triangle' })); },
     page() { noise(sfxBus, now(), 0.12, { vol: 0.03, band: 1800, type: 'bandpass' }); },
+    // 요구 말풍선을 눌렀을 때 "뽁"
+    pop() { tone(sfxBus, now(), 0.07, 520, { to: 1500, vol: 0.05, type: 'triangle' }); noise(sfxBus, now(), 0.03, { vol: 0.03, band: 3500, type: 'bandpass' }); },
+    // 특제 붕어빵이 팔렸을 때: 반짝이는 하프 + 짤랑 (너무 자주면 시끄러워서 0.25초에 한 번)
+    special() {
+      const p = performance.now(); if (p - lastSpecial < 250) return; lastSpecial = p;
+      ['E6', 'Ab6', 'B6', 'E7'].forEach((n, i) => tone(sfxBus, now() + i * 0.045, 0.22, hz(N(n)), { vol: 0.03, type: 'triangle', vib: 4 }));
+      tone(sfxBus, now() + 0.2, 0.08, hz(N('B6')), { vol: 0.02 }); tone(sfxBus, now() + 0.26, 0.12, hz(N('E7')), { vol: 0.02 });
+    },
   };
+  let lastSpecial = 0;
   AU.fx = function (name) { if (!AC || AC.state !== 'running' || !AU.sfx) return; const f = FX[name]; if (f) f(); };
   // 이야기 글자 소리 (말하는 사람마다 높이가 달라요)
   const VOICE = { haru: 'E6', kongi: 'A5', mochi: 'D5', cheese: 'G5', mom: 'C5', narr: null };

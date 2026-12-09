@@ -95,6 +95,10 @@
     danchu: { o: '#261e26', b: '#4d4855', s: '#3f3a47', ear: '#e8a4b0', stripes: 0, look: 'dot', iris: '#f2cf4a', pattern: 'tux', wb: '#fffaf2', ws: '#e9e1d6', pawB: '#fffaf2', pawS: '#e9e1d6' },
     latte: { o: INK, b: '#f8eedd', s: '#ead9be', ear: '#c99a8a', stripes: 0, look: 'dot', iris: '#7cb6ee', pattern: 'point', pt: '#7a5644', pts: '#614435', ptm: '#c4a185', ptm2: '#b38f73', pawB: '#7a5644', pawS: '#614435' },
     kkamang: { o: '#1f1a21', b: '#4e4957', s: '#403b48', ear: '#d98c9a', stripes: 0, look: 'dot', iris: '#f4cf48' },
+    // 1장 뒤 알바: 보리 고등어(갈회색 줄무늬, 초록 눈), 호두 갈색 줄무늬, 별이 러시안블루(무늬 없음, 초록 눈)
+    bori: { o: INK, b: '#b5ad98', s: '#9d957f', t: '#5e574a', ear: '#f0b0b4', stripes: 1, look: 'dot', iris: '#8cc85a' },
+    hodu: { o: INK, b: '#c08a5c', s: '#a87448', t: '#74482a', ear: '#f2b0a4', stripes: 1, look: 'dot', iris: '#e0a83a' },
+    byeol: { o: '#3a3e4c', b: '#9aa6bc', s: '#8592aa', ear: '#d6a8b8', stripes: 0, look: 'dot', iris: '#6fdca0' },
   };
   A.CAT_PAL = CP;
   A.CAT_H = 30; A.CAT_TOP = 6;
@@ -630,8 +634,10 @@
     }, '#120f16', 0.3);
     layer(B, (u, v) => Math.hypot(u - 10, v - 10) < 1.4, (u, v) => (Math.hypot(u - 9.6, v - 9.6) < 0.6 ? '#c9c2d4' : '#8a8296'), '#1c1822', 0.25);
   });
-  // 앞쪽 몸통·조리대·손잡이 (메뉴판은 scene.js가 따로 그리면 noMenu)
-  A.cartBodyHD = () => hd('cartBody', 140, 36, (B) => {
+  // 앞쪽 몸통·조리대 (메뉴판은 scene.js가 따로 그리면 noMenu). 가게 단계마다 재질이 달라요 (0 리어카만 손잡이·바퀴)
+  // 이 그림의 가운데(메뉴판·진열장 자리)는 가려지니, 단계 차이는 오른쪽 몸통·아래 띠·조리대에서 잘 보이게
+  A.cartBodyHD = (stage) => (stage ? storeBodyHD(stage) : cartBodyWood());
+  const cartBodyWood = () => hd('cartBody', 140, 36, (B) => {
     const C = A.CART, X0 = C.x0 - 6, Y0 = C.counterY; // 이 그림 (0,0) = 장면 (12, 91)
     const bx0 = C.x0 - X0, bx1 = C.x1 - X0, by0 = C.bodyY + 1 - Y0, by1 = C.bodyY + 24 - Y0;
     // 다리 + 손잡이 (몸통 뒤)
@@ -662,24 +668,140 @@
     }, WD.o, 0.3);
   });
 
+  // ── 가게 단계별 앞쪽 몸통 재질 (u: 몸통 왼쪽부터, v: 몸통 위부터, W·H: 몸통 크기) ─────
+  const GOLD = '#e0b24a';
+  const STORE = {
+    // 1 포장마차: 주황 비닐 치마 (주름·물결 밑단) + 흰 글씨 띠 + 오른쪽에 종이 메뉴
+    1: {
+      inside: (u, v, W, H) => v < H + 1.4 + 1.1 * Math.sin(u * 0.9),
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#7a3a14';
+        if (v > 2.6 && v < 5.4) return v < 3.1 || v > 4.9 ? '#d9403a' : '#f6ecd6';
+        const fold = Math.sin(u * 0.9 + Math.sin(v * 0.25) * 0.8);
+        return tone4(0.12 + fold * 0.38 - v / H * 0.25 + dith(x, y) * 0.12, palOf('#e8873a'));
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#eef1f5' : v > 3.3 ? '#6a6e78' : dith(x, y) + (u % 9) / 30 > 0.35 ? '#c9ccd3' : '#b0b4bc'),
+      post: (B, bx0, bx1) => {
+        for (const mx of [bx1 - 34, bx1 - 22, bx1 - 10]) {
+          layer(B, (u, v) => u > mx && u < mx + 8 && v > 12 && v < 22, (u, v) => (v > 14.5 && v < 21 && Math.floor((v - 14.5) / 1.6) % 1 === 0 && (v - 14.5) % 1.6 < 0.5 && u > mx + 1.2 && u < mx + 6.8 ? '#c0504a' : '#fbf3e0'), '#5a3a2a', 0.25);
+          layer(B, (u, v) => u > mx + 3.2 && u < mx + 4.8 && v > 10.8 && v < 13.2, () => '#8a6a4a', '#3b2418', 0.2); // 집게
+        }
+      },
+    },
+    // 2 작은 가게: 하얀 타일 + 나무 걸레받이, 돌 조리대
+    2: {
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#6a6660';
+        if (v > H - 3) return v < H - 2.5 ? WD.hi : v > H - 0.8 ? WD.dd : WD.s;
+        const row = Math.floor(v / 2.6), tu = (u + (row % 2) * 2.5) % 5, tv = v % 2.6;
+        if (tu < 0.4 || tv < 0.4) return '#b8b2a8';
+        if (tu < 1.1 && tv < 1.1) return '#ffffff';
+        return dith(x, y) - v / H * 0.3 > 0.1 ? '#f6f3ec' : '#e8e3d8';
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#d8d6d2' : v > 3.3 ? '#5a5854' : (Math.sin(u * 3.1) * Math.sin(u * 1.7 + v * 5) > 0.6 ? '#7a7672' : dith(x, y) > 0.2 ? '#a8a4a0' : '#98948f')),
+    },
+    // 3 2층 붕어빵집: 짙은 호두나무 판넬 + 금테, 크림 대리석 조리대
+    3: {
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#2e1a10';
+        if ((v > 0.4 && v < 1.1) || (v > H - 3 && v < H - 2.3)) return GOLD;
+        if (v > H - 2.3) return '#3a2216';
+        const pu = u % 15.5, P = palOf('#6a3e26');
+        if (pu < 1.2 || pu > 14.3 || v < 2.4 || v > H - 4.2) return pu < 0.5 ? '#2e1a10' : P.d;
+        const inner = pu > 2.6 && pu < 12.9 && v > 3.8 && v < H - 5.6;
+        if (!inner) return (pu < 2.6 || v < 3.8) ? P.hi : P.s; // 볼록한 판 테두리
+        return tone4(0.1 - v / H * 0.3 + grainV(u, v, Math.floor(u / 15.5)) * 0.14 + dith(x, y) * 0.1, P);
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#fffaf0' : v > 3.3 ? '#a8946e' : Math.abs(Math.sin(u * 0.31 + v * 1.4 + Math.sin(u * 0.11) * 2)) < 0.07 ? '#c9b89a' : '#efe6d6'),
+    },
+    // 4 붕어빵 거리: 민트색 칠한 판자 + 크림 띠 + 붕어빵 동그라미 무늬
+    4: {
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#2e5a4a';
+        if (v < 1.6 || v > H - 2.6) return v > H - 0.8 || (v > 1.1 && v < 1.6) ? '#c9b48e' : '#f3e6cf';
+        const pm = u % 6;
+        if (pm < 0.45) return '#3f7a68';
+        return tone4(0.15 - (u / W) * 0.25 - v / H * 0.15 + (pm < 0.9 ? 0.4 : 0) + dith(x, y) * 0.12, palOf('#7fc8b0'));
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#f6d6a8' : v > 3.3 ? WD.d : grainH(u, v) > 0.86 ? '#c99a64' : '#e8c08a'),
+      post: (B, bx0, bx1) => {
+        for (const cx of [bx1 - 30, bx1 - 12]) {
+          layer(B, (u, v) => Math.hypot(u - cx, v - 14) < 5, () => '#fbf3e0', '#3f7a68', 0.3);
+          layer(B, (u, v) => ((u - cx - 0.6) / 2.6) ** 2 + ((v - 14) / 1.5) ** 2 <= 1 || inTri(u, v, cx + 1.6, 14, cx + 3.6, 12.4, cx + 3.6, 15.6), (u, v) => (v < 13.6 ? '#f4b860' : '#e0903a'), '#8a4a1a', 0.2);
+          paint(B, (u, v) => (Math.hypot(u - (cx - 1.4), v - 13.6) < 0.35 ? '#3b2418' : null));
+        }
+      },
+    },
+    // 5 붕어빵 도시: 흰 대리석 + 크롬 받침 + 푸른 LED 줄, 검은 화강암 조리대
+    5: {
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#1a1a20';
+        if (v < 0.9) return '#7ef0ff';
+        if (v > H - 2.2) return v < H - 1.7 ? '#eef1f5' : v > H - 0.7 ? '#5a5e68' : '#a8acb6';
+        if (Math.abs(Math.sin(u * 0.33 + v * 0.8 + Math.sin(u * 0.12 + v * 0.3) * 2.4)) < 0.06) return '#aab0ba';
+        if (Math.abs(Math.sin(u * 0.21 - v * 0.5 + 1.3)) < 0.035) return '#c9ced6';
+        return dith(x, y) - u / W * 0.3 > 0.05 ? '#f4f5f7' : '#e6e8ec';
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#7a7a86' : v > 3.3 ? '#101014' : (Math.sin(u * 7.3 + v * 3.1) * Math.sin(u * 2.9) > 0.7 ? '#5a5a66' : '#26262e')),
+    },
+    // 6 붕어빵 섬: 대나무 기둥 + 짚 술, 밝은 나무 조리대
+    6: {
+      inside: (u, v, W, H) => v < H + 0.8 + 2.2 * Math.abs(Math.sin(u * 1.7)),
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#5a4a1a';
+        if (v > H - 3.5) return Math.sin(u * 3.3) > 0 ? '#e8d48a' : '#c9b060'; // 짚 술
+        const pole = Math.floor(u / 3.1), t = (u % 3.1) / 3.1;
+        if (t < 0.08) return '#5a4a1a';
+        if ((v + pole * 3.7) % 7 < 0.55) return '#8a7a30'; // 마디
+        return tone4(0.42 - Math.abs(t - 0.35) * 1.3 - v / H * 0.15 + dith(x, y) * 0.1, palOf('#c9b45a'));
+      },
+      top: (u, v, x, y) => (v < 0.7 ? '#f6dcaa' : v > 3.3 ? '#8a6a3a' : grainH(u, v) > 0.8 ? '#b88a50' : '#d9b27a'),
+    },
+    // 7 우주정거장: 은빛 금속판 + 못 + 푸른 불빛 띠, 하얀 조리대
+    7: {
+      body: (u, v, x, y, W, H) => {
+        if (v < 0) return '#3a4250';
+        const pu = u % 20.5;
+        if (pu < 0.5) return '#3a4250';
+        if (v > H - 4.2 && v < H - 3.2) return '#5ae0ff';
+        if (v > H - 1.2) return '#4a5262';
+        if ((pu < 2.2 || pu > 18.6) && (Math.abs(v - 2) < 0.6 || Math.abs(v - (H - 6)) < 0.6) && (pu % 18.6) < 2.2) return '#e8eef6'; // 못
+        return tone4(0.2 - v / H * 0.4 + Math.sin(v * 9) * 0.06 + (pu < 1 ? 0.4 : 0) + dith(x, y) * 0.08, palOf('#8a94a8'));
+      },
+      top: (u, v) => (v < 0.7 ? '#ffffff' : v > 3.3 ? '#7ec8e3' : v > 2.6 ? '#c9d6e3' : '#e8ecf2'),
+    },
+  };
+  function storeBodyHD(stage) {
+    return hd('storeBody:' + stage, 140, 36, (B) => {
+      const C = A.CART, X0 = C.x0 - 6, Y0 = C.counterY;
+      const bx0 = C.x0 - X0, bx1 = C.x1 - X0, by0 = C.bodyY + 1 - Y0, by1 = C.bodyY + 24 - Y0;
+      const M = STORE[stage] || STORE[7], W = bx1 - bx0, H = by1 - by0;
+      layer(B, (u, v) => u > bx0 && u < bx1 && v > by0 - 1 && (M.inside ? M.inside(u - bx0, v - by0, W, H) : v < by1), (u, v, x, y) => M.body(u - bx0, v - by0, x, y, W, H), '#2a1e1c', 0.3);
+      layer(B, (u, v) => u > 0 && u < 136 && v > 0 && v < 4, M.top, '#2a1e1c', 0.3);
+      if (M.post) M.post(B, bx0, bx1, by0, by1);
+    });
+  }
+  // 기둥: 가게 단계마다 재질 (리어카·가게 나무 · 포장마차 쇠파이프 · 2층 호두나무 · 거리 민트 · 도시 크롬 · 섬 대나무 · 우주 금속)
+  const PILLAR = { 1: { o: '#2a2a30', d: '#6a6e78', s: '#9aa0aa', hi: '#e8eef6' }, 3: { o: '#1e120a', d: '#4a2a18', s: '#6a3e26', hi: GOLD }, 4: { o: '#2e5a4a', d: '#5fa890', s: '#7fc8b0', hi: '#f3e6cf' }, 5: { o: '#2a2e38', d: '#8a8e98', s: '#c9ccd3', hi: '#ffffff' }, 6: { o: '#5a4a1a', d: '#a8943a', s: '#c9b45a', hi: '#f0e4a0' }, 7: { o: '#2a3040', d: '#6a7488', s: '#8a94a8', hi: '#7ef0ff' } };
+  // 천막 색: 가게 단계마다
+  const AWN = { 1: ['#e8873a', '#dc7a30'], 2: ['#3f5fa0', '#f3e6cf'], 3: ['#8a2a3a', '#f2d58a'], 4: ['#5fb89a', '#f3e6cf'], 5: ['#26262e', GOLD], 6: ['#f2c94c', '#f3e6cf'], 7: ['#8a94a8', '#d8dee8'] };
   A.drawCartBack = function (x, st, t) {
     const C = A.CART;
     const has = (id) => st.decor && st.decor.includes(id);
+    const shop = st.shop || 0;
     // 기둥
+    const PL = PILLAR[shop] || WD;
     for (const px of [C.x0 + 1, C.x1 - 3]) {
-      x.fillStyle = WD.o; x.fillRect(px - 0.25, 44, 2.5, 48);
-      x.fillStyle = WD.d; x.fillRect(px, 44, 2, 48);
-      x.fillStyle = WD.s; x.fillRect(px, 44, 1, 48);
-      x.fillStyle = WD.hi; x.fillRect(px + 0.25, 44, 0.5, 48);
+      x.fillStyle = PL.o; x.fillRect(px - 0.25, 44, 2.5, 48);
+      x.fillStyle = PL.d; x.fillRect(px, 44, 2, 48);
+      x.fillStyle = PL.s; x.fillRect(px, 44, 1, 48);
+      x.fillStyle = PL.hi; x.fillRect(px + 0.25, 44, 0.5, 48);
+      if (shop === 6) for (let y = 47; y < 92; y += 7) { x.fillStyle = PL.o; x.fillRect(px, y, 2, 0.5); } // 대나무 마디
     }
     const big = has('awning');
     const theme = st.theme;
-    let c1 = '#d9504a', c2 = '#f3e6cf';
-    const shop = st.shop || 0;
-    if (shop === 1) { c1 = '#e8873a'; c2 = '#dc7a30'; } // 포장마차: 주황 천막
-    if (shop === 6) { c1 = '#f2c94c'; c2 = '#f3e6cf'; } // 섬: 밀짚 색
-    if (shop >= 7) { c1 = '#8a94a8'; c2 = '#d8dee8'; } // 우주: 은빛
-    if (big) { c1 = '#3f8a5a'; c2 = '#f3e6cf'; }
+    let [c1, c2] = AWN[shop] || ['#d9504a', '#f3e6cf'];
+    if (big && !shop) { c1 = '#3f8a5a'; c2 = '#f3e6cf'; } // 새 천막: 리어카면 초록 큰 천막, 가게면 그 가게 색 그대로 크게
     if (theme === 'xmas') { c1 = '#c0392b'; c2 = '#2f7a4a'; }
     if (theme === 'starry') { c1 = '#2b3a6b'; c2 = '#3a4a85'; }
     const ax0 = big ? C.x0 - 6 : C.x0 - 2, ax1 = big ? C.x1 + 6 : C.x1 + 2;
@@ -717,7 +839,11 @@
   };
   A.drawCartFront = function (x, st, t) {
     const C = A.CART;
-    A.put(x, A.cartBodyHD(), C.x0 - 6, C.counterY);
+    const shop = st.shop || 0;
+    A.put(x, A.cartBodyHD(shop), C.x0 - 6, C.counterY);
+    // 단계마다 움직이는 것: 도시 LED 불빛, 우주 깜빡이 불
+    if (shop === 5) { const a = 0.18 + 0.1 * Math.sin(t * 3); x.fillStyle = `rgba(126,240,255,${a})`; x.fillRect(C.x0, C.bodyY + 1, C.x1 - C.x0, 3); }
+    if (shop >= 7) for (let i = 0; i < 6; i++) { const on = (Math.floor(t * 3) + i) % 3 === 0; x.fillStyle = on ? ['#ff6b8a', '#7ef0ff', '#ffd25a'][i % 3] : '#4a5262'; x.fillRect(C.x1 - 36 + i * 5.5, C.bodyY + 19.6, 1.5, 0.75); }
     if (!st.noMenu) {
       menuBoardHD(x, 50, C.bodyY + 4, 60, 15);
       (st.menus || ['pat']).forEach((id, i) => {
@@ -726,6 +852,7 @@
         x.fillStyle = '#9a8a76'; x.fillRect(54 + i * 11, C.bodyY + 12.75, 5, 0.5);
       });
     }
+    if (shop) return; // 바퀴는 리어카일 때만
     // 바퀴
     A.put(x, A.wheelHD(), 26, 111);
     x.strokeStyle = '#6a6276'; x.lineWidth = 0.5; x.beginPath();
@@ -1121,6 +1248,8 @@
       return c;
     }, P.o, ow);
   }
+  // 특제 붕어빵(art-special.js)이 같은 도구로 그려요
+  A._px = { layer, paint, ellD, inEll, inTri, segD, curveD, dith, tone4, fishIn, INK };
   // 큰 붕어빵 (12×6). fill이 있으면 한 입 베어 문 자리에 속이 보여요
   A.fish = (fill) => hd('fish:' + (fill || ''), 12, 6, (B) => drawFish(B, 0, 0, 12, 6, BREAD.golden, fill));
   // 작은 붕어빵 (7×4): shade = raw | light | golden | done

@@ -405,6 +405,9 @@
     secret: ['...oooo...', '..oyyyyo..', '.oyo..oyo.', '.oo...oyo.', '.....oyo..', '....oyo...', '....oyo...', '....oo....', '....oo....', '....oo....'],
     rush: ['..oooooo..', '.offffffo.', 'ofFFFFFFfo', 'ofFwwwwFfo', 'ofFFFwFFfo', 'ofFFwFFFfo', 'ofFwwwwFfo', 'ofFFFFFFfo', '.offffffo.', '..oooooo..'],
     house: ['....oo....', '...orro...', '..orrrro..', '.orrrrrro.', 'oooooooooo', '.occcccco.', '.oyyckkco.', '.oyyckkco.', '.occckkco.', '.oooooooo.'],
+    pouch: ['....oo....', '...okko...', '....oo....', '..okkkko..', '.okkkkkko.', 'okkyyyykko', 'okyYwYyyko', 'okkyyyykko', '.okkkkkKo.', '..oooooo..'],
+    bundle: ['..o....o..', '.oro..oro.', '..orrrro..', '.oorrrroo.', 'orrrwrrrro', 'orwrrrrrRo', 'orrrrwrrRo', 'orrwrrrrRo', '.oRRRRRRo.', '..oooooo..'],
+    chest: ['.y..yy..y.', '.oooooooo.', 'okkkkkkkko', 'okKKKKKKko', 'oooooyoooo', 'okkkoyokko', 'okkkkkkkko', 'okkkkkkkko', 'oKKKKKKKKo', 'oooooooooo'],
     paint: ['..oooooo..', '.occccccо.', 'ocrcccbcco', 'occccccccо', 'ocyccooccо', 'occcco..o.', 'ocncccoo..', '.occcccco.', '..oooooo..', '..........'],
   };
   A.icon = function (name, scale) {
