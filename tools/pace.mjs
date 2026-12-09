@@ -123,7 +123,8 @@ function run(P) {
             if (c) { const r = G.tapServe(s, rt); if (r && r.money) manual += r.money; } else G.tapBake(s, rt, Math.floor(rnd() * rt.molds.length));
           }
         }
-        if (P.cheer && G.canCheer(s, rt)) { cw += dt; if (cw >= 1) { G.cheer(s, rt); cheers++; cw = 0; } } else cw = 0;
+        // 용기 도전: "해 볼래…!"가 뜨고 1초 뒤 누르고, 도전 중엔 1초에 6번 응원
+        if (P.cheer && rt.chal) { cw += dt; if (rt.chal.phase === 'ask' && cw >= 1) { G.chalStart(s, rt); cw = 0; } else if (rt.chal && rt.chal.phase === 'go') { G.chalTap(s, rt); if (rt.chal) G.chalTap(s, rt); if (!rt.chal) cheers++; } } else cw = 0;
         if (rt.want && rt.t - (rt.want.until - D.WANT.life) > 2) {
           if (!rt.want.decided) { rt.want.decided = 1; rt.want.go = rnd() < P.wants; }
           if (rt.want.go) { const r = G.tapWant(s, rt); if (r && r.want) { reward += r.money; rewardTE += r.money; } }

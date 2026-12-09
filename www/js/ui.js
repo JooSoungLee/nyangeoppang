@@ -165,6 +165,16 @@
     if (act === 'callHaru') { game.callHaru(); return true; }
     if (act === 'greetHaru') { game.greetHaru(); return true; }
     if (act === 'kongiTalk') { game.kongiTalk(); return true; }
+    if (act === 'preview') {
+      // 다음 생김새를 장면에 3초 (목록은 잠깐 내려요)
+      const look = D.upLook(id, s.lv[id]); if (!look.next) return true;
+      const nl = D.upLook(id, look.next[0]);
+      S.lookPrev = { id, tier: nl.tier, name: nl.name, until: performance.now() + 3000 };
+      AU.fx('page');
+      const wasOpen = UI.drawerOpen; UI.closeDrawer();
+      clearTimeout(UI._prevT); UI._prevT = setTimeout(() => { if (wasOpen && !UI.drawerOpen) UI.openDrawer(); }, 3100);
+      return true;
+    }
     if (act === 'side') { game.openSide(id); return true; }
     if (act === 'bike') { game.buyBike(); return true; }
     if (act === 'rush') { game.rush(); return true; }
@@ -204,6 +214,7 @@
     rate.classList.toggle('tap', tapSum > 0);
     UI.placeHint();
     UI.renderOpen(); renderGoal(); renderNext(); renderBoost(); renderBadges();
+    catAsk(s);
     // 서랍이 닫혀 있을 때 살 수 있는 게 있으면 가게 탭에 노란 점
     const g0 = G.nextGoal(s), canAny = (g0 && g0.can) || Object.keys(D.UPGRADES).some((id) => s.lv[id] < D.UPGRADES[id].max && !(G.upLocked && G.upLocked(s, id)) && s.money >= G.upCost(s, id));
     $('#tabs [data-tab="shop"]').classList.toggle('can', !UI.drawerOpen && !!canAny);
@@ -283,6 +294,29 @@
   // 그 장면이 오는 날을 말로: "내일" / "3일 뒤"
   function dayWord(s, key) { const n = G.dayOf(key) - G.storyDay(s); return n <= 1 ? '내일' : `${n}일 뒤에`; }
   UI.dayWord = dayWord;
+  // ── 고양이 부탁 (2026-12-09): 목표를 고양이가 말풍선으로 부탁하고, 해 주면 그 자리에서 보상 (보상 받기 단추 없이) ──
+  const ASK = {
+    heat: ['cheese', '불이 약해… 화로 좀!'], mold: ['mochi', '틀이 하나 더 있으면…'], sign: ['cheese', '간판이 잘 안 보여~'],
+    dough: ['mochi', '반죽 그릇이 작아…'], tray: ['cheese', '진열장이 좁아!'], paw: ['kongi', '더 빨리 굽고 싶어…'],
+  };
+  let askT = 6, claimT = 0;
+  function catAsk(s) {
+    if (!s.story.prologue || (NG.STORY && NG.STORY.playing) || UI.modalOpen()) return;
+    const mi = G.mission(s); if (!mi) return;
+    // 다 했으면 잠깐 뒤 저절로 받아요 (고양이가 기뻐하며)
+    if (mi.done) { claimT += 0.25; if (claimT >= 0.75) { claimT = 0; const cat = askCat(s, mi.m); if (UI.act('mission')) { S.pet(s, cat, { text: '고마워!', good: 1 }); } } return; }
+    claimT = 0;
+    askT -= 0.25; if (askT > 0) return;
+    askT = NG.rand(22, 34);
+    const m = mi.m, cat = askCat(s, m);
+    let line = m.lv && ASK[m.lv] ? ASK[m.lv][1] : m.hire ? '친구가 있으면 좋겠어…' : m.menu ? '새 맛 먹어 보고 싶다…' : m.decor ? '가게를 꾸미고 싶어…' : m.bike ? '자전거… 조금만 더!' : m.shop ? '가게가 좁아…!' : m.stat === 'cheers' || m.courage ? '나, 나도 해 볼래…' : m.stat === 'taps' ? '틀을 톡톡 눌러 줘!' : m.text;
+    S.say(cat, line, 3.2, 1);
+  }
+  function askCat(s, m) {
+    const want = m.lv && ASK[m.lv] ? ASK[m.lv][0] : m.menu ? 'cheese' : 'kongi';
+    const here = Object.values(s.pos).filter(Boolean);
+    return here.includes(want) ? want : here.includes('kongi') ? 'kongi' : here[0] || 'kongi';
+  }
   function goalInfo() {
     const s = st(), now = NG.now();
     const kongiAt = s.pos.counter === 'kongi';
@@ -575,7 +609,7 @@
         const [a, b] = upEffect(id, lv, s);
         // 다음 모습은 까만 실루엣 + "?" (몇 번 더 사면 나오는지). 이름은 나와야 알아요
         const look = D.upLook(id, lv), left = look.next ? look.next[0] - lv : 0;
-        const nx = id === 'paw' && !max && lv < D.SPECIALS.length ? `<span class="nextlook"><i>다음 특제</i><span class="sil spx"><img src="${specImg(lv + 1, 1)}" alt=""><b>?</b></span><i><em>다음 번!</em></i></span>` : look.next && !max ? `<span class="nextlook"><i>다음 모습</i><span class="sil"><img src="${S.lookThumb(id, look.tier + 1, true)}" alt=""><b>?</b></span><i>${left <= 1 ? '<em>다음 번!</em>' : `${left}번 더`}</i></span>` : '';
+        const nx = id === 'paw' && !max && lv < D.SPECIALS.length ? `<span class="nextlook"><i>다음 특제</i><span class="sil spx"><img src="${specImg(lv + 1, 1)}" alt=""><b>?</b></span><i><em>다음 번!</em></i></span>` : look.next && !max ? `<span class="nextlook prev" data-act="preview" data-id="${id}"><span class="sil"><img src="${S.lookThumb(id, look.tier + 1, true)}" alt=""><b>▶</b></span><i>다음 모습 미리 보기 · ${left <= 1 ? '<em>다음 번!</em>' : `${left}번 더`}</i></span>` : '';
         const thumb = `<img class="lk" src="${S.lookThumb(id, look.tier)}" alt="">`;
         const cost = G.upCost(s, id);
         const g = gains[id] || 0;

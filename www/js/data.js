@@ -68,7 +68,11 @@
   // 1단계 → 2단계: 응원 cheers2번이면 결심 → 고비 장면. 2단계 → 3단계: 손님 stage3명
   // 용기 단계 이름 (숫자 대신, 콩이가 어떤지로): 얼음 → 떨림 → 씩씩 → 웃음
   D.COURAGE_NAMES = ['얼음 콩이', '떨리는 콩이', '씩씩한 콩이', '웃는 콩이'];
-  D.COURAGE = { stage1: 25, cheers1: 5, cheers2: 12, stage3: 2000 };
+  // 용기 (2026-12-09 다시): 손님마다 얼었다 녹는 건 없앴어요. 가끔 콩이가 "해 볼래…!" → 누르면 4초 도전, 우다다 응원해서 채우면 하트 한 칸
+  // cheers1·2·3 = 단계마다 필요한 하트. 1→2는 다 차면 결심 → 고비 장면. stage1·stage3(손님 수)은 예전 값 (안 써요)
+  D.COURAGE = { stage1: 25, cheers1: 3, cheers2: 6, cheers3: 9, stage3: 2000 };
+  // perDay: 하루(이야기 날짜)에 해낼 수 있는 도전 수 → 떨리는 콩이 1일째, 씩씩한 3~4일째, 웃는 6~7일째쯤
+  D.CHAL = { first: 14, every: [40, 70], ask: 12, sec: 4, need: [8, 10, 12], rewardMin: 1.5, perDay: 3 };
   // 용기 1단계가 되는 짧은 장면 (콩이가 처음으로 "어서 오세요"를 끝까지 말해요)
   D.COURAGE1_SCENE = [
     { who: 'narr', text: '또 손님이 왔어요. 콩이 꼬리가 바르르 떨려요.', act: 'shy' },
@@ -126,7 +130,13 @@
   D.COMBO = { gap: 1.0 }; // 콤보는 소리 높이만 (팁은 뺐어요: 눈에 안 보여서)
   // 북적 게이지 (2026-12-09 사용자: "우다다 한 만큼 손님이 몰려오게"): 누르면 차고, 손을 떼면 천천히 내려가요
   // 찬 만큼 손님이 더 자주 오고 줄이 끝까지 차요. 꽉 차면 대박: jackSec초 동안 모든 손님이 jackMul배
-  D.BUZZ = { serve: 0.045, bake: 0.015, idle: 1.2, decay: 0.07, spawn: 3, jackSec: 8, jackMul: 2, after: 0.55, crowd: 8 };
+  D.BUZZ = { smile: 0.3, serve: 0.045, bake: 0.015, idle: 1.2, decay: 0.07, spawn: 3, jackSec: 8, jackMul: 2, after: 0.55, crowd: 8 };
+  // 특제를 찾는 손님 (2026-12-09): 특제가 열리면 가끔 "특제 주세요!" 손님. 특제를 건네면 값의 mul배
+  D.SP_WANT = { chance: 0.14, mul: 4 };
+  // 딱 좋게 굽기: 거의 다 익은 틀(반짝이는 틀)을 누르면 한 개 더 + 클로즈업
+  D.PERFECT = { at: 0.8, bonus: 1 };
+  // 용기 단계가 오르면 콩이에게 옷 선물
+  D.COURAGE_GIFT = { 1: 'ribbon', 2: 'beanie' };
   D.LANE2_SHOP = 1; // 이 가게 단계부터 창구 둘 (포장마차)
   D.LANE_SWITCH = 0.5; // 주문대 고양이가 다른 창구로 옮기는 데 걸리는 초
   D.SPECIAL_MUL = (t) => 1.5 + 0.15 * (t - 1);
@@ -784,13 +794,13 @@
   // go: 하러 가기 단추 (탭 이름:줄), tip: 장면에서 손가락으로 알려 줄 곳, hire: 고용, shop: 가게 단계, bike: 자전거 부품 수
   D.MISSIONS = [
     { text: '붕어빵 틀을 톡톡 5번 누르기', stat: 'taps', n: 5, tip: 'molds', r: { min: 0.1 } },
-    { text: '얼어붙은 콩이를 톡 응원하기', stat: 'cheers', n: 1, tip: 'kongi', r: { min: 0.1 } },
+    { text: '콩이의 용기 도전 돕기', stat: 'cheers', n: 1, tip: 'kongi', r: { min: 0.1 } },
     { text: '치즈 고용하기', hire: 'cheese', go: 'shop:hire', r: { min: 0.3 } },
     { text: '화로를 2단계로 올리기', lv: 'heat', n: 2, go: 'shop:heat', r: { min: 0.3 } },
     { text: '붕어빵 틀 하나 더 놓기', lv: 'mold', n: 1, go: 'shop:mold', r: { min: 0.3 } },
     { text: '콩이를 다시 주문대에 세우기', counter: 1, r: { min: 0.3 } },
     { text: '간판을 3단계로 올리기', lv: 'sign', n: 3, go: 'shop:sign', r: { min: 0.3 } },
-    { text: '얼어붙은 콩이를 5번 응원하기', stat: 'cheers', n: 5, tip: 'kongi', r: { min: 0.3 } },
+    { text: '콩이의 용기 도전 3번 돕기', stat: 'cheers', n: 3, tip: 'kongi', r: { min: 0.3 } },
     // 치즈와 모찌 사이 (2026-12-09): 모찌를 기다리는 동안에도 할 일이 있게. 단계 올리기만 잇달지 않게 선물·그림·이야기를 섞었어요
     // (AI 2차 테스트: 간판 8단계는 분당 +0이라 뺐고, 제일 큰 돈인 출석 첫날 선물이 숨어 있어서 목표로 안내)
     { text: '달력에서 오늘 선물 받기', attend: 1, go: 'today', r: { min: 0.3 } },

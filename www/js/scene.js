@@ -195,7 +195,7 @@
     const th = theme(s);
     const decor = s.decor;
     const sign = (S.preview && S.preview.sign !== undefined) ? S.preview.sign : s.cos.equip.sign;
-    const st = { night: S.tod !== 'day', decor, theme: th, goldsign: sign === 'goldsign', menus: s.menus, noMenu: true, shop: shopOf(s), signTier: D.upLook('sign', s.lv.sign).tier };
+    const st = { night: S.tod !== 'day', decor, theme: th, goldsign: sign === 'goldsign', menus: s.menus, noMenu: true, shop: shopOf(s), signTier: lookT(s, 'sign') };
     A.drawCartBack(L, st, t);
     // 꾸미기 세트 아이템 (art-decor.js): 천막 아래·벽에 거는 것
     const dctx = { t, kx: A.CART.catX[where(s, 'kongi') || 'left'], night: S.tod !== 'day', hired: s.hired, flip: Math.floor(t / 3) % 2 === 1, page: S.fx.pageT > 0 ? 1 - S.fx.pageT / 0.6 : 0 };
@@ -250,10 +250,10 @@
     drawMenuBoard(L, s);
     drawCase(L, s, rt, t);
     // 반죽 그릇 (반죽 레벨마다 생김새: 나무 주걱 → 항아리 → 전동 반죽기 → 황금 반죽기)
-    drawDough(L, D.upLook('dough', s.lv.dough).tier, t);
+    drawDough(L, lookT(s, 'dough'), t);
     // 붕어빵 틀 (틀 생김새: 무쇠 → 구리 → 황금) · 불꽃 (화로 생김새: 연탄 → 숯불 → 무쇠 → 푸른 불꽃 → 용암)
     const heatN = 1 + Math.min(3, Math.floor(s.lv.heat / 5));
-    const moldTier = D.upLook('mold', s.lv.mold).tier, heatTier = D.upLook('heat', s.lv.heat).tier;
+    const moldTier = lookT(s, 'mold'), heatTier = lookT(s, 'heat');
     rt.molds.forEach((m, i) => {
       const p = moldPos(s, i);
       // 무쇠 붕어빵 틀: 반죽(하양) → 노릇 → 황금색으로 익어요
@@ -263,6 +263,7 @@
       drawFire(L, p.x, p.y, heatTier, heatN, t, dt, i, fever);
       L.fillStyle = 'rgba(10,8,14,.45)'; L.fillRect(p.x + 0.5, p.y + 6.5, 8.5, 1);
       A.put(L, A.mold(stage, moldTier), p.x, p.y);
+      if (q >= D.PERFECT.at && q < 1 && !S.stage) { const on = Math.floor(t * 6 + i) % 2; L.fillStyle = on ? 'rgba(255,230,120,.55)' : 'rgba(255,245,200,.3)'; L.fillRect(p.x - 0.5, p.y - 0.5, 10, 0.5); L.fillRect(p.x - 0.5, p.y + 7, 10, 0.5); L.fillRect(p.x - 0.5, p.y - 0.5, 0.5, 8); L.fillRect(p.x + 9, p.y - 0.5, 0.5, 8); }
       if (moldTier === 2 && Math.floor(t * 2 + i) % 7 === 0) { L.fillStyle = '#ffffff'; L.fillRect(p.x + 1 + ((t * 9 + i * 3) % 7), p.y + 1, 0.5, 0.5); }
       // 굽는 정도 막대: 다 구워지면 반짝 (진열장이 꽉 차면 기다려요)
       const done = m.p >= 1;
@@ -315,7 +316,8 @@
       if (c.state === 'sad') { R(L, Math.round(c.x) + 5, 112, 2, 3, '#7ec8e3'); }
       if (c.rush && c.moving && c.state === 'walk') { const ph = Math.floor(t * 12) % 2; for (let k = 0; k < 3; k++) R(L, q4(c.x + 9 + k * 1.5 + ph), 122 + k * 6, 3 - k * 0.5, 0.5, '#ffffffaa'); }
       // 주문 말풍선 (맨 앞 손님)
-      if (G.counters(rt).some((k) => k.cust === c && k.phase !== 'story') && c.state !== 'leave') orderBubble(c.x, c.menu);
+      if (G.counters(rt).some((k) => k.cust === c && k.phase !== 'story') && c.state !== 'leave') orderBubble(c.x, c.menu, c.spWant);
+      if (c.spWant && c.state !== 'leave' && Math.random() < dt * 3) S.parts.push({ kind: 'star', x: c.x + NG.rand(-7, 7), y: 112 + NG.rand(0, 20), t: 0, life: 0.5 });
     }
     if (!S.stage) drawCrowd(s, rt, t, dt);
     // 이야기 속 손님 (첫 장사 날)
@@ -552,25 +554,27 @@
 
   // 주문 말풍선은 글씨 층(X)에 또렷하게 그려요. 여기선 자리만 모아 두고 present에서 그려요
   let orders = [];
-  function orderBubble(cx, menu) { orders.push({ x: cx, menu }); }
+  function orderBubble(cx, menu, sp) { orders.push({ x: cx, menu, sp }); }
   function drawOrder(o) {
     const m = D.MENUS.find((q) => q.id === o.menu) || D.MENUS[0];
     const px = 9, fw = 14, fh = 7; // 붕어빵은 논리 14×7칸
     X.font = `${Math.round(px * dpr)}px Galmuri11, 'Malgun Gothic', sans-serif`;
-    const tw = X.measureText(m.name).width, pad = 5 * dpr, gap = 4 * dpr;
+    const label = o.sp ? '특제 주세요!' : m.name;
+    const tw = X.measureText(label).width, pad = 5 * dpr, gap = 4 * dpr;
     const bw = pad + fw * k + gap + tw + pad, bh = Math.max(fh * k, px * dpr) + pad * 1.4;
     const tipX = (o.x + 2) * k, tipY = (113 - S.view.top) * k, tail = 6 * dpr;
     const bx = NG.clamp(tipX - 12 * dpr, 2 * dpr, cv.width - bw - 2 * dpr), by = tipY - tail - bh;
-    X.fillStyle = '#ffffff'; X.strokeStyle = '#4a2c1e'; X.lineWidth = 2 * dpr;
+    X.fillStyle = o.sp ? '#fff4c8' : '#ffffff'; X.strokeStyle = o.sp ? '#c9702a' : '#4a2c1e'; X.lineWidth = 2 * dpr;
     rrect(bx, by, bw, bh, 6 * dpr); X.fill(); X.stroke();
     const base = NG.clamp(tipX, bx + 9 * dpr, bx + bw - 9 * dpr);
     X.beginPath(); X.moveTo(base - 4 * dpr, by + bh - 1.5 * dpr); X.lineTo(tipX, tipY); X.lineTo(base + 4 * dpr, by + bh - 1.5 * dpr); X.fill();
     X.beginPath(); X.moveTo(base - 4 * dpr, by + bh); X.lineTo(tipX, tipY); X.lineTo(base + 4 * dpr, by + bh); X.stroke();
     const sm = X.imageSmoothingEnabled; X.imageSmoothingEnabled = false;
-    const img = A.fish(m.fill);
-    X.drawImage(img, bx + pad, by + (bh - fh * k) / 2, fw * k, fh * k);
+    const tier = o.sp ? G.specialTier(NG.game.s) : 0;
+    if (tier) { const sp = A.special(tier); X.drawImage(sp, bx + pad - 3 * k * 0.7, by + (bh - fh * k) / 2 - 4 * k * 0.7, 20 * k * 0.7, 14 * k * 0.7); }
+    else X.drawImage(A.fish(m.fill), bx + pad, by + (bh - fh * k) / 2, fw * k, fh * k);
     X.imageSmoothingEnabled = sm;
-    X.fillStyle = '#4a2c1e'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(m.name, bx + pad + fw * k + gap, by + bh / 2 + dpr);
+    X.fillStyle = o.sp ? '#9a4a10' : '#4a2c1e'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(label, bx + pad + fw * k + gap, by + bh / 2 + dpr);
   }
   function drawMenuBoard(x, s) {
     const C = A.CART;
@@ -590,7 +594,7 @@
   function drawCase(x, s, rt, t) {
     const C = A.CART;
     const cs = casesOf(s), y0 = C.bodyY + 2, h = 18;
-    const caseTier = D.upLook('tray', s.lv.tray).tier;
+    const caseTier = lookT(s, 'tray');
     const tier = G.specialTier(s), all = s.tray, allSp = tier ? Math.min(s.traySp || 0, all) : 0;
     cs.forEach(([x0, w], k) => {
       A.caseHD(x, x0, y0, w, h, S.tod === 'day', t, caseTier);
@@ -865,6 +869,7 @@
     const f = !pg || c.ready ? 1 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1);
     const cx = A.CART.catX[kp] + 16, yc = (65.6 + S.fx.kongiOff - S.view.top) * k;
     if (!pg) return; // 다 컸으면 머리 위엔 아무것도
+    if (NG.game && NG.game.rt && NG.game.rt.chal && NG.game.rt.chal.phase === 'go') return; // 도전 중엔 도전 막대가 대신
     // 글자 없이: 응원할 칸이 몇 개 안 되면 얼음 칸이 하나씩 하트로, 많으면 막대
     const n = pg.need - (pg.from || 0), have = c.ready ? n : Math.min(n, pg.have - (pg.from || 0));
     const px = 3 * dpr, py = 2.5 * dpr;
@@ -907,6 +912,9 @@
     return { base: hex(1), dark: hex(0.82), light: hex(1.25) };
   }
   const t0 = () => performance.now() / 1000;
+  // 업그레이드 "미리 보기": 3초 동안 다음 생김새를 장면에 (S.lookPrev = { id, tier, until })
+  const lookT = (s, id) => (S.lookPrev && S.lookPrev.id === id && performance.now() < S.lookPrev.until ? S.lookPrev.tier : D.upLook(id, s.lv[id]).tier);
+  S.lookT = lookT;
   // ── 구경꾼 (북적 게이지만큼 아래 길에 모여요, 살짝 어둡게 = 줄 선 손님과 구별) ──
   S.crowd = [];
   const dimCust = (type, f) => { const c = A.cached('dim:' + type + ':' + f, 30 * HD, 36 * HD, (x) => {
@@ -945,7 +953,7 @@
     const C = A.CART;
     // 간판
     const gold = (S.preview && S.preview.sign !== undefined ? S.preview.sign : s.cos.equip.sign) === 'goldsign';
-    const sTier = D.upLook('sign', s.lv.sign).tier;
+    const sTier = lookT(s, 'sign');
     if (gold) txt('냥어빵', 80, 52.5, 11, '#7a4a10');
     else if (sTier === 1) txt('냥어빵', 80, 52.5, 11, '#ffe0f2', '#ff4fa3');
     else if (sTier >= 2) txt('냥어빵', 80, 52.5, 11, sTier === 3 ? `hsl(${Math.floor(t * 90) % 360},90%,70%)` : '#ffd25a', '#2a2530');
@@ -960,6 +968,8 @@
       else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, n.sp ? '#ffd0f0' : '#ffe14d', n.sp ? '#6a1a5a' : '#2a2530'); }
     }
     for (const o of orders) drawOrder(o);
+    // 업그레이드 미리 보기 띠
+    if (S.lookPrev && performance.now() < S.lookPrev.until && !S.stage) txt(`미리 보기 · ${S.lookPrev.name}`, 80, Math.max(S.view.top + 14, 30), 12, '#fff3b0', '#2a2530');
     // 대박 동안: 리어카 위에 "대박! ×2" 띠가 계속 (한 칸짜리 글씨에 밀리지 않게)
     if (G.jackpotOn(rt) && !S.stage) { const pulse = 1 + 0.06 * Math.sin(t * 10); txt(`대박! 손님 전부 ×${D.BUZZ.jackMul}`, 80, Math.max(S.view.top + 14, 30), 15 * pulse, '#ffe14d', '#5a3a10'); }
     // 콩이가 얼어붙으면 1번 줄 손님들이 "…" (줄이 멈췄다는 걸 보이게)
@@ -980,6 +990,17 @@
     const wn = rt.want;
     // 콩이가 할 말이 있으면 머리 위 풍선 (누르면 장면). 이때 요구 풍선은 숨어요 (같은 자리로 비켜 겹쳐서)
     const talk = G.kongiTalk(s) && !big && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) && !shy;
+    // 용기 도전: "해 볼래…!" 풍선 → 누르면 4초, 머리 위에 응원 막대와 남은 시간
+    const ch = rt.chal, a0 = ch && !S.panel && !S.stage && !(NG.STORY && NG.STORY.playing) ? anchor(s, 'kongi') : null;
+    if (a0 && ch.phase === 'ask') bubble('해 볼래…!', a0.x, a0.y - Math.abs(Math.sin(t * 5)) * 2, 10.5 * (1 + 0.1 * Math.sin(t * 8)), '#fff7d6', '#c9702a');
+    if (a0 && ch.phase === 'go') {
+      const f = ch.have / ch.need, left = Math.max(0, (ch.end - rt.t) / D.CHAL.sec), bw = 30 * k, bh = 4 * dpr, x0 = a0.x * k - bw / 2, y0 = (a0.y - 6 - S.view.top) * k;
+      X.fillStyle = 'rgba(20,16,30,.85)'; rrect(x0 - 4 * dpr, y0 - 4 * dpr, bw + 8 * dpr, bh + 11 * dpr, 4 * dpr); X.fill();
+      X.fillStyle = '#3e3850'; X.fillRect(x0, y0, bw, bh);
+      X.fillStyle = '#ff8fb0'; X.fillRect(x0, y0, bw * f, bh);
+      X.fillStyle = '#ffd25a'; X.fillRect(x0, y0 + bh + 2 * dpr, bw * left, 1.5 * dpr); // 남은 시간
+      txt('응원해요!', a0.x, a0.y - 10 - Math.abs(Math.sin(t * 9)) * 1, 9, '#ffd0da', '#7a2a3a');
+    }
     if (talk) {
       const a = anchor(s, 'kongi');
       if (a) bubble('할 말이 있대요!', a.x, a.y - Math.abs(Math.sin(t * 4)) * 1.5, 10 * (1 + 0.08 * Math.sin(t * 7)), '#fff0f3', '#d9556e');
@@ -1027,6 +1048,13 @@
     if (e.type === 'coin') {
       // 응원받은 손님은 더 크게, 분홍으로 (응원 덕에 더 벌었다는 걸 알게)
       if (e.cheered) S.float('응원 +' + NG.fmt(e.amount), NG.clamp(e.x, 24, 136), 108, { color: '#ffb0c8', size: 12, life: 1.6, pri: 3 });
+      else if (e.spHit) {
+        const tier = G.specialTier(s), cx = NG.clamp(e.x, 24, 136);
+        S.parts.push({ kind: 'spsold', tier, x: cx, y: 106, t: 0, life: 1.3 });
+        for (let j = 0; j < 22; j++) if (S.parts.length < 200) S.parts.push({ kind: 'coin', c: j % 2 ? '#ffd25a' : '#ff9ec2', x: cx, y: 104, vx: NG.rand(-34, 34), vy: NG.rand(-60, -30), g: 95, t: 0, life: 1.1 });
+        S.float(`찾던 특제! ×${D.SP_WANT.mul} +${NG.fmt(e.amount)}`, cx, 96, { color: '#ffd25a', stroke: '#6a1a5a', size: 13, life: 1.9, rise: 16, pri: 4 });
+        if (NG.AUDIO) NG.AUDIO.fx('special');
+      }
       else if (e.sp) {
         // 특제가 팔리면: 그 특제 붕어빵이 손님 위로 크게 떠오르고, 반짝이는 동전 분수 + 금색 큰 글씨
         const tier = G.specialTier(s), cx = NG.clamp(e.x, 24, 136);
@@ -1051,7 +1079,7 @@
       // 누르면 그 틀이 바로 구워져 진열장으로 우다다다 (특제는 반짝이며)
       const p = moldPos(s, e.i), tier = D.upLook('paw', s.lv.paw).tier, spT = G.specialTier(s);
       pawFx(s, rt, e.i, p, tier);
-      if (S.zoom && S.zoom.i === e.i && S.zoom.t > 0.12) S.zoom.t = 0.12; else S.zoom = { i: e.i, t: 0, life: 0.85 };
+      if (e.perfect) { S.zoom = { i: e.i, t: 0, life: 0.85 }; S.float('딱 좋게 구웠어요! +1', NG.clamp(p.x + 4.5, 20, 140), p.y - 16, { color: '#ffe14d', stroke: '#5a3a10', size: 10, life: 1.0, pri: 2 }); }
       S.paws.push({ i: e.i, t: 0, life: 0.35, tier }); if (S.paws.length > 6) S.paws.shift();
       const show = Math.min(e.n, 6);
       const [cx0, cw0] = casesOf(s)[S.caseFor(s, p.x)];
@@ -1102,6 +1130,24 @@
       // 다 구운 붕어빵이 진열장으로 쏙
       const [bx0, bw0] = casesOf(s)[S.caseFor(s, p.x)];
       if (S.parts.length < 60) S.parts.push({ kind: 'bread', x0: p.x + 2, y0: p.y - 1, x1: bx0 + 8 + Math.random() * (bw0 - 18), y1: A.CART.bodyY + 9, x: p.x, y: p.y, t: 0, life: 0.5 });
+    }
+    if (e.type === 'cosTalk') {
+      const ct = D.COS_TALK[e.cos]; if (!ct) return;
+      S.talk(e.cust, ct.cust[Math.floor(Math.random() * ct.cust.length)], 2.2);
+      setTimeout(() => { S.say(e.cat, ct.cat[Math.floor(Math.random() * ct.cat.length)], 2.2, 3); S.fx.happy[e.cat] = 1; S.fx.hop[e.cat] = 0.3; const a = anchor(s, e.cat); if (a) for (let i = 0; i < 4; i++) S.parts.push({ kind: 'heart', x: a.x + NG.rand(-6, 6), y: a.y + 6, vy: -12, t: 0, life: 1 }); }, 1700);
+    }
+    if (e.type === 'cosGift') { S.fx.hop.kongi = 0.5; }
+    if (e.type === 'chalTap') {
+      const kp = where(s, 'kongi'); if (kp) { const kx = A.CART.catX[kp] + 16; S.fx.hop.kongi = 0.15; S.parts.push({ kind: 'heart', x: kx + NG.rand(-8, 8), y: 70, vx: NG.rand(-8, 8), vy: NG.rand(-22, -12), t: 0, life: 0.7 }); }
+    }
+    if (e.type === 'brave') {
+      // 해냈어요: 콩이가 또박또박 "어서 오세요!" + 하트·반짝이 + 손님이 큰돈
+      const kp = where(s, 'kongi'), kx = kp ? A.CART.catX[kp] + 16 : 80;
+      for (let i = 0; i < 16; i++) S.parts.push({ kind: i % 2 ? 'heart' : 'spark', x: kx + NG.rand(-12, 12), y: 72 + NG.rand(-6, 8), vx: NG.rand(-24, 24), vy: NG.rand(-32, -10), t: 0, life: 1.0 });
+      for (let j = 0; j < 10; j++) S.parts.push({ kind: 'coin', c: '#f2c94c', x: kx, y: 90, vx: NG.rand(-26, 26), vy: NG.rand(-44, -22), g: 90, t: 0, life: 0.9 });
+      S.fx.hop.kongi = 0.4;
+      const pg = e.prog;
+      S.big(`어서 오세요! +${NG.fmt(e.money)}${pg ? ` · ♥ ${pg.have}/${pg.need}` : ''}`, '#ffd0da', { size: 13, life: 1.8, stroke: '#7a2a3a' });
     }
     if (e.type === 'cheer') {
       const kp = where(s, 'kongi'), kx = A.CART.catX[kp];

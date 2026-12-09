@@ -99,7 +99,7 @@ function firstMinutes() {
       else (G.tapBake || G.tapMold)(s, rt, Math.floor(Math.random() * rt.molds.length));
     }
     // 얼어붙은 콩이는 0.8초 뒤에 응원
-    if (G.canCheer && G.canCheer(s, rt)) { cheerWait += dt; if (cheerWait > 0.8) { G.cheer(s, rt); cheerWait = 0; } } else cheerWait = 0;
+    if (rt.chal) { cheerWait += dt; if (rt.chal.phase === 'ask' && cheerWait > 0.8) { G.chalStart(s, rt); cheerWait = 0; } else if (rt.chal && rt.chal.phase === 'go' && cheerWait > 0.15) { G.chalTap(s, rt); cheerWait = 0; } } else cheerWait = 0;
     // 고양이 요구 말풍선은 2초 뒤에 눌러 들어줘요
     if (rt.want && rt.t - (rt.want.until - D.WANT.life) > 2) { const r = G.tapWant ? G.tapWant(s, rt) : G.petCat(s, rt, rt.want.cat); if (r && r.want) { wantEarned += r.money; wants++; } }
     rt.events.length = 0;
@@ -154,7 +154,7 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       const dt = 0.5; clock += dt * 1000;
       G.step(s, rt, dt);
       // 들어와 있는 동안은 얼어붙은 콩이를 1초쯤 뒤에 응원해요. 응원이 다 차면 고비 장면
-      if (G.canCheer(s, rt)) { cw += dt; if (cw >= 1) { G.cheer(s, rt); cw = 0; } } else cw = 0;
+      if (rt.chal) { cw += dt; if (rt.chal.phase === 'ask' && cw >= 1) { G.chalStart(s, rt); cw = 0; } else if (rt.chal && rt.chal.phase === 'go') { G.chalTap(s, rt); if (rt.chal) G.chalTap(s, rt); } } else cw = 0;
       if (G.crisisReady && G.crisisReady(s)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문, 응원 ${s.courage.cheers}번)`); }
       G.trySpawnHaru(s, rt);
       if (G.haruWaiting(rt)) G.greetHaru(rt); // 골목 끝에서 기다리는 하루를 바로 맞이해요

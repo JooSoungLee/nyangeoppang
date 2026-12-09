@@ -40,6 +40,9 @@ b { font-weight: 700; }
 /* 장면 */
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #15121c; line-height: 0; }
 /* 북적 게이지: 장면 아래쪽(아래 띠 바로 위) 오른쪽. 꽉 차면 대박 */
+.nextlook.prev { cursor: pointer; }
+.nextlook.prev .sil b { color: #ffd25a; font-size: 13px; }
+.nextlook.prev i { color: #ffd25a; }
 #buzz { position: absolute; right: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 9px 5px; line-height: 1; font-size: 12px; color: #f8f0dc; background: rgba(20, 17, 27, 0.82); border: 2px solid #2a2530; border-radius: 999px; pointer-events: none; transition: opacity 0.3s; }
 #buzz .bz-bar { width: 70px; height: 7px; background: #3e3850; border-radius: 4px; overflow: hidden; }
 #buzz .bz-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff9a4a, #ffd25a); border-radius: 4px; }

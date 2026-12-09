@@ -230,7 +230,7 @@
   G.QUEUE_MAX = 5;
   // ── 창구 (2026-12-09): 굽는 틀 + 진열장 + 손님 줄 한 쌍. 포장마차부터 두 쌍
   // 창구가 둘이면 1번 줄은 가운데 진열장 앞에서 왼쪽으로, 2번 줄은 오른쪽 진열장 앞에서 오른쪽으로 서요 (양손으로 우다다)
-  G.lanes = (s) => (s.shop >= D.LANE2_SHOP ? 2 : 1);
+  G.lanes = (s) => (s.shop >= D.LANE2_SHOP && s.courage.stage >= 2 ? 2 : 1); // 씩씩한 콩이가 2번 창구를 맡아요 (포장마차부터)
   G.LANE_X = { 1: [G.SLOT_X], 2: [[80, 64, 48, 32, 16], [121, 137, 152]] };
   G.laneSlots = (s, k) => G.LANE_X[G.lanes(s)][k] || G.SLOT_X;
   G.laneCap = (s, k) => G.laneSlots(s, k).length;
@@ -263,6 +263,7 @@
       id: rt.nextId++, type: type.id, x: from < 0 ? -16 : 175, from, lane, slot: -1, state: opts && opts.haru ? 'wait' : 'walk', want, got: 0, menu,
       patience: G.flow(s, d0).patience * (type.id === 'haru' ? 99 : 1), regular, walkPhase: Math.random() * 6,
       haru: !!(opts && opts.haru), met: false,
+      spWant: !(opts && opts.haru) && G.specialTier(s) > 0 && Math.random() < D.SP_WANT.chance, // "특제 주세요!"
     };
     rt.customers.push(c);
     return c;
@@ -331,8 +332,10 @@
     // 손님 오기
     // 북적 게이지: 손을 떼면 천천히 내려가요
     if (rt.jackpot && rt.t >= rt.jackpot) { rt.jackpot = 0; rt.buzz = D.BUZZ.after; rt.lastTap = rt.t; ev(rt, 'jackpotEnd'); }
-    const bz = rt.buzz || 0;
-    if (bz > 0 && rt.t - (rt.lastTap || -99) > D.BUZZ.idle && !G.jackpotOn(rt)) rt.buzz = Math.max(0, bz - D.BUZZ.decay * dt);
+    const bz = rt.buzz || 0, floor = !rt.quiet && s.courage.stage >= 3 ? D.BUZZ.smile : 0; // 웃는 콩이를 보러 늘 모여요
+    if (bz > floor && rt.t - (rt.lastTap || -99) > D.BUZZ.idle && !G.jackpotOn(rt)) rt.buzz = Math.max(floor, bz - D.BUZZ.decay * dt);
+    else if (bz < floor) rt.buzz = floor;
+    if (!rt.quiet) { stepChal(s, rt, dt); G.cosTalkStep(s, rt, dt); }
     rt.spawnT -= dt * (1 + (rt.buzz || 0) * D.BUZZ.spawn);
     if (rt.spawnT <= 0) {
       rt.spawnT = d.custInterval * NG.rand(0.6, 1.4);
@@ -379,12 +382,6 @@
         G.addMeet(s, rt);
         // 손님 앞에선 숨지 않고 얼굴이 빨개져 얼어붙어요 (숨는 건 하루가 올 때만). 톡 누르면 응원 → 바로 주문
         if (front.haru) { if (!rt.haruChoice) { km.mood = 'hide'; km.moodT = 3; } }
-        else if (s.courage.stage === 0 || (s.courage.stage === 1 && Math.random() < D.FREEZE1)) { // 1단계는 두 명 중 한 명꼴로만
-          ctr.shy = true; ctr.t = D.FREEZE_SEC[s.courage.stage]; // 알아챌 만큼 얼어 있어요 (안 눌러도 이 시간 뒤엔 혼자 받아요)
-          km.mood = s.courage.stage === 0 ? 'fluster' : 'shy'; km.moodT = ctr.t;
-          front.patience = Math.max(front.patience, ctr.t + 6);
-          ev(rt, 'freeze');
-        }
         if (!front.haru) ev(rt, 'kongiHello', { stage: s.courage.stage });
       }
       if (front.haru && !rt.quiet) { front.state = 'story'; ctr.phase = 'story'; ev(rt, 'haruFront', { id: front.id }); }
@@ -441,7 +438,7 @@
         rt.wantT -= dt;
         if (rt.wantT <= 0) {
           rt.wantT = NG.rand(D.WANT.every[0], D.WANT.every[1]);
-          const all = s.hired.filter((c) => D.WANTS[c] && (!D.MAIN_CATS.includes(c) || Object.values(s.pos).includes(c)));
+          const all = s.hired.filter((c) => c !== 'kongi' && D.WANTS[c] && (!D.MAIN_CATS.includes(c) || Object.values(s.pos).includes(c)));
           const can = all.length > 1 ? all.filter((c) => c !== rt.lastWant) : all; // 같은 고양이가 연달아 조르지 않게
           if (can.length) { const cat = can[Math.floor(Math.random() * can.length)]; rt.want = { cat, until: rt.t + D.WANT.life, at: rt.t }; rt.lastWant = cat; ev(rt, 'want', { cat }); }
         }
@@ -465,8 +462,7 @@
     const c = s.courage;
     if (amount) c.meets += amount;
     else { c.meets += (G.has(s, 'step') ? 1.5 : 1) * (1 + G.decorFx(s, 'courage')); s.stats.kongiMeets++; }
-    if (c.stage === 0 && c.meets >= D.COURAGE.stage1) { c.stage = 1; ev(rt, 'stage', { stage: 1 }); }
-    if (c.stage === 2 && c.meets >= D.COURAGE.stage3) { c.stage = 3; ev(rt, 'stage', { stage: 3 }); }
+    // 단계는 용기 도전으로만 올라요 (G.addCheer)
   };
 
   // 진열장에서 꺼내기: 특제 붕어빵부터 (손님이 고른 맛 그대로 특제로 구웠어요)
@@ -486,7 +482,8 @@
     // 황금 붕어빵 조합: 가끔 황금 붕어빵이 섞여 8배 (특기 "반짝 행운"이면 더 자주)
     const gold = !c.haru && G.comboOn(s, 'goldfish') && Math.random() < D.GOLDFISH.chance + D.GOLDFISH.perk * G.perkN(s, 'gold');
     const jack = !c.haru && G.jackpotOn(rt);
-    const earned = Math.round(menu.price * d.priceMul * n * G.tip(s) * (c.cheered ? D.CHEER.payMul : 1) * (regular ? D.REGULAR_TIP : 1) * (gold ? D.GOLDFISH.mul : 1) * (jack ? D.BUZZ.jackMul : 1));
+    const spHit = !!(c.spWant && sp > 0); // 특제를 찾던 손님에게 특제를 건넸어요
+    const earned = Math.round(menu.price * d.priceMul * n * G.tip(s) * (c.cheered ? D.CHEER.payMul : 1) * (regular ? D.REGULAR_TIP : 1) * (gold ? D.GOLDFISH.mul : 1) * (jack ? D.BUZZ.jackMul : 1) * (spHit ? D.SP_WANT.mul : 1));
     if (gold) ev(rt, 'goldfish', { x: c.x, amount: earned });
     s.money += earned; s.totalEarned += earned; s.stats.earned += earned; s.stats.served++; s.stats.sold += n0; s.stats.special = (s.stats.special || 0) + sp;
     c.state = 'leave';
@@ -499,7 +496,7 @@
       if (c.type === 'mania' && s.dex.mania >= 3) G.giveLetter(s, rt, 'mania');
       if (c.type === 'painter' && s.dex.painter >= D.REGULAR_AT && s.secrets.mochi === 1) { s.secrets.mochi = 2; ev(rt, 'secret', { key: 'mochi', part: 2 }); }
     }
-    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual, kongi: kongiAt && !(c.lane || 0) && !c.haru, jack });
+    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual, kongi: kongiAt && !(c.lane || 0) && !c.haru, jack, spHit });
     return earned;
   }
 
@@ -578,11 +575,10 @@
     const c = s.courage;
     // 0단계: 응원(cheers1번)과 손님 만나기(stage1명) 중 더 많이 찬 쪽으로 보여 줘요
     if (c.stage === 0) {
-      const ch = Math.min(c.cheers1 || 0, D.COURAGE.cheers1), mt = Math.floor(c.meets);
-      return ch / D.COURAGE.cheers1 >= mt / D.COURAGE.stage1 ? { have: ch, need: D.COURAGE.cheers1, unit: '응원' } : { have: mt, need: D.COURAGE.stage1, unit: '손님' };
+      return { have: Math.min(c.cheers1 || 0, D.COURAGE.cheers1), need: D.COURAGE.cheers1, unit: '♥' };
     }
-    if (c.stage === 1) return { have: Math.min(c.cheers || 0, D.COURAGE.cheers2), need: D.COURAGE.cheers2, unit: '응원' };
-    if (c.stage === 2) return { have: Math.floor(c.meets), need: D.COURAGE.stage3, unit: '손님', from: D.COURAGE.stage1 };
+    if (c.stage === 1) return { have: Math.min(c.cheers || 0, D.COURAGE.cheers2), need: D.COURAGE.cheers2, unit: '♥' };
+    if (c.stage === 2) return { have: Math.min(c.cheers3 || 0, D.COURAGE.cheers3), need: D.COURAGE.cheers3, unit: '♥' };
     return null;
   };
   // ── 하루 맞이하기 ─────────────────────────────
@@ -606,7 +602,25 @@
     else if (s.courage.stage < 3) G.addMeet(s, rt, D.HARU_COME.peekCourage);
     s.story.skipWait = true;
   };
-  G.passCrisis = function (s) { s.courage.stage = 2; s.courage.ready = false; };
+  G.passCrisis = function (s, rt) { s.courage.stage = 2; s.courage.ready = false; G.courageGift(s, rt, 2); };
+  // 용기 단계 선물: 콩이 옷 (입혀 줘요). 받은 옷 id를 돌려줘요
+  G.courageGift = function (s, rt, stage) {
+    const id = D.COURAGE_GIFT[stage]; if (!id || s.cos.owned.includes(id)) return null;
+    s.cos.owned.push(id); s.cos.equip.kongi = id;
+    if (rt) ev(rt, 'cosGift', { id });
+    return id;
+  };
+  // 옷 칭찬: 옷 입은 고양이가 있으면 가끔 주문대 손님이 칭찬하고 고양이가 대답해요
+  G.cosTalkStep = function (s, rt, dt) {
+    rt.cosT = (rt.cosT === undefined ? NG.rand(8, 16) : rt.cosT) - dt;
+    if (rt.cosT > 0) return;
+    rt.cosT = NG.rand(D.COS_TALK_EVERY[0], D.COS_TALK_EVERY[1]);
+    const c = rt.counter.cust; if (!c || c.haru) return;
+    const cats = Object.values(s.pos).filter((id) => id && s.cos.equip[id] && D.COS_TALK[s.cos.equip[id]]);
+    if (!cats.length) return;
+    const cat = cats[Math.floor(Math.random() * cats.length)];
+    ev(rt, 'cosTalk', { cust: c.id, cat, cos: s.cos.equip[cat] });
+  };
   // 자전거 선물하기 (1장 끝): 부품을 다 모으고 하루 이야기를 다 보면
   G.canBuyBike = (s) => !s.story.bikeBought && s.bike >= D.BIKE_PARTS.length && s.story.visit >= D.VISITS.length;
   G.buyBike = function (s) {
@@ -726,8 +740,8 @@
     rt.lastTap = rt.t;
     G.addBuzz(s, rt, D.BUZZ.bake);
     if (s.tray >= cap) { ev(rt, 'trayFull', { i }); return 0; }
-    const want = G.tapBreads(s);
-    let n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
+    const want = G.tapBreads(s), perfect = m.p >= D.PERFECT.at;
+    let n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0) + (perfect ? D.PERFECT.bonus : 0);
     n = Math.max(1, Math.min(n, cap - s.tray));
     let sp = 0; const ch = G.specChance(s);
     for (let k = 0; k < n; k++) if (Math.random() < ch) sp++;
@@ -737,7 +751,7 @@
     if (D.upLook('paw', s.lv.paw).tier >= 3) { const z = G.comboOn(s, 'electric') ? 0.3 : 0.12; rt.molds.forEach((o) => { if (o !== m && o.p < 1) o.p = Math.min(1, o.p + z); }); }
     const tier = G.specialTier(s);
     if (tier > (s.specSeen || 0)) s.specSeen = tier; // 예전 저장 (특제가 생기기 전에 앞발 힘을 올린 사람)
-    ev(rt, 'tapBake', { i, n, sp });
+    ev(rt, 'tapBake', { i, n, sp, perfect });
     return n;
   };
   G.tapMold = G.tapBake; // 예전 이름 (도구들)
@@ -867,7 +881,49 @@
   G.dexFresh = (s, id, bits) => (G.dexMask(s, id) & ~((s.tut.dexMark || {})[id] || 0) & (bits || 7)) !== 0; // bits 1: 처음 만남만
   G.dexSeeAll = (s) => { s.tut.dexMark = {}; for (const c of D.CUSTOMERS) s.tut.dexMark[c.id] = G.dexMask(s, c.id); };
   // 얼어붙은 콩이 응원하기: 바로 주문을 받고, 그 손님은 값을 1.5배, 용기 조금 더
-  G.canCheer = (s, rt) => !!(rt.counter.shy && rt.counter.cust && rt.counter.phase === 'order');
+  G.canCheer = (s, rt) => !!(rt.counter.shy && rt.counter.cust && rt.counter.phase === 'order'); // 얼어붙기는 없앴어요 (늘 false)
+  // ── 용기 도전 (2026-12-09) ─────────────────
+  // 가끔 콩이가 "해 볼래…!" (ask) → 콩이를 누르면 4초 동안 도전 (go) → 우다다 응원으로 칸을 채우면 하트 한 칸 + 손님이 큰돈
+  G.chalOn = (rt) => !!rt.chal;
+  G.chalCan = (s) => s.story.prologue && Object.values(s.pos).includes('kongi') && s.courage.stage < 3 && !(s.courage.stage === 1 && s.courage.ready) && !s.story.kongiTalk;
+  function stepChal(s, rt, dt) {
+    const ch = rt.chal;
+    if (!ch) {
+      if (!G.chalCan(s) || rt.customers.some((c) => c.haru && c.state !== 'wait' && c.state !== 'leave')) return;
+      if (s.courage.chalDay === G.storyDay(s) && (s.courage.chalN || 0) >= D.CHAL.perDay) return; // 오늘 몫은 다 했어요
+      if (rt.chalT === undefined) rt.chalT = D.CHAL.first;
+      rt.chalT -= dt * (1 + (rt.buzz || 0)); // 북적일수록 자주
+      if (rt.chalT <= 0) { rt.chal = { phase: 'ask', until: rt.t + D.CHAL.ask }; ev(rt, 'chalAsk'); }
+      return;
+    }
+    if (ch.phase === 'ask' && rt.t > ch.until) { rt.chal = null; rt.chalT = NG.rand(D.CHAL.every[0], D.CHAL.every[1]); }
+    if (ch.phase === 'go' && rt.t > ch.end) { rt.chal = null; rt.chalT = NG.rand(D.CHAL.every[0], D.CHAL.every[1]) * 0.6; ev(rt, 'braveFail'); }
+  }
+  G.chalStart = function (s, rt) {
+    if (!rt.chal || rt.chal.phase !== 'ask') return false;
+    rt.chal = { phase: 'go', end: rt.t + D.CHAL.sec, need: D.CHAL.need[s.courage.stage] || 10, have: 0 };
+    rt.cats.kongi.mood = 'shy'; rt.cats.kongi.moodT = D.CHAL.sec;
+    ev(rt, 'chalGo');
+    return true;
+  };
+  G.chalTap = function (s, rt) {
+    const ch = rt.chal; if (!ch || ch.phase !== 'go') return false;
+    ch.have++;
+    ev(rt, 'chalTap', { have: ch.have, need: ch.need });
+    if (ch.have < ch.need) return true;
+    rt.chal = null; rt.chalT = NG.rand(D.CHAL.every[0], D.CHAL.every[1]);
+    s.stats.cheers++;
+    const today = G.storyDay(s);
+    if (s.courage.chalDay !== today) { s.courage.chalDay = today; s.courage.chalN = 0; }
+    s.courage.chalN = (s.courage.chalN || 0) + 1;
+    const st0 = s.courage.stage;
+    G.addCheer(s, rt, 1);
+    const money = Math.max(100, Math.round((G.incomePerMin(s) * D.CHAL.rewardMin) / 10) * 10);
+    s.money += money; s.totalEarned += money; s.stats.earned += money;
+    rt.cats.kongi.mood = 'up'; rt.cats.kongi.moodT = 2;
+    ev(rt, 'brave', { money, prog: s.courage.stage === st0 ? G.courageProg(s) : null });
+    return true;
+  };
   G.cheer = function (s, rt) {
     if (!G.canCheer(s, rt)) return false;
     const ctr = rt.counter;
@@ -887,7 +943,12 @@
     const c = s.courage;
     if (c.stage === 0) {
       c.cheers1 = (c.cheers1 || 0) + n;
-      if (c.cheers1 >= D.COURAGE.cheers1) { c.stage = 1; ev(rt, 'stage', { stage: 1 }); }
+      if (c.cheers1 >= D.COURAGE.cheers1) { c.stage = 1; G.courageGift(s, rt, 1); ev(rt, 'stage', { stage: 1 }); }
+      return;
+    }
+    if (c.stage === 2) {
+      c.cheers3 = (c.cheers3 || 0) + n;
+      if (c.cheers3 >= D.COURAGE.cheers3) { c.stage = 3; G.courageGift(s, rt, 3); ev(rt, 'stage', { stage: 3 }); }
       return;
     }
     if (c.stage !== 1 || c.ready) return;

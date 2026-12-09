@@ -193,7 +193,10 @@
       else if (e.type === 'concert') { AU.fx('rush'); S.say('nabi', '♪ 붕어빵 사세요~ ♪', 4, 3); }
       else if (e.type === 'cheer') { AU.fx('stage'); if (UI.hintAt === 'kongi') { UI.hint(null); s.tut.cheerDone = true; } }
       else if (e.type === 'fever') { AU.fx('rush'); if (UI.hintAt === 'cats') UI.hint(null); }
-      else if (e.type === 'freeze') { if (!s.tut.cheerDone && !UI.hintFor && !ST.playing) UI.hint('kongi', '콩이가 얼어붙었어요! 콩이를 톡 눌러 응원해 주세요'); }
+      else if (e.type === 'chalAsk') { AU.fx('meow'); if (!s.tut.braveDone && !UI.hintFor && !ST.playing) UI.hint('kongi', '콩이가 용기를 내 보고 싶대요! 콩이를 눌러 줘요'); }
+      else if (e.type === 'chalGo') { if (!s.tut.braveDone && !ST.playing) UI.hint('kongi', '콩이를 우다다 눌러 응원해요!'); }
+      else if (e.type === 'brave') { AU.fx('stage'); if (UI.hintAt === 'kongi') UI.hint(null); s.tut.braveDone = true; s.tut.cheerDone = true; UI.dirty = true; game.save(); }
+      else if (e.type === 'braveFail') { if (UI.hintAt === 'kongi') UI.hint(null); S.say('kongi', '…다, 다음엔 꼭!', 2.2, 3); }
       else if (e.type === 'full' ) { /* 없음 */ }
     }
     rt.events.length = 0;
@@ -475,9 +478,13 @@
       // 톡톡 하다 뜬 확대 풍선을 눌러도 그 틀을 누른 걸로 (고양이 머리 위라 쓰다듬기로 잘못 가지 않게)
       const zi = S.zoomAt(s, rt, pt);
       if (zi >= 0) { bake(zi); return; }
-      // 얼어붙은 콩이 (머리 위 풍선까지) 누르면 응원 + 바로 건네기
-      if (G.canCheer(s, rt) && s.pos.counter === 'kongi' && pt.x >= 58 && pt.x <= 102 && pt.y >= 48 && pt.y <= 96) {
-        AU.fx('meow'); serve(); return;
+      // 용기 도전: "해 볼래…!" 콩이를 누르면 시작, 도전 중엔 콩이를 누를수록 응원 (머리 위 풍선까지)
+      if (G.chalOn(rt)) {
+        const a = S.catPos(s, 'kongi');
+        if (a && Math.abs(pt.x - a.x) <= 22 && pt.y >= a.y - 28 && pt.y <= a.y + 32) {
+          if (rt.chal.phase === 'ask') { G.chalStart(s, rt); AU.fx('meow'); } else { G.chalTap(s, rt); AU.fx('tapCoin', rt.chal ? rt.chal.have : 12); }
+          return;
+        }
       }
       // 할 말이 있는 콩이 (머리 위 풍선까지) 누르면 장면
       if (G.kongiTalk(s)) {
