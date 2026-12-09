@@ -124,9 +124,10 @@
       for (let i = 0; i < 6; i++) noise(sfxBus, t0 + 0.02 + Math.random() * 0.28, 0.012, { vol: 0.05, band: 3000 + Math.random() * 4000, type: 'bandpass', q: 2 });
     },
     // 누를 때 튀어나오는 동전 (짤랑, 살짝 높이가 달라요)
-    tapCoin() {
-      const p = performance.now(); if (p - lastTapCoin < 100) return; lastTapCoin = p;
-      const f = hz(N('E6')) * (1 + Math.random() * 0.08);
+    tapCoin(combo) {
+      const p = performance.now(); if (p - lastTapCoin < 70) return; lastTapCoin = p;
+      // 콤보가 오를수록 짤랑 소리가 조금씩 높아져요 (24콤보까지)
+      const f = hz(N('E6')) * (1 + Math.min(24, (combo || 1) - 1) * 0.03 + Math.random() * 0.03);
       tone(sfxBus, now() + 0.03, 0.05, f, { vol: 0.02 }); tone(sfxBus, now() + 0.08, 0.07, f * 1.33, { vol: 0.016 });
     },
     buy() { ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => tone(sfxBus, now() + i * 0.05, 0.09, hz(N(n)), { vol: 0.045 })); },
@@ -152,7 +153,7 @@
     },
   };
   let lastSpecial = 0;
-  AU.fx = function (name) { if (!AC || AC.state !== 'running' || !AU.sfx) return; const f = FX[name]; if (f) f(); };
+  AU.fx = function (name, a) { if (!AC || AC.state !== 'running' || !AU.sfx) return; const f = FX[name]; if (f) f(a); };
   // 이야기 글자 소리 (말하는 사람마다 높이가 달라요)
   const VOICE = { haru: 'E6', kongi: 'A5', mochi: 'D5', cheese: 'G5', mom: 'C5', narr: null };
   AU.talk = function (who) {

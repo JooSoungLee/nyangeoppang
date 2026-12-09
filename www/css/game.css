@@ -38,14 +38,25 @@ b { font-weight: 700; }
 @keyframes pulse { 50% { transform: scale(1.25); } }
 
 /* 장면 */
-#stage { position: relative; flex: none; background: #121430; line-height: 0; }
-#cv { width: 100%; height: auto; display: block; image-rendering: pixelated; touch-action: manipulation; }
+#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #15121c; line-height: 0; }
+/* 아래 띠 (2026-12-09 서랍 화면): 장면 위에 얹혀요. 탭을 누르면 목록(서랍)이 올라와요 */
+#dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; }
+#drawer { display: none; flex-direction: column; height: min(44dvh, 400px); background: var(--panel); border-top: 2px solid var(--line); box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.28); }
+#dock.open #drawer { display: flex; animation: drawerUp 0.18s ease-out; }
+#dock.open #boost, #dock.open .g-strip { display: none; }
+@keyframes drawerUp { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.dr-handle { flex: none; display: flex; justify-content: center; align-items: center; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
+.dr-handle i { width: 44px; height: 5px; border-radius: 3px; background: var(--line); }
+#tabs button.can::after { content: ''; position: absolute; top: 5px; margin-left: 22px; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--dark); }
+#dock:not(.open) #tabs button.on { color: var(--muted); background: none; }
+#dock:not(.open) #tabs button.on .ic { opacity: 0.6; }
+#cv { width: 100%; height: auto; display: block; image-rendering: pixelated; touch-action: manipulation; transition: transform 0.2s ease-out; }
 #hint { position: absolute; z-index: 5; line-height: 1.35; padding: 7px 10px; background: #fff; color: #2a2530; border: 2px solid #2a2530; border-radius: 6px; font-size: 13px; animation: bob 0.9s infinite ease-in-out; pointer-events: none; max-width: 70%; }
 #hint::after { content: ''; position: absolute; width: 10px; height: 10px; background: #fff; border: 2px solid #2a2530; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 #hint.at { animation: bob 0.9s infinite ease-in-out; }
 #hint.at::after { left: var(--ax, 24px); top: -7px; transform: rotate(225deg); }
 #hint[data-pos="panel"] { left: 50%; bottom: 6px; transform: translateX(-50%); animation: bob2 0.9s infinite ease-in-out; }
-#hint[data-pos="panel"]::after { left: calc(50% - 5px); bottom: -7px; }
+#hint[data-pos="panel"]::after { left: var(--px, calc(50% - 5px)); bottom: -7px; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 @keyframes bob2 { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 4px); } }
 #tryBar { position: absolute; left: 6px; right: 6px; top: 6px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 6px 8px; line-height: 1.2; background: rgba(20, 17, 27, 0.92); border: 2px solid var(--yellow); border-radius: 6px; }
@@ -77,7 +88,7 @@ b { font-weight: 700; }
 .bar i { display: block; height: 100%; background: linear-gradient(var(--pink), #d9708a); transition: width 0.3s; }
 
 /* 하트(신바람)·몰려오기 한 줄 */
-#boost { flex: none; display: flex; gap: 6px; padding: 4px 8px; background: var(--panel); }
+#boost { flex: none; display: flex; gap: 6px; padding: 4px 8px 6px; background: linear-gradient(rgba(21, 18, 28, 0), rgba(21, 18, 28, 0.55)); }
 .hpill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 9px; background: var(--card); border: 2px solid var(--line); border-radius: 6px; }
 .hpill .ic, .hpill img { width: 22px; height: 22px; flex: none; }
 .h-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
@@ -101,7 +112,7 @@ b { font-weight: 700; }
 .btn.boost small { font-family: 'Galmuri9', sans-serif; font-size: 11px; font-weight: 400; }
 
 /* 아래 목록 */
-#panel { flex: 1; overflow-y: auto; padding: 8px 8px 12px; -webkit-overflow-scrolling: touch; }
+#panel { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 12px; -webkit-overflow-scrolling: touch; }
 .item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 4px 8px; margin-bottom: 6px; background: var(--card); border: 2px solid var(--line); border-radius: 6px; }
 .item.rec { border-color: var(--yellow); }
 .item .recb { position: absolute; top: -7px; left: 8px; padding: 0 6px; background: var(--yellow); color: #2a2530; border: 2px solid #2a2530; border-radius: 8px; font-style: normal; font-weight: 700; font-size: 10px; line-height: 1.4; }
@@ -214,7 +225,7 @@ h3.sub { margin: 14px 2px 6px; font-size: 13px; color: var(--yellow); }
 
 /* 탭 */
 #tabs { flex: none; display: flex; background: var(--dark); border-top: 2px solid var(--line); padding-bottom: var(--safe-b); }
-#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 7px; background: none; border: 0; color: var(--muted); font-size: 12px; }
+#tabs button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 7px; background: none; border: 0; color: var(--muted); font-size: 12px; }
 #tabs button .ic { width: 22px; height: 22px; opacity: 0.6; }
 #tabs button.on { color: var(--yellow); background: var(--card); }
 #tabs button.on .ic { opacity: 1; }

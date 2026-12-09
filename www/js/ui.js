@@ -33,7 +33,9 @@
     // 위 단추
     document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); UI.open(b.dataset.open); }));
     // 탭
-    document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); UI.setTab(b.dataset.tab); }));
+    // 탭: 누르면 그 목록이 서랍으로 올라오고, 열린 탭을 다시 누르면 내려가요
+    document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); if (UI.drawerOpen && UI.tab === b.dataset.tab) UI.closeDrawer(); else UI.setTab(b.dataset.tab); }));
+    $('.dr-handle').addEventListener('click', () => { AU.fx('ui'); UI.closeDrawer(); });
     // 아래 목록 (누르고 있으면 계속 사요)
     const panel = $('#panel');
     let hold = null;
@@ -64,7 +66,7 @@
     });
     $('#bRush').addEventListener('click', () => UI.act('rush'));
     $('#bHeart').addEventListener('click', () => { AU.fx('ui'); UI.heartInfo(); });
-    UI.setTab('shop');
+    UI.setTab('shop', true);
     // 화면 높이에 맞춰 장면 위(하늘)를 잘라 아래 목록 자리를 넓혀요
     window.addEventListener('resize', UI.layout);
     if (window.ResizeObserver) new ResizeObserver(() => UI.layout()).observe($('#goal'));
@@ -73,9 +75,13 @@
   UI.layout = function () {
     const app = $('#app');
     const H = app.clientHeight - parseFloat(getComputedStyle(app).paddingTop || 0);
-    const fixed = ['#hud', '#boost', '#goal', '#tabs'].reduce((a, q) => a + ($(q).hidden ? 0 : $(q).offsetHeight), 0);
-    const w = $('#stage').clientWidth || 1;
-    S.setView(((H - fixed - 236) / w) * 160);
+    // 장면은 위 띠 아래부터 화면 끝까지, 아래 띠(용기·목표·탭)가 덮는 만큼 길을 늘려요. 서랍이 열려 있을 땐 장면을 그대로 둬요
+    if (!UI.drawerOpen) {
+      const dockH = ['#boost', '#goal', '#tabs'].reduce((a, q) => a + ($(q).hidden ? 0 : $(q).offsetHeight), 0);
+      const w = $('#stage').clientWidth || 1, stageH = H - $('#hud').offsetHeight;
+      UI.dockH = dockH;
+      S.setView((stageH / w) * 160, (dockH / w) * 160 + 2);
+    }
     UI.placeHint();
   };
 
@@ -194,6 +200,9 @@
     rate.classList.toggle('tap', tapSum > 0);
     UI.placeHint();
     UI.renderOpen(); renderGoal(); renderNext(); renderBoost(); renderBadges();
+    // 서랍이 닫혀 있을 때 살 수 있는 게 있으면 가게 탭에 노란 점
+    const g0 = G.nextGoal(s), canAny = (g0 && g0.can) || Object.keys(D.UPGRADES).some((id) => s.lv[id] < D.UPGRADES[id].max && !(G.upLocked && G.upLocked(s, id)) && s.money >= G.upCost(s, id));
+    $('#tabs [data-tab="shop"]').classList.toggle('can', !UI.drawerOpen && !!canAny);
     const sig = panelSignature();
     if (UI.dirty || sig !== panelSig) { panelSig = sig; UI.dirty = false; renderPanel(); }
   };
@@ -415,7 +424,8 @@
     const hp = $('#bHeart'), c = s.courage, pg = G.courageProg(s);
     if (!hp._ic) { hp._ic = 1; const im = $('img', hp); im.src = A.catIcon('kongi'); }
     hp.classList.toggle('on', !!c.ready);
-    const ht = !pg ? `콩이 용기 ${c.stage} · 다 컸어요!` : c.ready ? `콩이 용기 ${c.stage} · 결심했어요…` : `콩이 용기 ${c.stage} · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}`;
+    const nm = D.COURAGE_NAMES[c.stage] || '콩이';
+    const ht = !pg ? `${nm} · 다 컸어요!` : c.ready ? `${nm} · 결심했어요…` : `${nm} · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}`;
     $('.h-txt', hp).textContent = ht;
     $('.hbar i', hp).style.width = (!pg || c.ready ? 100 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1) * 100).toFixed(0) + '%';
     const b = $('#bRush');
@@ -464,8 +474,25 @@
   };
 
   // ── 아래 목록 ─────────────────────────────
-  UI.setTab = function (t) {
+  // 서랍을 열면 장면을 위로 밀어 올려 고양이·틀·주문대가 서랍 위에 보이게 (연 채로도 누를 수 있게)
+  UI.openDrawer = function () {
+    if (UI.drawerOpen) return;
+    UI.drawerOpen = true; $('#dock').classList.add('open'); UI.dirty = true;
+    requestAnimationFrame(() => {
+      const cv = $('#cv'), st = $('#stage'), w = st.clientWidth || 1, px = w / 160;
+      const visible = st.clientHeight - $('#dock').offsetHeight; // 서랍 위에 남는 장면 높이
+      const rows = visible / px, want = 46; // 46줄(고양이 머리)부터
+      const top = Math.min(want, 102 - rows); // 아래로는 102줄(주문대·진열장)까지는 보이게
+      const shift = Math.max(0, (top - S.view.top) * px);
+      cv.style.transform = `translateY(${-shift}px)`;
+      UI.placeHint();
+    });
+  };
+  UI.closeDrawer = function () { if (!UI.drawerOpen) return; UI.drawerOpen = false; $('#dock').classList.remove('open'); $('#cv').style.transform = ''; UI.placeHint(); };
+  // quiet: 서랍은 열지 않고 탭만 바꿔요 (처음 켤 때)
+  UI.setTab = function (t, quiet) {
     UI.tab = t;
+    if (!quiet) UI.openDrawer();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     UI.dirty = true; $('#panel').scrollTop = 0;
   };
@@ -1139,7 +1166,22 @@
   UI.placeHint = function () {
     const h = $('#hint'), t = UI.hintAt;
     if (!t || h.hidden) return;
-    if (t === 'panel') { h.classList.remove('at'); h.style.left = h.style.top = ''; return; }
+    // "아래에서 ○○를 올려 보세요": 서랍이 닫혀 있으면 가게 탭을 가리켜요
+    if (t === 'panel') {
+      h.classList.remove('at'); h.style.top = '';
+      h.style.visibility = UI.drawerOpen ? 'hidden' : ''; // 목록이 열려 있으면 이미 보이니 숨겨요
+      h.style.bottom = (($('#dock').offsetHeight || 0) + 8) + 'px';
+      const tb = $('#tabs [data-tab="shop"]'), sr = $('#stage').getBoundingClientRect();
+      if (tb) {
+        // 가운데 정렬(translateX -50%)은 그대로 두고, 가운데 자리를 가게 탭 위로 (화면 밖으로 안 나가게)
+        const r = tb.getBoundingClientRect(), cx = r.left + r.width / 2 - sr.left, bw = h.offsetWidth || 180;
+        const mid = NG.clamp(cx, bw / 2 + 6, sr.width - bw / 2 - 6);
+        h.style.left = mid + 'px'; h.style.setProperty('--px', (cx - (mid - bw / 2) - 5) + 'px');
+      }
+      return;
+    }
+    h.style.visibility = '';
+    h.style.bottom = '';
     const s = st();
     let lx = 25, ly = 93;
     if (t === 'molds') { const p = S.moldPos(s, 0); lx = p.x + 4.5; ly = p.y + 8; }

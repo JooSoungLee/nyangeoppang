@@ -10,13 +10,17 @@
     view: { top: 0, rows: 150 }, wantRows: 150,
   });
   const HD = A.HD;
-  const low = A.canvas(W * HD, H * HD);
+  // 긴 휴대폰 화면 (2026-12-09 서랍 화면): 장면 위로 TOPX줄(벽·하늘), 아래로 BOTX줄(길)을 이어 그려 화면 끝까지 채워요
+  // 논리 좌표는 그대로 (위는 y<0, 아래는 y>150). 아래 띠·서랍이 늘린 길 위에 얹혀요
+  const TOPX = 40, BOTX = 90, FULL = H + TOPX + BOTX;
+  S.EXT = { top: TOPX, bot: BOTX };
+  const low = A.canvas(W * HD, FULL * HD);
   const L = low.getContext('2d');
   L.imageSmoothingEnabled = false;
-  L.setTransform(HD, 0, 0, HD, 0, 0);
+  L.setTransform(HD, 0, 0, HD, 0, TOPX * HD);
   // 지글지글 풍선은 따로 그려서 글자(용기 막대) 위에 얹어요
-  const zoomCv = A.canvas(W * HD, H * HD), ZL = zoomCv.getContext('2d');
-  ZL.setTransform(HD, 0, 0, HD, 0, 0); ZL.imageSmoothingEnabled = false;
+  const zoomCv = A.canvas(W * HD, FULL * HD), ZL = zoomCv.getContext('2d');
+  ZL.setTransform(HD, 0, 0, HD, 0, TOPX * HD); ZL.imageSmoothingEnabled = false;
   const q4 = (v) => Math.round(v * HD) / HD; // 촘촘한 칸에 맞추기
   const LIFT = 5; // 고양이를 올려서 얼굴과 앞치마 윗부분까지 보이게 (앞발은 틀 위)
   // 이야기 속 무대(S.stage)가 있으면 그 자리 배치를 써요
@@ -27,13 +31,17 @@
 
   S.init = function (canvas) { cv = canvas; X = cv.getContext('2d'); S.resize(); };
   // 휴대폰 화면이 짧으면 하늘(위)부터 잘라서 아래 목록 자리를 넓혀요. 이야기 화면에선 언제나 전체
-  S.setView = function (rows) { S.wantRows = NG.clamp(Math.round(rows), 100, H); S.resize(); };
+  // rows: 장면에 보일 줄 수, bot: 아래 띠가 덮는 줄 수 (그만큼 길을 아래로 늘려 장면이 띠 위에 다 보이게)
+  S.setView = function (rows, bot) { S.wantRows = NG.clamp(Math.round(rows), 100, FULL); S.wantBot = NG.clamp(Math.round(bot || 0), 0, BOTX); S.resize(); };
   S.resize = function () {
     if (!cv) return;
     const inShop = !!cv.closest('#stage');
-    const rows = inShop ? S.wantRows : H;
-    const cut = H - rows;
-    S.view = { top: Math.min(48, cut), rows }; // 위로 48줄(천막·간판, "다음" 띠 자리)까지, 그 뒤는 아래 길바닥 2줄
+    let rows = inShop ? S.wantRows : H, top;
+    const need = H + (inShop ? S.wantBot || 0 : 0); // 가게 장면 + 아래 띠가 덮는 길
+    if (rows >= need) top = -Math.min(TOPX, rows - need); // 남으면 위로 벽·하늘을 늘려요
+    else top = Math.min(48, need - rows); // 모자라면 위(하늘·천막)부터 48줄까지 잘라요
+    rows = Math.min(rows, H + BOTX - top);
+    S.view = { top, rows };
     const r = cv.getBoundingClientRect();
     const cssH = (r.width * rows) / W;
     cv.style.height = cssH + 'px';
@@ -176,11 +184,12 @@
 
   S.frame = function (s, rt, t, dt) {
     if (!X) return;
-    if (S.panel) { L.clearRect(0, 0, W, H); A.PANELS[S.panel](L, t, S.panelK); present(null, t); return; }
+    if (S.panel) { L.clearRect(0, -TOPX, W, FULL); A.PANELS[S.panel](L, t, S.panelK); present(null, t); return; }
     const C = A.CART;
     const key = bgKey(s);
     const bg = A.cached('bg:' + key, W * HD, H * HD, (x) => { x.setTransform(HD, 0, 0, HD, 0, 0); drawBg(x, s); });
     L.drawImage(bg, 0, 0, W, H);
+    if (S.view.top < 0 || S.view.top + S.view.rows > H) extendBg(bg);
     // 등불 빛
     if (S.tod !== 'day') for (const [rad, a] of [[30, 0.03], [20, 0.045], [12, 0.06]]) { L.fillStyle = `rgba(255,196,120,${a})`; for (let y = -rad; y <= rad; y++) { const w = Math.floor(Math.sqrt(rad * rad - y * y)); L.fillRect(80 - w, 70 + y, w * 2 + 1, 1); } }
     const th = theme(s);
@@ -328,7 +337,7 @@
     }
     // 틀을 누르면: 앞발 도장 + 지글지글 굽는 붕어빵을 잠깐 크게
     drawPaws(L, s, dt);
-    ZL.clearRect(0, 0, W, H);
+    ZL.clearRect(0, -TOPX, W, FULL);
     drawZoom(ZL, s, rt, t, dt);
     // 가게 넓히기: 옛 가게에 공사 먼지가 피어오르다 → 번쩍 → 새 가게 + 색종이, 고양이들 폴짝
     const rv = S.fx.reveal;
@@ -404,7 +413,7 @@
     if (rushing && Math.random() < 0.4) S.parts.push({ kind: 'spark', x: Math.random() * W, y: 100 + Math.random() * 45, vy: -10, t: 0, life: 0.8 });
     // 잠든 모찌 zZ
     if (asleep && where(s, 'mochi') && Math.random() < dt * 0.8) { const mp = where(s, 'mochi'); S.parts.push({ kind: 'z', x: C.catX[mp] + 24, y: 70, vx: 3, vy: -6, t: 0, life: 2.2 }); }
-    if (!A.noSnow(shopOf(s))) A.snow(L, t, 46, 0.8);
+    if (!A.noSnow(shopOf(s))) A.snow(L, t, Math.round(46 * S.view.rows / H), 0.8, S.view.top, S.view.top + S.view.rows);
     present(s, t, rt);
   };
   // 새 알바 고양이 그리기. back: 창문 안 (라떼·까망), front: 나무 상자 위 나비, 길에 선 단추
@@ -854,23 +863,54 @@
     const c = s.courage, pg = G.courageProg(s);
     const f = !pg || c.ready ? 1 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1);
     const cx = A.CART.catX[kp] + 16, yc = (65.6 + S.fx.kongiOff - S.view.top) * k;
-    X.font = `${Math.round(8 * dpr)}px Galmuri9, Galmuri11, sans-serif`;
-    const label = `용기 ${c.stage}`;
-    const tw = X.measureText(label).width, bw = 12 * k, bh = Math.max(3 * dpr, 1.4 * k), gap = 3 * dpr, px = 4 * dpr, py = 3 * dpr;
-    const total = tw + gap + bw, x0 = cx * k - total / 2;
-    X.fillStyle = 'rgba(20,16,30,.78)'; rrect(x0 - px, yc - bh / 2 - py, total + px * 2, bh + py * 2, 4 * dpr); X.fill();
-    X.fillStyle = '#f3e6cf'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(label, x0, yc + 0.5 * dpr);
-    const bx = x0 + tw + gap;
-    X.fillStyle = '#3e3850'; X.fillRect(bx, yc - bh / 2, bw, bh);
-    X.fillStyle = c.ready ? '#ffd25a' : '#9be38a'; X.fillRect(bx, yc - bh / 2, bw * f, bh);
+    if (!pg) return; // 다 컸으면 머리 위엔 아무것도
+    // 글자 없이: 응원할 칸이 몇 개 안 되면 얼음 칸이 하나씩 하트로, 많으면 막대
+    const n = pg.need - (pg.from || 0), have = c.ready ? n : Math.min(n, pg.have - (pg.from || 0));
+    const px = 3 * dpr, py = 2.5 * dpr;
+    if (n <= 12) {
+      const cw = (n <= 6 ? 2.6 : 1.7) * k, gap = 0.7 * k, w0 = n * cw + (n - 1) * gap, x0 = cx * k - w0 / 2, ch = cw;
+      X.fillStyle = 'rgba(20,16,30,.72)'; rrect(x0 - px, yc - ch / 2 - py, w0 + px * 2, ch + py * 2, 4 * dpr); X.fill();
+      for (let i = 0; i < n; i++) {
+        const xx = x0 + i * (cw + gap);
+        X.fillStyle = i < have ? (c.ready ? '#ffd25a' : '#ff8fb0') : 'rgba(150,210,240,.45)';
+        X.fillRect(xx, yc - ch / 2, cw, ch);
+        if (i < have) { X.fillStyle = 'rgba(255,255,255,.55)'; X.fillRect(xx, yc - ch / 2, cw * 0.4, ch * 0.4); }
+      }
+    } else {
+      const bw = 14 * k, bh = Math.max(3 * dpr, 1.4 * k), x0 = cx * k - bw / 2;
+      X.fillStyle = 'rgba(20,16,30,.72)'; rrect(x0 - px, yc - bh / 2 - py, bw + px * 2, bh + py * 2, 4 * dpr); X.fill();
+      X.fillStyle = '#3e3850'; X.fillRect(x0, yc - bh / 2, bw, bh);
+      X.fillStyle = '#9be38a'; X.fillRect(x0, yc - bh / 2, bw * f, bh);
+    }
   }
   function rrect(x, y, w, h, r) { X.beginPath(); X.moveTo(x + r, y); X.arcTo(x + w, y, x + w, y + h, r); X.arcTo(x + w, y + h, x, y + h, r); X.arcTo(x, y + h, x, y, r); X.arcTo(x, y, x + w, y, r); X.closePath(); }
 
+  // 늘린 위·아래: 배경 맨 위 줄무늬를 위로, 맨 아래 길을 아래로 이어 그리고 끝으로 갈수록 살짝 어둡게
+  function extendBg(bg) {
+    const v = S.view, strip = 3;
+    for (let y = 0; y > v.top; y -= strip) L.drawImage(bg, 0, 0, W * HD, strip * HD, 0, y - strip, W, strip);
+    // 아래 길: 배경 아래쪽에서 제일 많이 쓴 길 색으로 고르게 칠하고 잔돌·눈 점 몇 개 (줄무늬 반복은 눈 둑이 겹쳐 보여서)
+    if (!bg._road) bg._road = roadColor(bg);
+    const end = v.top + v.rows;
+    L.fillStyle = bg._road.base; L.fillRect(0, H, W, end - H);
+    for (let i = 0; i < 140; i++) { const px = (i * 37) % W, py = H + ((i * 53) % Math.max(1, end - H)); L.fillStyle = i % 3 ? bg._road.dark : bg._road.light; L.fillRect(px, py, i % 7 ? 1 : 2, 1); }
+    for (let y = v.top; y < 0; y++) { L.fillStyle = `rgba(12,10,20,${(0.5 * (-y / TOPX)).toFixed(3)})`; L.fillRect(0, y, W, 1); }
+    for (let y = H; y < v.top + v.rows; y++) { L.fillStyle = `rgba(12,10,20,${(0.55 * Math.min(1, (y - H) / 50)).toFixed(3)})`; L.fillRect(0, y, W, 1); }
+  }
+  // 배경 아래 30줄에서 가장 많이 쓴 어두운 색 (길) + 조금 밝은·어두운 색
+  function roadColor(bg) {
+    const d = bg.getContext('2d').getImageData(0, (H - 30) * HD, W * HD, 30 * HD).data, n = {};
+    for (let i = 0; i < d.length; i += 4 * 7) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; if (l > 170 || d[i + 3] < 200) continue; const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; n[k] = (n[k] || 0) + 1; }
+    const best = Number(Object.keys(n).sort((p, q) => n[q] - n[p])[0] || 0x3a3448);
+    const r = (best >> 16) & 255, g = (best >> 8) & 255, bl = best & 255, hex = (k) => '#' + [r, g, bl].map((v) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('');
+    return { base: hex(1), dark: hex(0.82), light: hex(1.25) };
+  }
+  const t0 = () => performance.now() / 1000;
   function present(s, t, rt) {
     X.imageSmoothingEnabled = cv.width < low.width; // 화면이 그림판보다 작으면 부드럽게 줄여요
     X.imageSmoothingQuality = 'high';
     X.clearRect(0, 0, cv.width, cv.height);
-    X.drawImage(low, 0, S.view.top * HD, W * HD, S.view.rows * HD, 0, 0, cv.width, cv.height);
+    X.drawImage(low, 0, (S.view.top + TOPX) * HD, W * HD, S.view.rows * HD, 0, 0, cv.width, cv.height);
     if (!s) {
       if (S.panel === 'poster') { txt('고양이를 찾습니다', 71, 39, 12, '#2a2530'); txt('회색 줄무늬 · 콩이', 71, 74, 9, '#4a4458'); }
       if (S.panel === 'cart' || S.panel === 'end') txt('냥어빵', 80, 52.5, 11, '#a83a3a');
@@ -886,7 +926,7 @@
     else txt('냥어빵', 80, 52.5, 11, '#a83a3a');
     if (S.caseFull && rt.molds.length) for (const [cx, cw] of casesOf(s)) txt('가득!', cx + cw / 2, C.bodyY + 1, 9, '#fff3b0', '#2a2530');
     courageBar(s);
-    if (S.zoom) X.drawImage(zoomCv, 0, S.view.top * HD, W * HD, S.view.rows * HD, 0, 0, cv.width, cv.height);
+    if (S.zoom) X.drawImage(zoomCv, 0, (S.view.top + TOPX) * HD, W * HD, S.view.rows * HD, 0, 0, cv.width, cv.height);
     // 누를 때 번 돈 (지글지글 풍선 위로 살짝 떠올라요)
     if (S.tapNum) {
       const n = S.tapNum; n.t += 1 / 60;
@@ -894,6 +934,10 @@
       else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, n.sp ? '#ffd0f0' : '#ffe14d', n.sp ? '#6a1a5a' : '#2a2530'); }
     }
     for (const o of orders) drawOrder(o);
+    // 콩이가 얼어붙으면 1번 줄 손님들이 "…" (줄이 멈췄다는 걸 보이게)
+    if (rt.counter.shy && !S.stage) for (const c of rt.customers) if (!(c.lane || 0) && !c.haru && (c.state === 'queue' || c.state === 'walk') && c !== rt.counter.cust) txt('…', NG.clamp(c.x, 8, 152), 106 + Math.sin(t * 4 + c.id) * 0.8, 10, '#ffffff', '#2a2530');
+    // 주문대 우다다 콤보
+    if (S.combo && t0() - S.combo.at < 0.9) { const a = t0() - S.combo.at, n = S.combo.n, sz = Math.min(15, 9 + n * 0.25) * (a < 0.08 ? 1.25 : 1); txt(`${n} 콤보!`, A.CART.catX.counter + 16, 61.5 - a * 4, sz, n >= 20 ? '#ff9ec2' : '#ffe14d', '#2a2530'); }
     // 골목 끝에서 기다리는 하루: 머리 위 "!" (누르면 맞이하기)
     const hw = G.haruWaiting(rt);
     if (hw && !hw.moving && !S.panel && !S.stage) {
@@ -965,6 +1009,7 @@
         S.float(`특제 ${D.SPECIALS[tier - 1].name.replace(' 붕어빵', '')} +${NG.fmt(e.amount)}`, cx, 98, { color: '#ffd25a', stroke: '#6a1a5a', size: 12, life: 1.7, rise: 16, pri: 3 });
         if (NG.AUDIO) NG.AUDIO.fx('special');
       }
+      else if (e.kongi) { S.float('+' + NG.fmt(e.amount) + ' ♥', NG.clamp(e.x, 20, 140), 112, { color: '#ffb0c8', size: 10, life: 1.2 }); if (Math.random() < 0.6) S.parts.push({ kind: 'heart', x: e.x + 2, y: 108, vy: -10, t: 0, life: 1.0 }); }
       else S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
       if (e.regular) S.parts.push({ kind: 'heart', x: e.x - 2, y: 110, vy: -12, t: 0, life: 1.2 });
     }
@@ -995,11 +1040,29 @@
       if (now - (S.needAt || 0) > 2000) { S.needAt = now; S.float('붕어빵이 없어요! 틀을 눌러요', 80, A.CART.bodyY - 2, { color: '#ffd0da', size: 10, life: 1.5, pri: 3 }); }
     }
     if (e.type === 'tapServe') {
-      // 진열장 → 손님에게 봉투가 휙, 손님은 꾸벅하고 빨리 나가요
-      const [gx0, gw0] = casesOf(s)[Math.min(e.lane || 0, casesOf(s).length - 1)];
-      S.parts.push({ kind: 'bag', sp: G.specialTier(s) && (s.traySp || 0) >= 0, x0: gx0 + gw0 / 2, y0: A.CART.bodyY + 6, x1: NG.clamp(e.x, 70, 150), y1: 118, t: 0, life: 0.28 });
-      for (let k = 0; k < 4; k++) S.parts.push({ kind: 'spark', x: NG.clamp(e.x, 70, 150) + NG.rand(-4, 4), y: 116 + NG.rand(-3, 3), vx: NG.rand(-14, 14), vy: NG.rand(-20, -8), t: 0, life: 0.5 });
-      const cp = s.pos.counter; if (cp) S.fx.hop[cp] = 0.25;
+      // 누를 때마다 붕어빵 한 개가 손님에게 휙 (진열장이 비었으면 주문대 고양이 손에서 막 구운 것)
+      const [gx0, gw0] = casesOf(s)[Math.min(e.lane || 0, casesOf(s).length - 1)], tx = NG.clamp(e.x, 16, 150);
+      const fx0 = e.quick ? A.CART.catX.counter + 16 : gx0 + gw0 / 2, fy0 = e.quick ? 86 : A.CART.bodyY + 6;
+      if (e.done) S.parts.push({ kind: 'bag', sp: false, x0: fx0, y0: fy0, x1: tx, y1: 118, t: 0, life: 0.24 });
+      else if (S.parts.length < 170) S.parts.push({ kind: 'bread', x0: fx0, y0: fy0, x1: tx - 3, y1: 114, t: 0, life: 0.22, arc: 9 });
+      if (e.quick) for (let k = 0; k < 3; k++) S.parts.push({ kind: 'spark', x: fx0 + NG.rand(-3, 3), y: fy0 - 2, vx: NG.rand(-10, 10), vy: NG.rand(-18, -8), t: 0, life: 0.35 });
+      if (e.done) for (let k = 0; k < 5; k++) S.parts.push({ kind: 'spark', x: tx + NG.rand(-4, 4), y: 116 + NG.rand(-3, 3), vx: NG.rand(-14, 14), vy: NG.rand(-20, -8), t: 0, life: 0.5 });
+      const cp = s.pos.counter; if (cp) S.fx.hop[cp] = 0.18;
+      if (e.combo >= 3) S.combo = { n: e.combo, at: t0() };
+      if (NG.AUDIO) NG.AUDIO.fx('tapCoin', e.combo || 1);
+    }
+    if (e.type === 'tip') S.float(`팁 +${NG.fmt(e.amount)}`, NG.clamp(e.x, 24, 136), 100, { color: '#ffe14d', stroke: '#5a3a10', size: 11, life: 1.3, rise: 12, pri: 3 });
+    if (e.type === 'tapCall') {
+      const cp = s.pos.counter;
+      if (cp) { S.fx.hop[cp] = 0.3; if (performance.now() - (S.callAt || 0) > 900) { S.callAt = performance.now(); S.say(cp, e.pulled ? '이쪽이에요~!' : '어서 오세요~!', 1.2, 2); } }
+    }
+    if (e.type === 'stage') {
+      // 용기 단계가 올라요: 얼음이 와장창 깨지고 콩이가 폴짝, 새 이름
+      const kp = where(s, 'kongi'), kx = kp ? A.CART.catX[kp] + 16 : 80;
+      for (let i = 0; i < 26; i++) S.parts.push({ kind: 'spark', x: kx + NG.rand(-14, 14), y: 70 + NG.rand(-10, 14), vx: NG.rand(-36, 36), vy: NG.rand(-40, -6), t: 0, life: 0.9 });
+      for (let i = 0; i < 10; i++) S.parts.push({ kind: 'heart', x: kx + NG.rand(-12, 12), y: 74, vx: NG.rand(-10, 10), vy: NG.rand(-24, -12), t: 0, life: 1.4 });
+      S.fx.hop.kongi = 0.5;
+      S.big(`${D.COURAGE_NAMES[e.stage] || '콩이'}!`, '#ffd0da', { size: 15, life: 2.2, stroke: '#7a2a3a' });
     }
     if (e.type === 'bake') {
       const p = moldPos(s, e.i);
@@ -1014,7 +1077,7 @@
       // 얼음이 깨지듯 조각이 튀고, 콩이 위에 크게 "어서 오세요!"와 용기가 얼마나 찼는지
       for (let i = 0; i < 10; i++) S.parts.push({ kind: 'spark', x: kx + 4 + Math.random() * 24, y: 66 + Math.random() * 20, vx: NG.rand(-20, 20), vy: NG.rand(-26, -8), t: 0, life: 0.7 });
       const pg = e.prog;
-      S.big(pg ? `어서 오세요! · 용기 ${pg.have - (pg.from || 0)}/${pg.need - (pg.from || 0)}` : '어서 오세요!', '#ffd0da', { size: 13, life: 1.6, stroke: '#7a2a3a' });
+      S.big(pg ? `어서 오세요! ♥ ${pg.have - (pg.from || 0)}/${pg.need - (pg.from || 0)}` : '어서 오세요!', '#ffd0da', { size: 13, life: 1.6, stroke: '#7a2a3a' });
       S.fx.hop.kongi = 0.35;
     }
     if (e.type === 'fever') {

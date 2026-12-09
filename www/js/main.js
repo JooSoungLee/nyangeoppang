@@ -181,7 +181,7 @@
       else if (e.type === 'stage') {
         AU.fx('stage');
         if (e.stage === 1) { s.story.kongiTalk = 'courage1'; UI.toast('콩이가 할 말이 있대요! 콩이를 눌러 보세요.', 'star'); UI.dirty = true; } // 콩이가 처음으로 "어서 오세요"를 끝까지 말하는 장면 (누르면)
-        else UI.toast(`콩이 용기 3단계! 주문을 제일 빨리 받고, 콩이 손님은 ${D.KONGI_TIP[3]}배 · 붕어빵 값 +5%`, 'star');
+        else UI.toast(`${D.COURAGE_NAMES[e.stage]}! 콩이가 받은 손님은 ${D.KONGI_TIP[e.stage] || D.KONGI_TIP[3]}배를 내요`, 'star');
       }
       else if (e.type === 'ready') { UI.toast('콩이가 무언가 결심한 것 같아요…'); S.say('kongi', '(…다음엔 나 혼자 해 볼까.)', 4.5, 3); }
       else if (e.type === 'secret') { AU.fx('secret'); s.tut.newSecret = true; UI.toast(`비밀을 찾았어요! 「${D.SECRETS[e.key].title}」 (${e.part}/3)`, 'secret'); }
@@ -529,7 +529,9 @@
   }
   function serve(lane) {
     const s = game.s, r = G.tapServe(s, game.rt, lane);
-    if (r.ok) { AU.fx(r.money ? 'tapCoin' : 'sizzle'); s.tut.serves = (s.tut.serves || 0) + 1; }
+    // 소리는 장면(tapServe 이벤트)에서 콤보에 맞춰 내요. 손님을 부른 것도 헛손질이 아니에요
+    if (r.ok) s.tut.serves = (s.tut.serves || 0) + 1;
+    else if (r.why === 'call' || r.why === 'pull') AU.fx('meow');
     else AU.fx('ui');
   }
 

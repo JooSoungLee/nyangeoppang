@@ -168,10 +168,11 @@
   const sil = (src, col) => { const c = A.silhouette(src, col); c.lw = src.lw; c.lh = src.lh; return c; };
   const P = A.PANELS;
   const W = 160, H = 150;
-  function snow(x, t, n, alpha) {
+  function snow(x, t, n, alpha, y0 = 0, y1 = H) {
+    const span = y1 - y0;
     for (let i = 0; i < (n || 40); i++) {
       const sp = 6 + ((i * 13) % 9);
-      const y = Math.floor((i * 53 + t * sp) % H);
+      const y = y0 + Math.floor((i * 53 + t * sp) % span);
       const px = Math.round(((i * 37) % W) + Math.sin(t * 1.3 + i) * 1.5);
       x.fillStyle = `rgba(235,240,250,${alpha || 0.8})`; x.fillRect(px, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2);
     }

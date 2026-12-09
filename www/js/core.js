@@ -494,7 +494,7 @@
       if (c.type === 'mania' && s.dex.mania >= 3) G.giveLetter(s, rt, 'mania');
       if (c.type === 'painter' && s.dex.painter >= D.REGULAR_AT && s.secrets.mochi === 1) { s.secrets.mochi = 2; ev(rt, 'secret', { key: 'mochi', part: 2 }); }
     }
-    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual });
+    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual, kongi: kongiAt && !(c.lane || 0) && !c.haru });
     return earned;
   }
 
@@ -747,17 +747,36 @@
     }
     const ctr = cs[lane] || cs[0], c = ctr.cust;
     rt.lastTap = rt.t;
-    if (!c || c.haru || ctr.phase === 'story' || c.state !== 'queue' && c.state !== 'walk') return { why: 'none' };
+    // 콤보: 1초 안에 이어 누르면 올라가요
+    const cb = rt.combo || (rt.combo = { n: 0, t: -9 });
+    cb.n = rt.t - cb.t <= D.COMBO.gap ? cb.n + 1 : 1; cb.t = rt.t;
     if (s.pos.counter === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; }
+    if (!c || c.haru || ctr.phase === 'story' || c.state !== 'queue' && c.state !== 'walk') {
+      // 주문대에 손님이 없으면: 걸어오는 맨 앞 손님은 바로 주문대로, 줄이 비었으면 "어서 오세요~" 하고 손님을 불러요
+      const k = cs.indexOf(ctr) < 0 ? 0 : cs.indexOf(ctr);
+      const q = queueList(rt, k).filter((x) => !x.haru).sort((a, b) => a.slot - b.slot)[0];
+      if (q && q.slot === 0 && q.moving) { q.x = G.laneSlots(s, k)[0]; q.moving = false; ev(rt, 'tapCall', { lane: k, pulled: true }); return { why: 'pull' }; }
+      if (!q && !(rt.rushQ || []).some((r) => r.lane === k && r.t - rt.t < 1.5) && !rt.customers.some((x) => x.haru && x.state !== 'wait')) {
+        (rt.rushQ = rt.rushQ || []).push({ t: rt.t + 0.3, lane: k }); ev(rt, 'tapCall', { lane: k }); return { why: 'call' };
+      }
+      return { why: 'none' };
+    }
     if (ctr === rt.counter && G.canCheer(s, rt)) G.cheer(s, rt); // 얼어붙은 콩이는 응원부터
-    const need = c.want - c.got;
-    const take = Math.min(s.tray, need);
-    if (take <= 0) { ev(rt, 'needBread'); return { why: 'bread' }; }
-    takeTray(s, c, take);
+    // 한 번 누르면 한 개씩. 진열장이 비었으면 주문대 고양이가 그 자리에서 하나 구워 건네요 (헛손질 없게)
+    let quick = false;
+    if (s.tray <= 0) { s.tray += 1; quick = true; }
+    takeTray(s, c, 1);
     s.stats.taps++;
-    if (c.got < c.want) { ctr.phase = 'serve'; ctr.shy = false; ev(rt, 'tapServe', { x: c.x, n: take, part: true, lane: c.lane || 0 }); return { ok: true, money: 0 }; }
+    if (c.got < c.want) {
+      if (ctr.phase === 'order') ctr.t = Math.max(ctr.t, 0.5); // 누르는 동안엔 고양이가 혼자 다 담아 버리지 않게
+      ctr.shy = false;
+      ev(rt, 'tapServe', { x: c.x, n: 1, part: true, lane: c.lane || 0, quick, combo: cb.n, got: c.got, want: c.want }); return { ok: true, money: 0 };
+    }
     c.manual = true;
-    const money = pay(s, rt, c, G.derived(s));
+    let money = pay(s, rt, c, G.derived(s));
+    // 콤보 팁
+    const tip = cb.n >= 3 ? Math.round(money * Math.min(D.COMBO.tipMax, cb.n * D.COMBO.tipPer)) : 0;
+    if (tip > 0) { s.money += tip; s.totalEarned += tip; s.stats.earned += tip; money += tip; ev(rt, 'tip', { x: c.x, amount: tip, combo: cb.n }); }
     ctr.cust = null; ctr.phase = 'idle'; ctr.shy = false;
     s.stats.served2 = (s.stats.served2 || 0) + 1;
     rt.taps = (rt.taps || []).filter((x) => rt.t - x[0] < D.TAP.window);
@@ -766,7 +785,7 @@
     // 텀은 간판(손님 오는 간격)에 맞춰요. 줄은 가게가 받을 수 있는 길이까지만 (처음 작은 가게에서 손님이 끝없이 몰리지 않게)
     const d1 = G.derived(s), k = c.lane || 0, qmax = Math.min(G.laneCap(s, k), G.flow(s, d1).queueMax + 1);
     if (queueList(rt, k).filter((q) => !q.haru).length + (rt.rushQ || []).filter((q) => q.lane === k).length < qmax) (rt.rushQ = rt.rushQ || []).push({ t: rt.t + Math.max(D.TAP.rushDelay, d1.custInterval * D.TAP.rushK), lane: k });
-    ev(rt, 'tapServe', { x: c.x, n: take, money, lane: k });
+    ev(rt, 'tapServe', { x: c.x, n: 1, money, lane: k, quick, combo: cb.n, done: true });
     return { ok: true, money };
   };
   // 요구 말풍선 누르기: 뜬 지 0.8초가 지나야 돼요 (연타하다 모르고 눌리지 않게)
