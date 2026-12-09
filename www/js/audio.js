@@ -108,11 +108,15 @@
   }
 
   // ── 효과음 ─────────────────────────────
-  let lastCoin = 0, lastTalk = 0, lastSizzle = 0, lastTapCoin = 0;
+  let lastCoin = 0, lastTalk = 0, lastSizzle = 0, lastTapCoin = 0, lastCoinIn = 0;
   const now = () => AC.currentTime + 0.01;
   AU.sfx = AU.sfx;
   const FX = {
     coin() { const t = performance.now(); if (t - lastCoin < 140) return; lastCoin = t; tone(sfxBus, now(), 0.06, hz(N('B5')), { vol: 0.03 }); tone(sfxBus, now() + 0.06, 0.1, hz(N('E6')), { vol: 0.03 }); },
+    // 동전이 위 돈 칸에 닿을 때 "틱" (여러 개면 조금씩 높아져요)
+    coinIn(i) { const t = performance.now(); if (t - lastCoinIn < 40) return; lastCoinIn = t; tone(sfxBus, now(), 0.04, hz(N('A6')) * (1 + Math.min(10, i || 0) * 0.035), { vol: 0.016 }); },
+    // 큰돈: 촤르륵 (숫자가 올라가는 소리) + 마지막 띵
+    chaching() { for (let i = 0; i < 7; i++) tone(sfxBus, now() + i * 0.032, 0.035, hz(N('E7')) * (1 + (i % 2) * 0.12), { vol: 0.012 }); tone(sfxBus, now() + 0.26, 0.2, hz(N('B6')), { vol: 0.03, type: 'triangle' }); },
     bake() { tone(sfxBus, now(), 0.06, 620, { to: 1250, vol: 0.025 }); },
     tap() { noise(sfxBus, now(), 0.05, { vol: 0.05, band: 2500 }); tone(sfxBus, now(), 0.04, 880, { to: 1400, vol: 0.02 }); },
     // 틀을 누를 때: 반죽이 철판에 닿는 "치익" + 기름 튀는 소리 몇 번

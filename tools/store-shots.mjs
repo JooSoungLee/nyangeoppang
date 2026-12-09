@@ -55,7 +55,7 @@ await sleep(500);
 // D. 한창 장사 중인 가게 (메뉴 셋·꾸미기 넷·콩이 빼꼼)
 await ev(`(()=>{const s=NG.dev.game.s;
   s.money=2345670; s.lv={mold:3,heat:9,tray:4,sign:8,dough:7}; s.menus=['pat','cream','goguma']; s.decor=['step','cushion','plate','stove'];
-  s.courage={meets:60,stage:1,ready:false}; s.story.visit=4; s.story.seen=['v1','v2','v3','v4']; s.story.lastVisitAt=Date.now()-2*3600*1000; s.story.calls=0;
+  s.courage={meets:60,stage:1,lv:3,hearts:1,bits:0,streak:0,ready:false}; s.story.visit=4; s.story.seen=['v1','v2','v3','v4']; s.story.lastVisitAt=Date.now()-2*3600*1000; s.story.calls=0;
   s.bike=2; s.pos={left:'mochi',counter:'kongi',right:'cheese'};
   Object.assign(s.dex,{student:6,office:3,grandma:2,courier:4,univ:1,dog:2});
   return 1})()`);
@@ -89,7 +89,7 @@ await sleep(1500);
 await ev('NG.UI.closeAll(); 1');
 
 // G. 고비 장면: 콩이가 처음으로 혼자 주문을 받음
-await ev(`(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,ready:true}; s.cos.equip.theme=null; s.pos={left:'mochi',counter:'kongi',right:'cheese'}; return 1})()`);
+await ev(`(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,lv:5,hearts:0,bits:0,streak:0,ready:true}; s.cos.equip.theme=null; s.pos={left:'mochi',counter:'kongi',right:'cheese'}; return 1})()`);
 await sleep(500);
 ev('NG.dev.away(25*60); 1');
 await sleep(1200);

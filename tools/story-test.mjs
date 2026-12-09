@@ -41,8 +41,8 @@ ev('NG.dev.game.replay("prologue"); 1');
 await sleep(300);
 check((await runStory('prologue')) >= 5, '프롤로그 그림 5장 이상');
 ev('NG.dev.game.replay("v5"); 1'); await sleep(300); await runStory('v5');
-// 고비 장면: 용기 1단계에서 응원이 다 차면 (가게를 비우지 않아도)
-await ev('(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,ready:false,cheers:NG.DATA.COURAGE.cheers2-1}; s.money+=1000; NG.UI.closeAll(); return 1})()');
+// 고비 장면: 인사하는 콩이(용기 4)에서 하트가 다 차면 결심한 콩이 (가게를 비우지 않아도)
+await ev('(()=>{const s=NG.dev.game.s; s.courage={meets:130,stage:1,lv:4,hearts:NG.DATA.COURAGE.need[4]-1,bits:0,streak:0,ready:false}; s.money+=1000; NG.UI.closeAll(); return 1})()');
 await sleep(600);
 await b.shot('crisis-00-before.png');
 await ev('NG.G.addCheer(NG.dev.game.s, NG.dev.game.rt, 1); 1');
@@ -54,7 +54,8 @@ ev('document.querySelector(\'#goal [data-act="kongiTalk"]\').click(); 1');
 await b.until('NG.STORY.playing', 5000);
 await runStory('crisis');
 await sleep(300);
-check((await ev('NG.dev.game.s.courage.stage')) === 2, '고비 장면 뒤 용기 2단계');
+check((await ev('NG.dev.game.s.courage.stage')) === 2, '고비 장면 뒤 씩씩한 콩이 (용기 2단계)');
+check((await ev('NG.dev.game.s.courage.lv')) === 6, '고비 장면 뒤 용기 6 (씩씩한 콩이)');
 await ev('NG.UI.closeAll(); 1');
 // 하루 방문: 골목 끝에서 기다리고, 맞이하기를 눌러야 이야기가 시작돼요
 await ev('(()=>{const s=NG.dev.game.s; s.story.visit=0; s.story.seen=[]; s.story.lastVisitAt=0; s.story.skipWait=false; return 1})()');

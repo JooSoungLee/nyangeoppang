@@ -29,7 +29,7 @@ function make(p) {
   const s = G.newState();
   s.story.prologue = true; s.story.visit = 99; // 하루는 안 와요
   Object.assign(s.lv, p.lv); s.hired = p.hired.slice(); s.pos = Object.assign({}, p.pos); s.shop = p.shop;
-  s.courage.stage = p.stage; s.courage.meets = 999; s.courage.ready = p.stage >= 2;
+  s.courage.stage = p.stage; s.courage.lv = [0, 2, 6, 9][p.stage]; s.courage.meets = 999; s.courage.ready = false;
   s.menus = D.MENUS.slice(0, Math.min(D.MENUS.length, 1 + p.shop)).map((m) => m.id);
   return s;
 }

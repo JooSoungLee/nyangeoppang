@@ -144,7 +144,7 @@ function run(P) {
           G.finishVisit(s, rt);
         }
         rt.events.length = 0;
-        if (s.courage.stage !== prevStage) { mark(`용기 ${s.courage.stage}단계`); prevStage = s.courage.stage; changed++; }
+        if ((s.courage.lv || 0) !== prevStage) { mark(D.COURAGE_NAMES[s.courage.lv || 0]); prevStage = s.courage.lv || 0; changed++; }
         buyT += dt;
         if (buyT >= 5) {
           buyT = 0;
@@ -173,7 +173,7 @@ function run(P) {
 }
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-const KEY = process.env.ALL ? [/./] : [/치즈 고용/, /모찌 고용/, /자전거 바퀴/, /포장마차/, /용기 1단계/, /고비 장면/, /v5/, /v8/, /자전거 .*\(5\/5\)/, /v10/, /1장 끝/];
+const KEY = process.env.ALL ? [/./] : [/치즈 고용/, /모찌 고용/, /자전거 바퀴/, /포장마차/, /떨리는 콩이/, /고비 장면/, /용감한 콩이/, /웃는 콩이/, /v4/, /v5/, /v8/, /자전거 .*\(5\/5\)/, /v10/, /1장 끝/];
 const out = [];
 for (const P of PROFILES) {
   const r = run(P);

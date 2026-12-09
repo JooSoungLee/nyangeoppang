@@ -24,7 +24,7 @@
     const c = D.CUSTOMERS.find((x) => x.id === who), met = (s.dex[who] || 0) > 0;
     return `<small class="lure"><img src="${A.custIcon(who, met)}" alt="">${met ? `<b>${esc(c.name)}</b> 손님이 자주 와요` : '처음 보는 손님이 자주 올지도?'}${c.night ? ' (밤)' : ''}</small>`;
   }
-  const STAGE_TEXT = ['손님 앞에서 얼굴이 빨개져 말을 더듬어요', '작은 목소리로 인사해요', '혼자서 주문을 받아요 · 단골을 기억해요', '씩씩한 가게 얼굴 · 붕어빵 값 +5%'];
+  const STAGE_TEXT = ['얼굴이 빨개져요', '작게 인사해요', '2번 창구 · 단골 웃돈', '손님이 모여요 · 값 +5%'];
 
   // ── 시작 ─────────────────────────────
   UI.init = function (g) {
@@ -36,6 +36,7 @@
     // 탭: 누르면 그 목록이 서랍으로 올라오고, 열린 탭을 다시 누르면 내려가요
     document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { AU.fx('ui'); if (UI.drawerOpen && UI.tab === b.dataset.tab) UI.closeDrawer(); else UI.setTab(b.dataset.tab); }));
     $('.dr-handle').addEventListener('click', () => { AU.fx('ui'); UI.closeDrawer(); });
+    $('.dr-x').addEventListener('click', () => { AU.fx('ui'); UI.closeDrawer(); });
     // 아래 목록 (누르고 있으면 계속 사요)
     const panel = $('#panel');
     let hold = null;
@@ -111,7 +112,8 @@
     if (act === 'mission') {
       const r = G.claimMission(s); if (!r) return false;
       AU.fx('gift');
-      S.big(r.money ? `+${NG.fmt(r.money)}` : `쿠폰 +${r.coupon}장`, '#ffd25a', { size: 15, life: 1.8 });
+      if (r.money) UI.coinFly(r.money, $('#goal .g-row'), { n: 6, big: true });
+      else S.big(`쿠폰 +${r.coupon}장`, '#ffd25a', { size: 15, life: 1.8 });
       const next = G.mission(s);
       UI.toast(`목표 달성! ${r.money ? '+' + NG.fmt(r.money) : '손님 몰려오기 쿠폰 ' + r.coupon + '장'}${next ? ' · 다음: ' + next.m.text : ''}`, 'star');
       UI.dirty = true; game.save(); return true;
@@ -133,7 +135,7 @@
       AU.fx('unlock'); const m = D.DECOR.find((q) => q.id === id);
       S.big && S.big(`${m.name} 들여놨어요!`, '#ffd25a', { stroke: '#3b2418', size: 11, life: 1.8 });
       const g = G.decorSetOf(id);
-      if (g && G.setDone(s, g.id)) { AU.fx('stage'); setTimeout(() => UI.revealSet(g.id), 500); }
+      if (g && G.setDone(s, g.id)) { AU.fx('stage'); if (S.setDoneFx) S.setDoneFx(g.id); setTimeout(() => UI.revealSet(g.id), 900); }
       UI.dirty = true; game.save(); return true;
     }
     if (act === 'pos') {
@@ -164,6 +166,7 @@
     if (act === 'tryon') { UI.tryOn(id); return true; }
     if (act === 'callHaru') { game.callHaru(); return true; }
     if (act === 'greetHaru') { game.greetHaru(); return true; }
+    if (act === 'heartInfo') { UI.heartInfo(); return true; }
     if (act === 'kongiTalk') { game.kongiTalk(); return true; }
     if (act === 'preview') {
       // 다음 생김새를 장면에 3초 (목록은 잠깐 내려요)
@@ -198,9 +201,13 @@
   let shownMoney = 0, slowT = 0, panelSig = '';
   UI.tick = function (dt) {
     const s = st();
-    shownMoney = shownMoney + (s.money - shownMoney) * Math.min(1, dt * 8);
-    if (Math.abs(s.money - shownMoney) < 1) shownMoney = s.money;
-    $('#money').textContent = NG.fmt(shownMoney);
+    // 위 돈 숫자: 날아가는 동전이 닿을 때 촤르륵 올라가요. 쓴 돈은 바로 내려가요
+    const target = Math.max(0, s.money - flying);
+    if (target < shownMoney) shownMoney = target;
+    else shownMoney += (target - shownMoney) * Math.min(1, dt * 7);
+    if (Math.abs(target - shownMoney) < 1) shownMoney = target;
+    const mt = NG.fmt(shownMoney), me = $('#money');
+    if (me.textContent !== mt) me.textContent = mt;
     // 북적 게이지 (매 프레임): 누르는 동안·대박 동안만 보여요
     { const rr = rtm(), bz = $('#buzz'), jack = G.jackpotOn(rr), v = jack ? Math.max(0, (rr.jackpot - rr.t) / D.BUZZ.jackSec) : rr.buzz || 0;
       const on = jack || v > 0.02; if (bz.hidden === on) bz.hidden = !on;
@@ -209,12 +216,12 @@
     if (slowT > 0) return;
     slowT = 0.25;
     // 톡톡 누르는 동안엔 최근 10초 동안 누르기로 번 돈을 보여 줘요
-    const tapSum = G.tapRecent(rtm()), rate = $('#rate');
-    rate.textContent = tapSum > 0 ? `손으로 +${NG.fmt(tapSum)} · 10초` : '분당 ' + NG.fmt(G.incomePerMin(s)) + (s.iap.lucky ? ' · 복×2' : '');
-    rate.classList.toggle('tap', tapSum > 0);
+    renderRate();
     UI.placeHint();
     UI.renderOpen(); renderGoal(); renderNext(); renderBoost(); renderBadges();
     catAsk(s);
+    // 가게를 넓혀 새 꾸미기 세트가 열렸으면 한 번 알려 줘요
+    { const open = D.DECOR_SETS.filter((g) => G.setOpen(s, g)); if (s.tut.setsSeen === undefined) s.tut.setsSeen = open.length; else if (open.length > s.tut.setsSeen) { const g = open[open.length - 1]; s.tut.setsSeen = open.length; UI.toast(`새 꾸미기 세트 「${g.name}」!`, 'star'); } }
     // 서랍이 닫혀 있을 때 살 수 있는 게 있으면 가게 탭에 노란 점
     const g0 = G.nextGoal(s), canAny = (g0 && g0.can) || Object.keys(D.UPGRADES).some((id) => s.lv[id] < D.UPGRADES[id].max && !(G.upLocked && G.upLocked(s, id)) && s.money >= G.upCost(s, id));
     $('#tabs [data-tab="shop"]').classList.toggle('can', !UI.drawerOpen && !!canAny);
@@ -222,9 +229,69 @@
     if (UI.dirty || sig !== panelSig) { panelSig = sig; UI.dirty = false; renderPanel(); }
   };
 
+  // 분당 수입 한 줄. 업그레이드를 사면 잠깐 초록 ▲ (수입이 올랐다는 걸 글 없이)
+  let rateUpUntil = 0;
+  function renderRate() {
+    const s = st(), tapSum = G.tapRecent(rtm()), rate = $('#rate'), up = performance.now() < rateUpUntil;
+    rate.textContent = tapSum > 0 && !up ? `손으로 +${NG.fmt(tapSum)} · 10초` : `${up ? '▲ ' : ''}분당 ${NG.fmt(G.incomePerMin(s))}${s.iap.lucky && !up ? ' · 복×2' : ''}`;
+    rate.classList.toggle('tap', tapSum > 0 && !up);
+    rate.classList.toggle('upc', up);
+  }
   function rateFlash(gain) {
     const r = $('#rate'); if (!r || gain <= 0) return;
+    rateUpUntil = performance.now() + 1800; renderRate();
     r.classList.remove('up'); void r.offsetWidth; r.classList.add('up');
+  }
+  UI.rateFlash = rateFlash;
+
+  // ── 돈이 보이게 (2026-12-09): 번 돈은 동전이 되어 위 돈 칸으로 날아가 쏙. 닿는 순간 숫자가 올라가고 아래에 "+○냥" ──
+  // from: { lx, ly } 장면 좌표 또는 화면 요소. opt.n 동전 수(1이면 그냥 둘 때 들어오는 돈: 자주 오면 숫자에만), opt.big 큰돈(금색 크게)
+  let flying = 0, lastFly = 0, gainSum = 0, gainBig = false, gainT = 0;
+  const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  UI.coinFly = function (amount, from, opt) {
+    opt = opt || {};
+    amount = Math.round(amount || 0); if (amount <= 0 || !game) return;
+    const now = performance.now(), many = Math.max(1, opt.n || 1), app = $('#app');
+    if (reduceMotion() || document.hidden || (many <= 1 && now - lastFly < 280) || app.querySelectorAll('.flycoin').length > 26) { addGain(amount, opt.big); bumpMoney(opt.big); return; }
+    lastFly = now;
+    const ar = app.getBoundingClientRect(), tg = $('#hud .money img').getBoundingClientRect();
+    let x0, y0;
+    if (from && from.nodeType) { const r = from.getBoundingClientRect(); x0 = r.left + r.width / 2 - ar.left; y0 = r.top + r.height / 2 - ar.top; }
+    else { const cr = $('#cv').getBoundingClientRect(), c = S.toCss(from ? from.lx : 80, from ? from.ly : 100); x0 = cr.left + c.x - ar.left; y0 = cr.top + c.y - ar.top; }
+    const tx = tg.left + tg.width / 2 - ar.left, ty = tg.top + tg.height / 2 - ar.top;
+    flying += amount;
+    let rest = amount, left = many;
+    const release = (v) => { v = Math.min(v, rest); if (v <= 0) return; rest -= v; flying = Math.max(0, flying - v); addGain(v, opt.big); };
+    setTimeout(() => release(rest), 1500 + many * 60); // 애니메이션이 멈춰도 돈은 꼭 보이게
+    const src = A.icon('coin', 2);
+    if (opt.big) setTimeout(() => AU.fx('chaching'), 520);
+    for (let i = 0; i < many; i++) {
+      const el = document.createElement('img');
+      el.className = 'flycoin' + (opt.big ? ' big' : ''); el.src = src; el.alt = '';
+      const sx = x0 + (many > 1 ? NG.rand(-16, 16) : 0), sy = y0 + (many > 1 ? NG.rand(-10, 6) : 0);
+      el.style.left = sx + 'px'; el.style.top = sy + 'px';
+      app.appendChild(el);
+      const dx = tx - sx, dy = ty - sy, lift = 26 + Math.random() * 34, side = NG.rand(-28, 28);
+      const at = (k, sc) => `translate(-50%, -50%) translate(${(dx * k + side * Math.sin(k * Math.PI)).toFixed(1)}px, ${(dy * k - Math.sin(k * Math.PI) * lift).toFixed(1)}px) scale(${sc})`;
+      const a = el.animate([{ transform: at(0, 0.5), opacity: 0 }, { transform: at(0.1, 1.2), opacity: 1, offset: 0.1 }, { transform: at(0.55, 1), offset: 0.55 }, { transform: at(1, 0.65), opacity: 1 }],
+        { duration: 540 + Math.random() * 140, delay: i * 50, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'both' });
+      const end = () => { el.remove(); release(--left <= 0 ? rest : Math.floor(amount / many)); bumpMoney(opt.big); AU.fx(many > 1 ? 'coinIn' : 'coin', i); };
+      a.onfinish = end; a.oncancel = () => { el.remove(); if (--left <= 0) release(rest); };
+    }
+  };
+  // 돈 칸 아래 "+○냥": 짧은 사이에 들어온 돈은 하나로 합쳐요
+  function addGain(v, big) {
+    gainSum += v; gainBig = gainBig || !!big;
+    const el = $('#gain'); if (!el) return;
+    el.textContent = '+' + NG.fmt(gainSum);
+    el.classList.toggle('big', gainBig); el.classList.remove('out'); el.hidden = false;
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(gainT);
+    gainT = setTimeout(() => { el.classList.add('out'); gainT = setTimeout(() => { el.hidden = true; gainSum = 0; gainBig = false; }, 380); }, gainBig ? 1700 : 1100);
+  }
+  function bumpMoney(big) {
+    const m = $('#hud .money'); if (!m) return;
+    m.classList.remove('bump', 'bigbump'); void m.offsetWidth; m.classList.add(big ? 'bigbump' : 'bump');
   }
 
   // ── 화면 위 "다음:" 한 줄 (고용 → 가게 단계 → 자전거 부품) ─────────
@@ -281,15 +348,30 @@
   function storyShort() {
     const s = st(), now = NG.now(), nv = G.nextVisit(s);
     const ts = !s.story.chapterDone && G.todaySide(s);
-    if (ts) return { text: `오늘의 이야기 「${ts.title}」 ›`, warn: true };
+    if (ts) return { text: `오늘의 이야기 「${ts.title}」 ›`, short: '보기 ›', warn: true };
     if (!nv) return null;
     const left = (nv.readyAt - now) / 1000;
-    if (nv.dayGate && nv.met) return { text: `「${nv.visit.title}」 ${dayWord(s, nv.visit.id)} 와요` };
+    if (nv.dayGate && nv.met) return { text: `「${nv.visit.title}」 ${dayWord(s, nv.visit.id)} 와요`, short: '' };
     if (nv.daily) return { text: left > 0 ? `하루가 또 놀러 와요 · ${NG.fmtTime(left)}` : '하루가 오고 있어요!' };
     const v = nv.visit;
-    if (!nv.met) return { text: `「${v.title}」 조건이 남았어요 ›`, warn: true };
-    if (left > 0) return { text: `「${v.title}」 ${NG.fmtTime(left)} 뒤` };
-    return { text: `「${v.title}」 곧 와요!`, warn: true };
+    if (!nv.met) return { text: `「${v.title}」 조건이 남았어요 ›`, short: '조건 ›', warn: true };
+    if (left > 0) return { text: `「${v.title}」 ${NG.fmtTime(left)} 뒤`, short: `${NG.fmtTime(left)} 뒤` };
+    return { text: `「${v.title}」 곧 와요!`, short: '곧 와요!', warn: true };
+  }
+  // 이야기 달력 (2026-12-09): 오늘·내일·모레 무엇이 오는지 그림 칩으로. 하트 = 하루가 와요, 책 = 뒷이야기
+  function calChips(s) {
+    if (!s.story.prologue || s.story.chapterDone) return '';
+    const today = G.storyDay(s), out = [];
+    const done = (k) => (k.startsWith('side:') ? G.sideOpen(s, k.slice(5)) : G.visitDone(s, k));
+    const tk = D.SCHEDULE[today - 1];
+    if (tk && done(tk)) out.push({ k: tk, lab: '오늘', done: true });
+    for (const k of D.SCHEDULE) {
+      if (out.length >= 3) break;
+      if (done(k)) continue;
+      const d = G.dayOf(k) - today;
+      out.push({ k, lab: d <= 0 ? '오늘' : d === 1 ? '내일' : d === 2 ? '모레' : `${d}일 뒤` });
+    }
+    return out.map((o) => { const side = o.k.startsWith('side:'); return `<i class="cd ${side ? 'side' : 'haru'}${o.done ? ' done' : ''}${o.lab === '오늘' && !o.done ? ' now' : ''}"><img src="${A.icon(side ? 'book' : 'heart', 2)}" alt=""><b>${o.lab}</b></i>`; }).join('');
   }
   // 그 장면이 오는 날을 말로: "내일" / "3일 뒤"
   function dayWord(s, key) { const n = G.dayOf(key) - G.storyDay(s); return n <= 1 ? '내일' : `${n}일 뒤에`; }
@@ -327,7 +409,7 @@
       return { icon: 'heart', title: '하루가 왔어요!', sub: v ? `「${v.title}」 · 골목 끝에서 기다리고 있어요` : '골목 끝에서 기다리고 있어요', btn: { act: 'greetHaru', text: '맞이하기', hot: true } };
     }
     const kt = G.kongiTalk(s);
-    if (kt) return { icon: 'star', title: '콩이가 할 말이 있대요', sub: kt === 'courage1' ? '콩이 용기 1단계! 콩이를 눌러 들어 보세요' : '콩이가 무언가 결심했어요. 콩이를 눌러 들어 보세요', btn: { act: 'kongiTalk', text: '들어 보기', hot: true } };
+    if (kt) return { icon: 'star', title: '콩이가 할 말이 있대요', sub: kt === 'courage1' ? '떨리는 콩이! 콩이를 눌러 들어 보세요' : '콩이가 무언가 결심했어요. 콩이를 눌러 들어 보세요', btn: { act: 'kongiTalk', text: '들어 보기', hot: true } };
     const ts = !s.story.chapterDone && G.todaySide(s);
     if (ts) {
       const who = ts.need.cat ? `${D.CATS[ts.need.cat].name}${NG.josa(D.CATS[ts.need.cat].name, '이', '가')} 들려주는 이야기` : '단골손님 이야기';
@@ -356,12 +438,12 @@
       if (r.menu && !s.menus.includes(r.menu)) btn = { act: 'tab', id: 'menu', text: '메뉴 보기' };
       if (r.hired && !G.hired(s, r.hired)) btn = { act: 'go', id: 'shop:hire', text: '고용 보기' };
       if (r.decor && !G.has(s, r.decor)) { const d = D.DECOR.find((q) => q.id === r.decor); sub = `하루가 추워 보여요. ${d.name}${NG.josa(d.name, '을', '를')} 들여 볼까요? (${NG.fmt(d.cost)})`; btn = { act: 'tab', id: 'decor', text: '꾸미기 보기' }; }
-      if (r.stage === 1 && s.courage.stage < 1) { sub = kongiAt ? `콩이가 손님을 만나며 용기를 내는 중 (${Math.floor(s.courage.meets)}/${D.COURAGE.stage1}명)` : '콩이를 주문대에 세워 손님을 만나게 해 주세요'; btn = counterBtn; }
-      if (r.stage === 2 && s.courage.stage < 2) {
-        const pg = G.courageProg(s);
-        if (s.courage.ready) sub = G.hired(s, 'mochi') ? '콩이가 무언가 결심했어요…' : '콩이가 결심했어요. 모찌를 고용하면 그날이 와요.';
-        else if (s.courage.stage === 0) { sub = kongiAt ? `먼저 용기 1단계: 손님을 만나는 중 (${pg.have}/${pg.need}명)` : '콩이를 주문대에 세워 주세요'; btn = counterBtn; }
-        else { sub = kongiAt ? `얼어붙은 콩이를 톡 응원해 주세요 (${pg.have}/${pg.need}번)` : '콩이를 주문대에 세워 응원해 주세요'; btn = counterBtn; }
+      // 콩이 용기: 하트 칸 그대로 (콩이가 "해 볼래…!" 할 때 우다다)
+      if (r.stage && s.courage.stage < r.stage) {
+        const pg = G.courageProg(s), want = D.COURAGE_NAMES[D.COURAGE.stageAt.indexOf(r.stage)];
+        if (pg && pg.gate === 'crisis') sub = G.hired(s, 'mochi') ? '콩이가 무언가 결심했어요… 콩이를 눌러 보세요' : '콩이가 결심했어요. 모찌를 고용하면 그날이 와요.';
+        else if (!Object.values(s.pos).includes('kongi')) { sub = `${want}${NG.josa(want, '이', '가')} 되면 하루가 와요. 콩이를 가게에 세워 주세요`; btn = counterBtn; }
+        else sub = `${want}${NG.josa(want, '이', '가')} 되면 하루가 와요. 콩이가 "해 볼래…!" 하면 우다다 눌러 주세요`;
       }
       if (r.parts && s.bike < r.parts) { const p = G.nextPart(s); sub = `자전거 부품을 ${r.parts}개 모으면 하루가 와요 (지금 ${s.bike}개${p ? ` · 다음: ${p.name} ${NG.fmt(p.cost)}` : ''})`; btn = G.canPart(s) ? { act: 'part', text: '부품 사기', hot: true } : { act: 'go', id: 'shop:bike', text: '부품 보기' }; }
       if (left > 0) sub = sub + ` (그리고 하루가 오기까지 ${NG.fmtTime(left)})`; // 숫자만 있으면 뜻을 몰라서 말로
@@ -399,7 +481,16 @@
     const ss = mi ? storyShort() : null;
     const sb = $('.g-story', el);
     sb.hidden = !ss;
-    if (ss) { $('span', sb).textContent = ss.text; sb.classList.toggle('warn', !!ss.warn); }
+    if (ss) {
+      // 달력 칩이 있으면 글은 짧게 (남은 시간만)
+      const cal = calChips(s), cb = $('.cal', sb);
+      if (cb._h !== cal) { cb._h = cal; cb.innerHTML = cal; }
+      cb.hidden = !cal;
+      const tx = cal && ss.short !== undefined ? ss.short : ss.text;
+      $('.g-st', sb).textContent = tx; $('.g-st', sb).hidden = !tx;
+      $('img', sb).hidden = !!cal;
+      sb.classList.toggle('warn', !!ss.warn);
+    }
     const n = D.BIKE_PARTS.length;
     $('.piggy .bar i', el).style.width = ((s.bike / n) * 100).toFixed(1) + '%';
     $('.piggy .p-txt', el).textContent = s.story.bikeBought ? '자전거 선물 ♥' : `자전거 ${s.bike}/${n}`;
@@ -417,6 +508,24 @@
       <p>가게 돈으로 부품을 하나씩 사면 리어카 옆에서 자전거가 조립돼요. 다 모으고 하루 이야기를 끝까지 보면 선물할 수 있어요.</p>
       <ul class="vlist">${parts}</ul>
       ${G.canPart(s) ? `<button class="btn wide hot" data-close data-act-g="part">${esc(G.nextPart(s).name)} 사기 · ${NG.fmt(G.nextPart(s).cost)}</button>` : ''}`, { onAct: (a, id, el) => UI.act(a, id, false, el) });
+  };
+  // 북적 게이지: 누를 때마다 작은 하트·반짝이가 게이지로 쏙 (누르면 손님이 몰려온다는 걸 그림으로)
+  let lastBuzzFly = 0;
+  UI.buzzFly = function (lx, ly) {
+    const bz = $('#buzz'); if (!bz || bz.hidden || reduceMotion()) return;
+    const now = performance.now(); if (now - lastBuzzFly < 120) return; lastBuzzFly = now;
+    const app = $('#app').getBoundingClientRect(), cr = $('#cv').getBoundingClientRect(), bar = $('.bz-bar', bz).getBoundingClientRect();
+    const c = S.toCss(lx, ly), x0 = cr.left + c.x - app.left, y0 = cr.top + c.y - app.top;
+    const fill = (parseFloat($('i', bz).style.width) || 0) / 100;
+    const dx = bar.left + bar.width * fill - app.left - x0, dy = bar.top + bar.height / 2 - app.top - y0;
+    const heart = Math.random() < 0.5, el = document.createElement(heart ? 'img' : 'i');
+    el.className = 'buzzfly'; if (heart) { el.src = A.icon('heart', 2); el.alt = ''; }
+    el.style.left = x0 + 'px'; el.style.top = y0 + 'px';
+    $('#app').appendChild(el);
+    const side = NG.rand(-30, 30);
+    const at = (k, sc) => `translate(-50%, -50%) translate(${(dx * k + side * Math.sin(k * Math.PI)).toFixed(1)}px, ${(dy * k - Math.sin(k * Math.PI) * 24).toFixed(1)}px) scale(${sc})`;
+    const a = el.animate([{ transform: at(0, 0.5) }, { transform: at(0.35, 1.15), offset: 0.35 }, { transform: at(1, 0.5) }], { duration: 460, easing: 'ease-in' });
+    a.onfinish = () => { el.remove(); bz.classList.remove('bump'); void bz.offsetWidth; bz.classList.add('bump'); };
   };
   // 하트가 쌓이면: 고양이 자리 → 하트 막대로 하트 하나가 날아가요
   UI.flyHeart = function (cat) {
@@ -442,30 +551,45 @@
     };
   };
   // 콩이 용기 막대를 누르면: 용기가 뭔지, 다음 단계에서 콩이가 어떻게 달라지는지
+  // 그림 위주: 10단계 사다리(지난 단계는 얼굴, 남은 단계는 실루엣) + 하트 얻는 법 세 줄
   UI.heartInfo = function () {
-    const s = st(), c = s.courage, pg = G.courageProg(s);
-    const how = c.stage === 0 ? `손님 앞에서 <b>얼어붙은 콩이를 톡</b> 응원해 주세요. 응원 ${D.COURAGE.cheers1}번이면 1단계가 돼요. (안 눌러도 손님을 ${D.COURAGE.stage1}명 만나면 돼요)`
-      : c.stage === 1 ? (c.ready ? '콩이가 무언가 결심했어요. 모찌가 오면 그날이 와요.' : `콩이는 이제 손님 두 명 중 한 명 앞에서만 얼어요. 얼었을 때 응원 ${D.COURAGE.cheers2}번이면 콩이가 결심해요.`)
-      : c.stage === 2 ? `이제 얼지 않고 혼자 주문을 받아요. 손님을 더 만나면 씩씩한 가게 얼굴이 돼요.` : '콩이가 다 컸어요!';
-    UI.modal(`<h2>콩이의 용기</h2>
-      <div class="dx-big"><img src="${A.catIcon('kongi')}" alt=""></div>
-      <p>콩이는 손님 앞에만 서면 얼굴이 빨개져서 얼어붙어요. 응원해 주면 조금씩 용기가 생겨요.</p>
-      <p>${how}</p>
-      <p class="muted">지금 용기 ${c.stage}단계 · ${STAGE_TEXT[c.stage]}${pg && !c.ready ? ` · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}` : ''}</p>
+    const s = st(), c = s.courage, pg = G.courageProg(s), lv = c.lv || 0, heart = ic('heart', 'sm');
+    const ladder = D.COURAGE_NAMES.map((n, i) => {
+      const gift = D.COURAGE.stageAt[i] !== D.COURAGE.stageAt[i - 1] && D.COURAGE_GIFT[D.COURAGE.stageAt[i]];
+      return `<li class="${i < lv ? 'past' : i === lv ? 'now' : 'next'}"><img class="${i > lv ? 'silimg' : ''}" src="${A.catIcon('kongi', gift || (i <= lv ? s.cos.equip.kongi : null) || undefined)}" alt=""><span>${esc(i > lv + 1 ? '???' : n.replace(' 콩이', ''))}</span></li>`;
+    }).join('');
+    const next = !pg ? '콩이가 다 컸어요!' : pg.gate === 'crisis' ? (G.hired(s, 'mochi') ? '콩이가 결심했어요. 콩이를 눌러 들어 보세요' : '콩이가 결심했어요. 모찌가 오면 그날이 와요') : pg.gate === 'haru' ? '하트는 다 찼어요. 하루를 한 번 더 만나면!' : `${heart.repeat(Math.max(0, pg.need - pg.have))} 더 모으면 ${esc(D.COURAGE_NAMES[lv + 1])}`;
+    UI.modal(`<h2>${esc(D.COURAGE_NAMES[lv])}</h2>
+      <ol class="cv-ladder">${ladder}</ol>
+      <p class="cv-next">${next}</p>
+      <ul class="cv-how">
+        <li><b>"해 볼래…!"</b> 콩이 우다다 → ${heart} <small>연속이면</small> ${heart}${heart}${heart}</li>
+        <li>콩이가 주문대에서 손님 맞기 → 작은 ${heart}</li>
+        <li>하루 앞에서 고개 내밀기 → ${heart}</li>
+      </ul>
+      <p class="muted">콩이 손님은 붕어빵 값 ×${G.kongiTip(s)}</p>
       ${s.pos.counter !== 'kongi' ? '<button class="btn wide hot" data-close data-act-g="go">콩이를 주문대로</button>' : ''}`, { onAct: (a) => a === 'go' && UI.act('kongiCounter') });
   };
 
+  // 꾸미기 효과 칩 (2026-12-09 사용자: 설명 안 읽어요): 그림 + 2~3글자 + ▲ 개수 (클수록 많이)
+  const FX_ICON = { cust: 'rush', price: 'coin', bake: 'flame', patience: 'clock', offline: 'house', tray: 'tray', tap: 'paw', courage: 'heart' };
+  const FX_NAME = { cust: '손님', price: '값', bake: '굽기', patience: '기다림', offline: '비운 동안', tray: '진열장', tap: '누르기', courage: '용기' };
+  function fxChips(fx) {
+    return Object.keys(fx || {}).filter((k) => FX_ICON[k]).map((k) => {
+      const v = fx[k], n = k === 'tray' ? 2 : k === 'patience' ? (v >= 0.5 ? 3 : 2) : k === 'courage' || k === 'tap' ? (v >= 0.3 ? 3 : 2) : v >= 0.15 ? 3 : v >= 0.08 ? 2 : 1;
+      return `<span class="fxc">${ic(FX_ICON[k])}<i>${FX_NAME[k]}</i><b>${'▲'.repeat(n)}</b></span>`;
+    }).join('');
+  }
+  // 설명에서 숫자가 든 문장은 빼고 귀여운 말만 (효과는 칩으로)
+  function flavor(t) {
+    const out = String(t || '').split(/(?<=[.!?…])s+/).filter((x) => !/d/.test(x)).join(' ');
+    return out || String(t || '').replace(/s*[^.]*d[^.]*.?/g, '').trim();
+  }
   // ── 몰려오기 단추 ─────────────────────────────
   function renderBoost() {
     const s = st(), now = NG.now();
     // 콩이 용기 (예전 하트 자리): 지금 단계와 다음 단계까지 얼마나 찼는지
-    const hp = $('#bHeart'), c = s.courage, pg = G.courageProg(s);
-    if (!hp._ic) { hp._ic = 1; const im = $('img', hp); im.src = A.catIcon('kongi'); }
-    hp.classList.toggle('on', !!c.ready);
-    const nm = D.COURAGE_NAMES[c.stage] || '콩이';
-    const ht = !pg ? `${nm} · 다 컸어요!` : c.ready ? `${nm} · 결심했어요…` : `${nm} · ${pg.unit} ${NG.fmtNum(pg.have - (pg.from || 0))}/${NG.fmtNum(pg.need - (pg.from || 0))}`;
-    $('.h-txt', hp).textContent = ht;
-    $('.hbar i', hp).style.width = (!pg || c.ready ? 100 : NG.clamp((pg.have - (pg.from || 0)) / (pg.need - (pg.from || 0)), 0, 1) * 100).toFixed(0) + '%';
+    renderCourage(s);
     const b = $('#bRush');
     const on = s.rush.until > now, cd = s.rush.cdUntil > now;
     let t, sub = '';
@@ -478,6 +602,63 @@
     if (b._h !== html) { b._h = html; b.innerHTML = html; }
   }
   const fmtClock = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+
+  // 콩이 용기 칸 (2026-12-09 10단계): 윗줄 이름, 아랫줄 하트 칸 → 다음 콩이 실루엣. 오른쪽 회색 하트는 쉬는 동안 차오르고, 다 차면 콩이가 "해 볼래…!"
+  // 글은 안 읽어도 되게: 하트가 차면 다음 모습, 회색 하트가 분홍이 되면 콩이를 누를 때
+  let pipsKey = '', heartsSeen = -1;
+  function fitText(el, max, min) {
+    el.style.fontSize = max + 'px';
+    for (let f = max; f > min && el.scrollWidth > el.clientWidth + 1; f -= 0.5) el.style.fontSize = f + 'px';
+  }
+  function renderCourage(s) {
+    const hp = $("#bHeart"), c = s.courage, pg = G.courageProg(s), rt = rtm(), lv = c.lv || 0;
+    if (!hp._ic) { hp._ic = 1; $('.ic', hp).src = A.catIcon('kongi'); $('.hr-off', hp).src = A.icon('heart', 2); $('.hr-on', hp).src = A.icon('heart', 2); }
+    const ask = !!(rt.chal && rt.chal.phase === 'ask');
+    hp.classList.toggle('ask', ask);
+    hp.classList.toggle('on', !ask && !!G.kongiTalk(s));
+    const nm = D.COURAGE_NAMES[lv] || '콩이', tx = $('.h-txt', hp);
+    if (tx.textContent !== nm) { tx.textContent = nm; fitText(tx, 12, 9); }
+    // 쉬는 하트: 도전할 수 있을 때만
+    const rest = $('.h-rest', hp), can = G.chalCan(s);
+    rest.hidden = !can;
+    if (can) $('.hr-on', rest).style.clipPath = `inset(${((1 - G.chalRest(rt)) * 100).toFixed(0)}% 0 0 0)`;
+    // 하트 칸
+    const gift = D.COURAGE_GIFT[D.COURAGE.stageAt[lv + 1]] && D.COURAGE.stageAt[lv + 1] !== D.COURAGE.stageAt[lv] ? D.COURAGE_GIFT[D.COURAGE.stageAt[lv + 1]] : null;
+    const key = `${lv}:${pg ? `${pg.have}/${pg.need}:${pg.gate}` : 'max'}`;
+    if (key === pipsKey) return;
+    const grew = heartsSeen >= 0 && pg && pg.have > heartsSeen;
+    pipsKey = key;
+    const heart = A.icon('heart', 2);
+    let h = '';
+    if (!pg) h = `<span class="gate">${ic('star')}다 컸어요!</span>`;
+    else if (pg.gate === 'crisis') h = `<span class="gate">${ic('star')}콩이 눌러!</span>`;
+    else {
+      // 하트 6개까지는 한 칸씩, 더 많으면 하트 막대 (좁은 화면에서도 한 줄)
+      if (pg.need <= 6) for (let i = 0; i < pg.need; i++) h += `<img class="pp${i < pg.have ? '' : ' off'}${grew && i >= heartsSeen && i < pg.have ? ' new' : ''}" src="${heart}" alt="">`;
+      else h += `<img class="pp${grew ? ' new' : ''}" src="${heart}" alt=""><span class="pbar"><i style="width:${((pg.have / pg.need) * 100).toFixed(0)}%"></i></span>`;
+      h += pg.gate === 'haru' ? `<span class="gate">${ic('heart')}하루 만나면</span>` : `<span class="ar">›</span><img class="sil" src="${A.catIcon('kongi', gift)}" alt="">`;
+    }
+    $('.h-pips', hp).innerHTML = h;
+    heartsSeen = pg ? pg.have : -1;
+  }
+  // 하트가 콩이에서 용기 칸으로 날아가요 (n개, mini: 작은 하트 조각)
+  UI.cvFly = function (n, mini) {
+    const s = st(), p = S.catPos(s, 'kongi'); if (!p) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const app = $('#app').getBoundingClientRect(), cv = $('#cv').getBoundingClientRect();
+    const tg = ($('#bHeart .h-pips .pp.off') || $('#bHeart .h-pips') || $('#bHeart')).getBoundingClientRect();
+    const c = S.toCss(p.x, p.y - 4), x0 = cv.left + c.x - app.left, y0 = cv.top + c.y - app.top;
+    const dx = tg.left + tg.width / 2 - app.left - x0, dy = tg.top + tg.height / 2 - app.top - y0;
+    for (let i = 0; i < Math.min(n, 6); i++) {
+      const el = document.createElement('img');
+      el.className = 'flyheart' + (mini ? ' mini' : ''); el.src = A.icon('heart', 2); el.alt = '';
+      el.style.left = x0 + (i - (n - 1) / 2) * 10 + 'px'; el.style.top = y0 + 'px';
+      $('#app').appendChild(el);
+      const at = (k, sc) => `translate(-50%, -50%) translate(${dx * k - (i - (n - 1) / 2) * 10 * k}px, ${dy * k - Math.sin(k * Math.PI) * (mini ? 18 : 40)}px) scale(${sc})`;
+      const a = el.animate([{ transform: at(0, mini ? 0.8 : 1.6) }, { transform: at(0.35, mini ? 0.9 : 1.3), offset: 0.35 }, { transform: at(1, mini ? 0.5 : 0.7) }], { duration: (mini ? 520 : 700) + i * 110, easing: 'ease-in' });
+      a.onfinish = () => { el.remove(); const hp = $('#bHeart'); hp.classList.remove('bump'); void hp.offsetWidth; hp.classList.add('bump'); pipsKey = ''; };
+    }
+  };
 
   // ── 알림 점 ─────────────────────────────
   function renderBadges() {
@@ -545,7 +726,7 @@
       return t + hs + gs + Object.keys(D.UPGRADES).map((id) => s.lv[id] + (G.canUp(s, id) ? 'y' : G.upLocked(s, id) ? 'L' : Math.floor((s.money / G.upCost(s, id)) * 10))).join(',') + JSON.stringify(s.pos) + s.courage.stage + s.menus.length + s.decor.length;
     }
     if (t === 'menu') return t + D.MENUS.map((m) => (s.menus.includes(m.id) ? 'o' : s.money >= m.cost ? 'y' : 'n')).join('');
-    if (t === 'decor') return t + D.DECOR.map((m) => (G.has(s, m.id) ? 'o' : s.money >= m.cost ? 'y' : 'n')).join('') + JSON.stringify(s.cos) + s.hired.length;
+    if (t === 'decor') return t + D.DECOR.map((m) => (G.has(s, m.id) ? 'o' : s.money >= m.cost ? 'y' : 'n')).join('') + JSON.stringify(s.cos) + s.hired.length + ':' + D.DECOR_SETS.map((g) => (G.setOpen(s, g) ? 1 : 0)).join('');
     if (t === 'cats') return t + JSON.stringify(s.pos) + s.hired.length + (G.nextHire(s) && s.money >= D.CATS[G.nextHire(s)].cost ? 'h' : '') + s.courage.stage + Math.floor(s.courage.meets) + JSON.stringify(s.cos) + s.secrets.mochi + Object.values(D.COSMETICS).map((c) => (c.cost && s.money >= c.cost ? 1 : 0)).join('');
     return t;
   }
@@ -559,6 +740,39 @@
     if (id === 'dough') return [`붕어빵 값 ×${e.priceMul(lv).toFixed(2)}`, `×${e.priceMul(lv + 1).toFixed(2)}`];
     return ['', ''];
   }
+  // 다음 고용 줄: 다음 고양이 + 그 뒤 고양이 실루엣. 자리가 없으면 자리 칸(꽉 참)과 "넓히기" 바로 가기
+  function hireRow(s) {
+    const nh = G.nextHire(s); if (!nh) return '';
+    const c = D.CATS[nh], after = D.HIRE_ORDER[D.HIRE_ORDER.indexOf(nh) + 1];
+    if (!G.hireRoom(s)) {
+      const ns = G.nextStage(s), seats = G.seats(s);
+      const dots = Array.from({ length: seats }, () => '<i></i>').join('');
+      const btn = !ns ? '' : G.canStage(s) ? '<button class="buy" data-act="stage">넓히기</button>' : '<button class="buy ghost" data-act="go" data-id="shop:stage">넓히기 ›</button>';
+      return `<div class="item hire full" data-row="hire"><img class="ic catic" src="${A.catIcon(nh)}" alt="">
+        <div class="it-main"><b>${esc(c.name)} <small>${esc(c.job)}</small></b><span class="seats"><span class="sd">${dots}</span>자리 ${s.hired.length}/${seats}${ns ? ` → ${ns.seats}` : ''}</span></div>${btn}</div>`;
+    }
+    const p = Math.min(100, (s.money / c.cost) * 100);
+    const sil = after ? `<small class="nextlook">그다음 <span class="sil"><img class="silimg" src="${A.catIcon(after)}" alt=""><b>?</b></span></small>` : '';
+    return `<div class="item hire ${G.canHire(s, nh) ? 'can' : ''}" data-row="hire"><img class="ic catic" src="${A.catIcon(nh)}" alt="">
+      <div class="it-main"><b>${esc(c.name)} 고용하기 <small>${esc(c.job)}</small></b><span>${esc(c.about)}</span>${sil}</div>
+      <button class="buy" data-act="hire" data-id="${nh}" style="--p:${p.toFixed(0)}%">${NG.fmt(c.cost)}</button></div>`;
+  }
+  // 콩이·치즈·모찌 특성 꼬리표: 좋은 점 / 아쉬운 점 (글 대신 짧게)
+  const TRAITS = {
+    kongi: [['값 올림', '주문대에 서면 손님이 붕어빵 값을 더 내요'], ['굽는 손↓', '주문대에 가면 굽는 손이 하나 빠져요']],
+    cheese: [['주문 척척', '주문을 제일 빨리 받아요'], ['몰래 냠', '진열장 붕어빵을 몰래 먹어요']],
+    mochi: [['손 빠름', '굽는 손이 제일 빨라요'], ['꾸벅꾸벅', '자꾸 졸아요']],
+  };
+  const traitTags = (id) => (TRAITS[id] ? `<span class="tags"><i class="tg good" title="${esc(TRAITS[id][0][1])}">${TRAITS[id][0][0]}</i><i class="tg bad" title="${esc(TRAITS[id][1][1])}">${TRAITS[id][1][0]}</i></span>` : '');
+  // 이 자리로 옮기면 분당 수입이 얼마나 달라지는지 (▲·▼ %)
+  function posDelta(s, q, id, base) {
+    if (s.pos[q] === id) return '';
+    const t = Object.assign({}, s, { pos: Object.assign({}, s.pos) });
+    if (!G.setPos(t, null, q, id)) return '';
+    const d = G.incomePerMin(t) / Math.max(1, base) - 1;
+    if (Math.abs(d) < 0.005) return '';
+    return `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}${Math.round(Math.abs(d) * 100) || 1}%</em>`;
+  }
   function renderPanel() {
     const s = st();
     const p = $('#panel');
@@ -567,15 +781,9 @@
       // 한 단계 올리면 분당 얼마 늘어나는지 계산해서 보여 주고, 값에 비해 제일 좋은 것에 "추천"
       const base = G.incomePerMin(s);
       const limit = G.lastLimit;
-      if (limit === 'counter' && s.pos.counter === 'kongi' && s.courage.stage <= 1) h += `<p class="note">${ic('heart', 'sm')} 지금은 콩이가 얼어서 주문대가 느려요. 콩이를 톡 눌러 응원하면 훨씬 많이 팔아요!</p>`;
-      // 다음에 고용할 고양이 (빈자리가 있을 때만)
-      const nh = G.nextHire(s);
-      if (nh && G.hireRoom(s)) {
-        const c = D.CATS[nh], p = Math.min(100, (s.money / c.cost) * 100);
-        h += `<div class="item hire ${G.canHire(s, nh) ? 'can' : ''}" data-row="hire"><img class="ic catic" src="${A.catIcon(nh)}" alt="">
-          <div class="it-main"><b>${esc(c.name)} 고용하기 <small>${esc(c.job)}</small></b><span>${esc(c.about)}</span></div>
-          <button class="buy" data-act="hire" data-id="${nh}" style="--p:${p.toFixed(0)}%">${NG.fmt(c.cost)}</button></div>`;
-      }
+      if (limit === 'counter' && s.pos.counter === 'kongi' && s.courage.stage <= 1) h += `<p class="note">${ic('heart', 'sm')} 콩이가 아직 수줍어서 주문대가 조금 느려요. 용기가 클수록 빨라져요!</p>`;
+      // 다음에 고용할 고양이. 자리가 없으면 "자리 3/3 → 가게 넓히기" (왜 못 사는지 그림·숫자로)
+      h += hireRow(s);
       // 가게 넓히기 · 자전거 부품 (모찌를 고용하면 열려요)
       if (s.open.grow) {
         const ns = G.nextStage(s);
@@ -638,9 +846,14 @@
     }
     if (UI.tab === 'decor') {
       // 세트마다: 5칸 줄(가진 것 밝게 · 다음 것 반짝 · 그 뒤는 실루엣) + 다음 아이템 사기
+      // 효과는 숫자 대신 그림 칩 (손님·값·굽기… + ▲ 개수). 아직 안 열린 세트는 자물쇠 + 가게 단계 이름
       for (const g of D.DECOR_SETS) {
         const next = G.decorNext(s, g.id), have = g.items.filter((id) => G.has(s, id)).length;
-        h += `<div class="dset ${next ? '' : 'done'}"><div class="dset-h"><b>${esc(g.name)}</b><small>${have}/${g.items.length}</small></div><div class="dset-strip">`;
+        if (!G.setOpen(s, g)) {
+          h += `<div class="dset locked"><div class="dset-h"><b>${ic('lock', 'sm')}${esc(g.name)}</b><small class="dset-at">${esc(D.SHOP_STAGES[g.shop].name)}부터</small></div><div class="dset-strip">${g.items.map((id) => `<span class="dslot sil">${decoImg(id, true)}<b>?</b></span>`).join('')}</div></div>`;
+          continue;
+        }
+        h += `<div class="dset ${next ? '' : 'done'}"><div class="dset-h"><b><i class="dflag" style="background:${g.flag}"></i>${esc(g.name)}</b><small>${have}/${g.items.length}</small></div><div class="dset-strip">`;
         g.items.forEach((id) => {
           const own = G.has(s, id), isNext = id === next;
           h += `<span class="dslot ${own ? 'own' : isNext ? 'next' : 'sil'}">${decoImg(id, !own && !isNext)}${!own && !isNext ? '<b>?</b>' : ''}</span>`;
@@ -649,9 +862,9 @@
         if (next) {
           const m = D.DECOR.find((q) => q.id === next), after = g.items[g.items.indexOf(next) + 1];
           h += `<div class="item ${s.money >= m.cost ? 'can' : ''}" data-row="${m.id}">${decoImg(m.id, false, 'ic deco')}
-            <div class="it-main"><b>${esc(m.name)}</b><span>${esc(m.about)}</span>${lureLine(s, m.brings)}${after ? `<small class="nextlook">다음 ${decoImg(after, true, 'sil')} <i>?</i></small>` : `<small class="nextlook">마지막 하나! 다 모으면 ${esc(g.done.split('.')[0])}</small>`}</div>
+            <div class="it-main"><b>${esc(m.name)}</b><span class="fxrow">${fxChips(Object.assign({}, m.tags, m.fx))}</span><span>${esc(flavor(m.about))}</span>${lureLine(s, m.brings)}${after ? `<small class="nextlook">다음 ${decoImg(after, true, 'sil')} <i>?</i></small>` : `<small class="nextlook">마지막 하나! 다 모으면 <span class="fxrow">${fxChips(g.fx)}</span></small>`}</div>
             <button class="buy" data-act="decor" data-id="${m.id}">${NG.fmt(m.cost)}</button></div>`;
-        } else h += `<p class="dset-done">✦ 세트 완성 · ${esc(g.done)}</p>`;
+        } else h += `<p class="dset-done">✦ 세트 완성 <span class="fxrow">${fxChips(g.fx)}</span></p>`;
         h += '</div>';
       }
       // 유료 리어카 모양은 상점에만. 이미 가진 것만 여기서 쓰고 벗어요
@@ -668,47 +881,48 @@
     }
     if (UI.tab === 'cats') {
       h += `<p class="muted cats-sum">고양이 ${s.hired.length} / ${G.seats(s)}자리 · 쓰다듬기 ${NG.fmtNum(s.stats.pets)}번</p>`;
+      const base = G.incomePerMin(s);
       for (const id of s.hired) {
         const c = D.CATS[id];
         const at = Object.keys(s.pos).find((q) => s.pos[q] === id);
-        // 콩이·치즈·모찌는 자리를 바꿔요 (빈자리로도). 새 알바는 자기 일자리에서
+        // 콩이·치즈·모찌는 자리를 바꿔요 (빈자리로도). 옮기면 수입이 어떻게 되는지 ▲·▼로. 새 알바는 자기 일자리에서
         const chips = D.MAIN_CATS.includes(id)
-          ? ['left', 'counter', 'right'].map((q) => `<button class="chip ${at === q ? 'on' : ''} ${s.pos[q] ? '' : 'empty'}" data-act="pos" data-id="${q}:${id}">${D.POS[q]}${s.pos[q] ? '' : ' (빈자리)'}</button>`).join('')
+          ? ['left', 'counter', 'right'].map((q) => `<button class="chip ${at === q ? 'on' : ''} ${s.pos[q] ? '' : 'empty'}" data-act="pos" data-id="${q}:${id}">${D.POS[q]}${s.pos[q] ? '' : ' (빈자리)'}${posDelta(s, q, id, base)}</button>`).join('')
           : `<span class="chip on">${esc(c.job)}</span>`;
         const job = `<small class="muted">${esc(c.job)}${c.about ? ' · ' + esc(c.about) : ''} · 쓰다듬은 횟수 ${NG.fmtNum(s.petBy[id] || 0)}번</small>`;
         let extra = '';
         if (id === 'kongi') {
-          const st2 = s.courage.stage;
-          const pg = G.courageProg(s), goal = pg ? pg.need : 0;
-          const pct = pg ? Math.min(100, (pg.have / pg.need) * 100) : 100;
-          extra = `<div class="courage"><span>용기 ${st2}단계 · ${STAGE_TEXT[st2]}</span><div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div>
-            <small>${goal ? (pg.unit === '응원' ? `얼어붙은 콩이 응원 ${pg.have} / ${goal}번` : `주문대에서 손님 ${pg.have} / ${goal}명`) : '다 컸어요!'}${s.courage.ready ? ' · 무언가 결심했어요…' : ''}</small></div>`;
+          const lv = s.courage.lv || 0, pg = G.courageProg(s);
+          const pips = pg && pg.need > 6 ? `<img class="ic sm" src="${A.icon('heart', 2)}" alt=""> ${pg.have}/${pg.need}` : pg && pg.need ? Array.from({ length: pg.need }, (_, i) => `<img class="ic sm${i < pg.have ? '' : ' offh'}" src="${A.icon('heart', 2)}" alt="">`).join('') : '';
+          extra = `<button class="courage" data-act="heartInfo"><span>${esc(D.COURAGE_NAMES[lv])} · ${STAGE_TEXT[s.courage.stage]}</span>
+            <small>${!pg ? '다 컸어요!' : pg.gate === 'crisis' ? '무언가 결심했어요…' : pg.gate === 'haru' ? `${pips} 하루를 만나면!` : `${pips} → ${esc(D.COURAGE_NAMES[lv + 1])}`}</small></button>`;
         }
         if (id === 'mochi') extra = `<small class="muted">${G.has(s, 'cushion') ? '방석 덕에 오래 깨어 있어요' : '20초 일하고 10초 졸아요'}${s.secrets.mochi ? ' · 앞발이 파래요…?' : ''}</small>`;
         if (id === 'cheese') extra = `<small class="muted">${G.has(s, 'plate') ? '시식 접시를 먹어요' : '가끔 진열장의 붕어빵을 몰래 먹어요'}</small>`;
         const outfits = Object.entries(D.COSMETICS).filter(([, v]) => v.cat === id);
+        // 옷: 가진 건 입고 벗기, 없는 건 자물쇠 + 값. 누르면 장면에 미리 보기 → 바로 사기
         const oh = outfits.map(([oid, v]) => {
           const own = s.cos.owned.includes(oid), on = s.cos.equip[id] === oid;
           const nm = esc(v.name.replace(/^(콩이|모찌|치즈) /, ''));
           if (own) return `<button class="chip ${on ? 'on' : ''}" data-act="equip" data-id="${id}:${oid}">${on ? '✓ ' : ''}${nm}</button>`;
-          if (v.cost) return `<button class="chip cosb ${s.money >= v.cost ? 'can' : ''}" data-act="cos" data-id="${oid}">${nm} · ${NG.fmt(v.cost)}</button>`;
-          if (!v.product) return `<span class="chip ghost">${nm} · ${esc(v.how)}</span>`;
-          return `<button class="chip ghost" data-act="tryon" data-id="${oid}">${nm} 입어 보기</button>`;
+          const price = v.cost ? NG.fmt(v.cost) : v.product ? PF.price(v.product) : v.how;
+          return `<button class="chip lockc ${v.cost && s.money >= v.cost ? 'can' : ''}" data-act="tryon" data-id="${oid}">${ic('lock', 'xs')}${nm} · ${esc(price)}</button>`;
         }).join('');
         h += `<div class="catcard"><img class="portrait" src="${A.catIcon(id, s.cos.equip[id])}" alt="">
-          <div class="cc-main"><b>${c.name}</b><p>${esc(c.desc)}</p>${job}${extra}<div class="chips">${chips}</div>${oh ? `<div class="chips outfits">${oh}</div>` : ''}</div></div>`;
+          <div class="cc-main"><b>${c.name}${traitTags(id)}</b><p>${esc(c.desc)}</p>${job}${extra}<div class="chips">${chips}</div>${oh ? `<div class="chips outfits">${oh}</div>` : ''}</div></div>`;
       }
       // 아직 고용하지 않은 고양이: 차례가 오고 자리가 있으면 바로 고용
       const rest = D.HIRE_ORDER.filter((id) => !s.hired.includes(id));
       if (rest.length) h += `<h3 class="sub">고용할 수 있는 고양이</h3>`;
       for (const id of rest) {
         const c = D.CATS[id], next = id === G.nextHire(s), room = G.hireRoom(s);
-        const btn = next && room ? `<button class="buy" data-act="hire" data-id="${id}">${NG.fmt(c.cost)}</button>` : `<span class="done">${next ? '자리가 없어요' : '차례를 기다려요'}</span>`;
-        h += `<div class="catcard wait ${next && room && s.money >= c.cost ? 'can' : ''}"><img class="portrait" src="${A.catIcon(id)}" alt="">
-          <div class="cc-main"><b>${esc(c.name)} <small class="muted">${esc(c.job)}</small></b><p>${esc(c.desc)}</p>
-          <small class="muted">${esc(c.about)}${next && !room ? ' · 가게가 넓어지면 자리가 생겨요' : ''}</small></div>${btn}</div>`;
+        // 차례가 아닌 고양이는 실루엣 (고용할 때 짠). 자리가 없으면 "넓히기" 바로 가기
+        const btn = next && room ? `<button class="buy" data-act="hire" data-id="${id}">${NG.fmt(c.cost)}</button>` : next ? `<button class="buy ghost" data-act="go" data-id="shop:stage">자리 ${s.hired.length}/${G.seats(s)}<br>넓히기 ›</button>` : '<span class="done">차례를 기다려요</span>';
+        h += `<div class="catcard wait ${next && room && s.money >= c.cost ? 'can' : ''}"><img class="portrait ${next ? '' : 'silimg'}" src="${A.catIcon(id)}" alt="">
+          <div class="cc-main"><b>${next ? esc(c.name) : '???'} <small class="muted">${esc(c.job)}</small></b>${next ? `<p>${esc(c.desc)}</p>` : ''}
+          <small class="muted">${esc(c.about)}</small></div>${btn}</div>`;
       }
-      h += `<p class="tip">자리를 누르면 서로 바꾸거나 빈자리로 옮겨요. 콩이가 주문대에 서면 손님이 붕어빵 값을 더 내요 (지금 ×${D.KONGI_TIP[s.courage.stage]}, 용기가 클수록 더). 옷은 가게 돈으로 사요 (능력치는 그대로).</p>`;
+      h += `<p class="tip">자리를 누르면 서로 바꾸거나 빈자리로 옮겨요. 콩이가 주문대에 서면 손님이 붕어빵 값을 더 내요 (지금 ×${G.kongiTip(s)}, 용기가 클수록 더). 옷은 가게 돈으로 사요 (능력치는 그대로).</p>`;
     }
     p.innerHTML = h;
   }
@@ -823,11 +1037,11 @@
   // 특제 도감: 구워 본 것은 그림·이름, 다음 하나는 실루엣, 그 뒤는 물음표
   function bookSpecial() {
     const s = st(), seen = s.specSeen || 0, N = D.SPECIALS.length;
-    let h = `<p class="muted">앞발 힘을 올리면 새 특제 붕어빵이 열려요. 톡톡 눌러 구운 붕어빵이 가끔 특제가 되고, 손님이 고른 맛 그대로 값을 더 받아요. ${seen}/${N}</p><div class="spgrid">`;
+    let h = `<p class="muted">손맛을 올리면 새 특제 붕어빵이 열려요. 톡톡 눌러 구운 붕어빵이 가끔 특제가 되고, 손님이 고른 맛 그대로 값을 더 받아요. ${seen}/${N}</p><div class="spgrid">`;
     for (let k = 1; k <= N; k++) {
       const sp = D.SPECIALS[k - 1];
       if (k <= seen) h += `<div class="spc seen"><img src="${specImg(k)}" alt=""><b>${esc(sp.name)}</b><small>${esc(sp.line)}</small><i>×${D.SPECIAL_MUL(k).toFixed(2)}</i></div>`;
-      else if (k === seen + 1) h += `<div class="spc next"><img src="${specImg(k, 1)}" alt=""><b>???</b><small>앞발 힘 ${k}단계에 열려요</small></div>`;
+      else if (k === seen + 1) h += `<div class="spc next"><img src="${specImg(k, 1)}" alt=""><b>???</b><small>손맛 ${k}단계에 열려요</small></div>`;
       else h += `<div class="spc locked"><span>?</span></div>`;
     }
     return h + '</div>';
@@ -838,7 +1052,7 @@
     const nx = D.SPECIALS[tier];
     UI.modal(`<div class="reveal special"><p class="muted">새 특제 붕어빵! (${tier}/${D.SPECIALS.length})</p><div class="rv-img"><img src="${specImg(tier)}" alt="" style="object-fit:contain"></div>
       <h2>${esc(sp.name)}</h2><p class="rv-line">${esc(sp.line)}</p><p class="rv-line"><small>손님이 고른 맛 그대로 특제로 구워서 값을 <b>×${D.SPECIAL_MUL(tier).toFixed(2)}</b> 받아요</small></p>
-      ${nx ? `<div class="rv-next"><span class="sil spx"><img src="${specImg(tier + 1, 1)}" alt=""></span><span>다음 특제는… 앞발 힘 ${tier + 1}단계</span></div>` : '<div class="rv-next"><span>특제 붕어빵을 전부 구웠어요!</span></div>'}
+      ${nx ? `<div class="rv-next"><span class="sil spx"><img src="${specImg(tier + 1, 1)}" alt=""></span><span>다음 특제는… 손맛 ${tier + 1}단계</span></div>` : '<div class="rv-next"><span>특제 붕어빵을 전부 구웠어요!</span></div>'}
       <button class="btn wide hot" data-close>좋아요!</button></div>`, { cls: 'rv' });
   };
   // 조합 발견 카드
@@ -1067,18 +1281,22 @@
     return A.icon('star', 3);
   }
 
-  // 입어 보기: 20초 동안 장면에 미리 보여 줘요
+  // 미리 보기: 20초 동안 장면에 입혀 보여 주고, 바로 살 수 있게 (가게 돈 옷은 냥, 상점 옷은 원)
   let tryTimer = null;
   UI.tryOn = function (cos) {
-    const c = D.COSMETICS[cos];
-    const prod = D.PRODUCTS.find((p) => p.cosmetic === cos || (cos === 'goldsign' && p.id === 'supporter'));
+    const c = D.COSMETICS[cos], s = st();
+    const prod = c.cost ? null : D.PRODUCTS.find((p) => p.cosmetic === cos || (cos === 'goldsign' && p.id === 'supporter'));
     S.preview = c.cat ? { cat: c.cat, cos } : c.theme ? { theme: cos } : { sign: cos };
     const bar = $('#tryBar');
     bar.hidden = false;
-    bar.innerHTML = `<span>${esc(c.name)} 입어 보는 중</span>${prod ? `<button class="btn sm hot" data-tb="buy">${esc(PF.price(prod.id))}</button>` : ''}<button class="btn sm ghost" data-tb="stop">그만</button>`;
+    const buy = c.cost ? `<button class="btn sm ${s.money >= c.cost ? 'hot' : ''}" data-tb="buy">사기 · ${NG.fmt(c.cost)}</button>` : prod ? `<button class="btn sm hot" data-tb="buy">사기 · ${esc(PF.price(prod.id))}</button>` : `<small class="muted">${esc(c.how || '')}</small>`;
+    bar.innerHTML = `<span>${ic('star', 'sm')} ${esc(c.name.replace(/^(콩이|모찌|치즈) /, ''))} 미리 보기</span>${buy}<button class="btn sm ghost" data-tb="stop">✕</button>`;
     bar.onclick = async (e) => {
       const b = e.target.closest('[data-tb]'); if (!b) return;
-      if (b.dataset.tb === 'buy') { const ok = await PF.buy(prod.id); if (ok) { game.grant(prod.id); const slot = c.cat || (c.theme ? 'theme' : 'sign'); st().cos.equip[slot] = cos; } }
+      if (b.dataset.tb === 'buy') {
+        if (c.cost) { if (!UI.act('cos', cos)) return; } // 돈이 모자라면 미리 보기는 그대로
+        else { const ok = await PF.buy(prod.id); if (ok) { game.grant(prod.id); const slot = c.cat || (c.theme ? 'theme' : 'sign'); st().cos.equip[slot] = cos; } }
+      }
       endTry();
     };
     clearTimeout(tryTimer); tryTimer = setTimeout(endTry, 20000);
@@ -1133,7 +1351,7 @@
     if (r.hired && !G.hired(s, r.hired)) out.push(`${D.CATS[r.hired].name} 고용`);
     if (r.cats && s.hired.length < r.cats) out.push(`고양이 ${r.cats}마리`);
     if (r.menu && !s.menus.includes(r.menu)) out.push(`${D.MENUS.find((m) => m.id === r.menu).name} 메뉴`);
-    if (r.stage && s.courage.stage < r.stage) out.push(`콩이 용기 ${r.stage}단계`);
+    if (r.stage && s.courage.stage < r.stage) out.push(D.COURAGE_NAMES[D.COURAGE.stageAt.indexOf(r.stage)]);
     if (r.parts && s.bike < r.parts) out.push(`자전거 ${D.BIKE_PARTS[r.parts - 1].name}`);
     if (r.shop && s.shop < r.shop) out.push(D.SHOP_STAGES[r.shop].name);
     if (r.decor && !G.has(s, r.decor)) out.push(D.DECOR.find((d) => d.id === r.decor).name);

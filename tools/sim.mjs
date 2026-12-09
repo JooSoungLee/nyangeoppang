@@ -144,7 +144,7 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       const away = (start - clock) / 1000;
       clock = start;
       G.offline(s, away);
-      if (G.crisisDue && G.crisisDue(s, away)) { s.courage.stage = 2; s.courage.ready = false; log.push(`${at()}  고비 장면 (콩이 혼자 주문)`); }
+      if (G.crisisDue && G.crisisDue(s, away)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문)`); }
       rt = G.newRuntime(s);
     }
     if (!hasHire && s.story.visit >= 1) s.pos = { left: 'mochi', counter: 'kongi', right: 'cheese' };
@@ -155,7 +155,7 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       G.step(s, rt, dt);
       // 들어와 있는 동안은 얼어붙은 콩이를 1초쯤 뒤에 응원해요. 응원이 다 차면 고비 장면
       if (rt.chal) { cw += dt; if (rt.chal.phase === 'ask' && cw >= 1) { G.chalStart(s, rt); cw = 0; } else if (rt.chal && rt.chal.phase === 'go') { G.chalTap(s, rt); if (rt.chal) G.chalTap(s, rt); } } else cw = 0;
-      if (G.crisisReady && G.crisisReady(s)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문, 응원 ${s.courage.cheers}번)`); }
+      if (G.crisisReady && G.crisisReady(s)) { G.passCrisis(s); log.push(`${at()}  고비 장면 (콩이 혼자 주문, 도전 ${s.stats.cheers}번)`); }
       G.trySpawnHaru(s, rt);
       if (G.haruWaiting(rt)) G.greetHaru(rt); // 골목 끝에서 기다리는 하루를 바로 맞이해요
       for (const e of rt.events) if (e.type === 'haruFront') {
@@ -177,6 +177,6 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
     }
   }
   const inc = Math.round(G.incomePerMin(s));
-  log.push(`--- ${day + 1}일 끝: 가게 돈 ${fmt(s.money)} / 분당 ${fmt(inc)} / 지금까지 번 돈 ${fmt(s.totalEarned)} / ${hasStage ? G.stage(s).name + ' / 고양이 ' + s.hired.length + ' / ' : ''}${parts(s)} / 용기 ${Math.round(s.courage.meets)}(단계 ${s.courage.stage}) / 틀${D.eff.molds(s.lv.mold)} 불${s.lv.heat} 간판${s.lv.sign} 반죽${s.lv.dough} / 메뉴 ${s.menus.length} / 꾸미기 ${s.decor.join(',')}`);
+  log.push(`--- ${day + 1}일 끝: 가게 돈 ${fmt(s.money)} / 분당 ${fmt(inc)} / 지금까지 번 돈 ${fmt(s.totalEarned)} / ${hasStage ? G.stage(s).name + ' / 고양이 ' + s.hired.length + ' / ' : ''}${parts(s)} / 용기 ${D.COURAGE_NAMES[s.courage.lv || 0]} / 틀${D.eff.molds(s.lv.mold)} 불${s.lv.heat} 간판${s.lv.sign} 반죽${s.lv.dough} / 메뉴 ${s.menus.length} / 꾸미기 ${s.decor.join(',')}`);
 }
 console.log(log.join('\n'));

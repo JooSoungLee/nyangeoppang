@@ -183,6 +183,10 @@
     }, [14, O + 13.5, 18, O + 15.2]);
     paint(B, (u, v) => {
       const my = O + 15.05;
+      // 코믹 표정 (2026-12-09): 외칠 때 크게 벌린 입, 어질어질 물결 입, 한쪽만 올라간 으쓱 입
+      if (look === 'yell') { const d = ellD(u, v, 16, O + 16.45, 2.15, 1.75); if (d > 1 || v < O + 14.95) return; if (d > 0.68 || v < O + 15.2) return K; return v > O + 17.05 ? '#e46a7e' : '#8a3040'; }
+      if (look === 'dizzy') { if (Math.abs(u - 16) < 1.9 && Math.abs(v - (O + 15.7 + 0.32 * Math.sin((u - 16) * 4.2))) < 0.19) return K; return; }
+      if (look === 'smug') { if (curveD(u, v, 16.2, O + 15.4, 1.5, (q) => (q > 0 ? -0.55 * q * q : 0.12 * q)) < 0.2) return K; if (segD(u, v, 16, O + 14.75, 16, O + 15.2) < 0.16) return K; return; }
       if (look === 'tight' || look === 'shy') { if (Math.abs(u - 16) < 1.7 && Math.abs(v - (O + 15.5 + 0.28 * Math.sin((u - 16) * 3.3))) < 0.19) return K; return; }
       if (look === 'sad') { const d = Math.hypot(u - 16, v - (O + 16.7)); if (Math.abs(d - 0.95) < 0.19 && v < O + 16.3) return K; return; }
       if (look === 'wide' || look === 'sleepy') {
@@ -195,7 +199,8 @@
       if (segD(u, v, 16, O + 14.75, 16, my) < 0.16) return K;
       for (const k of [-1, 1]) { const d = Math.hypot(u - (16 + k * 0.78), v - my); if (Math.abs(d - 0.78) < 0.18 && v > my - 0.05) return K; }
       if (look === 'happy' && inEll(u, v, 16, O + 16.25, 0.95, 0.75) && v > O + 15.85) return v > O + 16.4 ? '#e46a7e' : '#8a3040';
-    }, [12, O + 14, 20, O + 18]);
+      if (look === 'tongue' && inEll(u, v, 16.85, O + 16.35, 0.62, 0.85) && v > O + 15.5) return Math.hypot(u - 16.85, v - (O + 16.6)) < 0.18 ? '#d9556e' : '#f591ad'; // 혀 날름
+    }, [12, O + 14, 20, O + 18.6]);
     // 땀·눈물·콧물 방울
     if (look === 'tight' || look === 'shy') layer(B, (u, v) => inEll(u, v, 27.0, O + 7.0, 0.85, 1.05) || inTri(u, v, 27.0, O + 4.9, 26.2, O + 6.8, 27.8, O + 6.8), (u, v) => (Math.hypot(u - 26.7, v - (O + 6.8)) < 0.3 ? '#ffffff' : '#a8daf7'), '#4a6a8a', 0.25);
     if (look === 'sad') for (const tx of [8.6, 23.4]) layer(B, (u, v) => inEll(u, v, tx, O + 15.0, 0.55, 0.75) || inTri(u, v, tx, O + 13.7, tx - 0.5, O + 14.8, tx + 0.5, O + 14.8), () => '#a8daf7', '#4a6a8a', 0.2);
@@ -204,6 +209,10 @@
   }
   function drawEye(B, P, look, cx, cy, side, inHead) {
     const K = P.o || INK;
+    // 코믹 표정의 눈: 외침 = > <, 혀 날름 = 웃는 눈, 윙크 = 한쪽만 감기
+    if (look === 'yell') look = 'tight';
+    else if (look === 'tongue') look = 'happy';
+    else if (look === 'wink') look = side < 0 ? 'happy' : P.look;
     const box = [cx - 3.6, cy - 4.6, cx + 3.6, cy + 3.4];
     const brows = (inner, outer) => paint(B, (u, v) => { if (segD(u, v, cx - side * 1.3, cy - inner, cx + side * 1.6, cy - outer) < 0.24) return K; }, box);
     const shine = (ex, ey, r1, r2) => (u, v) => Math.hypot(u - (ex - r1 * 0.75), v - (ey - r1 * 0.95)) < r1 * 0.42 || Math.hypot(u - (ex + r1 * 0.4), v - (ey + r2 * 0.45)) < r1 * 0.18;
@@ -220,6 +229,23 @@
         return '#2b1f1d';
       }, box);
       if (look === 'teary' || look === 'sad' || look === 'shy') brows(3.5, 2.75);
+      return;
+    }
+    if (look === 'dizzy') { // 빙글빙글 소용돌이 눈
+      paint(B, (u, v) => {
+        const dx = u - cx, dy = v - cy, d = Math.hypot(dx, dy); if (d > 1.95) return;
+        const a = Math.atan2(dy, dx) * side, r = 0.35 + ((a + Math.PI) / (2 * Math.PI)) * 0.75;
+        for (const k of [0, 0.75]) if (Math.abs(d - (r + k)) < 0.22) return K;
+      }, box);
+      return;
+    }
+    if (look === 'smug') { // 반쯤 내리깐 눈, 눈동자는 옆으로 + 한쪽 올린 눈썹
+      paint(B, (u, v) => {
+        const lid = cy - 0.35;
+        if (Math.abs(v - lid) < 0.26 && Math.abs(u - cx) < 2.0) return K;
+        if (v > lid && inEll(u, v, cx + 0.55, cy + 0.35, 1.35, 1.15)) return Math.hypot(u - cx, v - (cy + 0.1)) < 0.3 ? '#ffffff' : '#2b1f1d';
+      }, box);
+      paint(B, (u, v) => { if (segD(u, v, cx - side * 1.4, cy - 2.3, cx + side * 1.4, cy - 2.9) < 0.22) return K; }, box);
       return;
     }
     if (look === 'sleepy') {
@@ -1046,6 +1072,21 @@
     }, '#7a2a3e', 0.25);
   });
   A.heart = (x, px, py) => A.put(x, heartImg(), px, py);
+  // 작은 금별 (6×6): 특제 손님 머리 위 ★
+  const STAR_P = (() => { const P = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 1.2 : 2.75; P.push([3 + Math.cos(a) * r, 3.25 + Math.sin(a) * r]); } return P; })();
+  const inStar = (u, v) => { let c = false; for (let i = 0, j = STAR_P.length - 1; i < STAR_P.length; j = i++) { const [xi, yi] = STAR_P[i], [xj, yj] = STAR_P[j]; if ((yi > v) !== (yj > v) && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  A.goldStar = () => hd('goldstar', 6, 6, (B) => {
+    layer(B, inStar, (u, v, x, y) => (Math.hypot(u - 2.4, v - 2.4) < 0.5 ? '#ffffff' : v < 2.6 + dith(x, y) * 0.4 ? '#fff3b0' : v < 4.1 ? '#ffd25a' : '#e8a630'), '#5a3a10', 0.3);
+  });
+  // 금빛 특제 접시 (19×8): 굽 달린 둥근 금접시. 위에 특제 붕어빵을 쌓아요
+  A.goldPlate = () => hd('goldplate', 19, 8, (B) => {
+    layer(B, (u, v) => u > 7.6 && u < 11.4 && v > 4.2 && v < 7.6, (u, v) => (v > 6.8 ? '#a07a1e' : u < 9 ? '#f2c94c' : '#c99a2e'), '#4a3606', 0.3);
+    layer(B, (u, v) => inEll(u, v, 9.5, 3.6, 8.9, 2.0), (u, v, x, y) => {
+      if (inEll(u, v, 9.5, 3.3, 6.6, 1.15)) return v < 3.0 ? '#e8b840' : '#d9a830'; // 안쪽 오목
+      if (Math.hypot(u - 3.6, v - 3.0) < 0.5 || Math.hypot(u - 15.2, v - 2.6) < 0.35) return '#ffffff';
+      return v < 2.9 + dith(x, y) * 0.5 ? '#fff0a0' : v < 4.4 ? '#f2c94c' : '#c99a2e';
+    }, '#4a3606', 0.3);
+  });
 
   // ── 꾸미기 물건 (난로·라디오·접시·방석·발판·트리·자전거) ─────────
   const METAL = { hi: '#6a6276', b: '#4a4452', s: '#3b3540', d: '#2a2530' };
