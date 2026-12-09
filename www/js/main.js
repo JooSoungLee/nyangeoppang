@@ -42,6 +42,11 @@
       delete s.piggy;
       s.v = 3;
     }
+    if (v < 4) {
+      // 가게 목표 9번(모찌 고용) 앞에 목표 4개가 끼어들었어요: 그 뒤에 있던 사람은 같은 목표에 머물게
+      if (s.mission.i >= 8) s.mission.i += 4;
+      s.v = 4;
+    }
     // 도감 빨간 점이 만남만 보던 때(dexSeen) → 만남·단골·기념품(dexMark). 이미 본 손님의 단골·기념품은 본 것으로
     if (!s.tut.dexMark) { s.tut.dexMark = {}; for (const k of s.tut.dexSeen || []) s.tut.dexMark[k] = G.dexMask(s, k); }
     return s;

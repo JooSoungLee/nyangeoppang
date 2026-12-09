@@ -683,11 +683,15 @@
     }
   };
   // 업그레이드 연출: 산 것과 관계있는 곳이 반짝 + 분당 수입 증가
-  S.upFx = function (s, id, gain) {
-    S.big(gain > 0 ? `분당 +${NG.fmt(gain)}!` : '좋아졌어요!', '#9be38a', { stroke: '#1f2a1a' });
+  // newLook: 생김새가 바뀐 단계면 새 이름 ("숯불 화로") → 크게 알려 주고 반짝이를 더 많이
+  S.upFx = function (s, id, gain, newLook) {
+    if (newLook) S.big(`${newLook}${NG.josa(newLook, '으로', '로')} 바뀌었어요!${gain > 0 ? ' 분당 +' + NG.fmt(gain) : ''}`, '#ffd25a', { stroke: '#3b2418', size: 13, life: 2.4 });
+    else S.big(gain > 0 ? `분당 +${NG.fmt(gain)}!` : '좋아졌어요!', '#9be38a', { stroke: '#1f2a1a' });
     const C = A.CART;
-    const spots = { heat: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(s, i)) : []), mold: () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(s, i)) : []), tray: () => [{ x: 72, y: C.bodyY + 4 }, { x: 88, y: C.bodyY + 4 }], sign: () => [{ x: 64, y: 50 }, { x: 88, y: 50 }], dough: () => [{ x: 30, y: C.bodyY + 6 }, { x: 44, y: C.bodyY + 6 }] };
-    for (const p of (spots[id] || spots.dough)()) for (let i = 0; i < 3; i++) S.parts.push({ kind: 'spark', x: p.x + 2 + Math.random() * 6, y: p.y + Math.random() * 4, vx: NG.rand(-6, 6), vy: NG.rand(-16, -8), t: 0, life: 0.7 });
+    const molds = () => (NG.game ? NG.game.rt.molds.map((m, i) => moldPos(s, i)) : []);
+    const spots = { heat: molds, mold: molds, paw: molds, tray: () => [{ x: 72, y: C.bodyY + 4 }, { x: 88, y: C.bodyY + 4 }], sign: () => [{ x: 64, y: 50 }, { x: 88, y: 50 }], dough: () => [{ x: 30, y: C.bodyY + 6 }, { x: 44, y: C.bodyY + 6 }] };
+    const n = newLook ? 9 : 3;
+    for (const p of (spots[id] || spots.dough)()) for (let i = 0; i < n; i++) S.parts.push({ kind: 'spark', x: p.x + 2 + Math.random() * 6, y: p.y + Math.random() * 4, vx: NG.rand(-6, 6) * (newLook ? 2 : 1), vy: NG.rand(-16, -8) * (newLook ? 1.4 : 1), t: 0, life: newLook ? 1.1 : 0.7 });
   };
   S.pet = function (s, id, msg) {
     S.fx.happy[id] = 1.0; S.fx.hop[id] = 0.35;

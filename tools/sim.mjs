@@ -76,7 +76,8 @@ function firstMinutes() {
   tapping = true;
   let wantEarned = 0, wants = 0;
   let tapT = 0, buyT = 0, cheerWait = 0, tapEarned = 0, lastBuy = clock, longest = 0, waitFrom = clock;
-  const marks = new Set([1, 2, 3, 5, 10, 15]);
+  const marks = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15]);
+  const lvs = () => `불${s.lv.heat} 간판${s.lv.sign} 반죽${s.lv.dough} 진열${s.lv.tray} 앞발${s.lv.paw}`;
   for (let step = 0; clock - t0 < 15 * 60000; step++) {
     const dt = 0.1; clock += dt * 1000;
     G.step(s, rt, dt);
@@ -100,7 +101,7 @@ function firstMinutes() {
       if (got.length) { const gap = (clock - lastBuy) / 1000; if (gap > longest) { longest = gap; waitFrom = lastBuy; } lastBuy = clock; }
     }
     const min = (clock - t0) / 60000;
-    for (const m of marks) if (min >= m) { marks.delete(m); out.push(`${String(m).padStart(2)}분: 누르기로 번 돈 ${fmt(tapEarned)}${s.lv.paw !== undefined ? ' (앞발 ' + s.lv.paw + ')' : ''} / 돈 ${fmt(s.money)} / 분당 ${fmt(G.incomePerMin(s))} / 고양이 ${(s.hired || ['kongi', 'cheese', 'mochi']).length} / 틀 ${rt.molds.length} / 손님 ${s.stats.served}명 · 그냥 간 손님 ${s.stats.lost}명`); }
+    for (const m of marks) if (min >= m) { marks.delete(m); out.push(`${String(m).padStart(2)}분: 누르기로 번 돈 ${fmt(tapEarned)}${s.lv.paw !== undefined ? ' (앞발 ' + s.lv.paw + ')' : ''} / 돈 ${fmt(s.money)} / 분당 ${fmt(G.incomePerMin(s))} / 고양이 ${(s.hired || ['kongi', 'cheese', 'mochi']).length} / 틀 ${rt.molds.length} / 손님 ${s.stats.served}명 · 그냥 간 손님 ${s.stats.lost}명 · ${lvs()}`); }
   }
   if (D.WANT) out.push(`고양이 요구 들어준 횟수 ${wants}번 · 그걸로 번 돈 ${fmt(wantEarned)}`);
   out.push(`아무것도 못 사고 기다린 가장 긴 시간: ${Math.round(longest)}초 (${Math.floor((waitFrom - t0) / 60000)}분째부터)`);

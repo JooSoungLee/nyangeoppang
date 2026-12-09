@@ -9,7 +9,7 @@
     const now = NG.now();
     const dex = {}; for (const c of D.CUSTOMERS) dex[c.id] = 0;
     return {
-      v: 3, created: now, lastSeen: now,
+      v: 4, created: now, lastSeen: now,
       money: 0, totalEarned: 0, tray: 2,
       shop: 0, // 가게 단계 (D.SHOP_STAGES): 0 = 낡은 리어카
       bike: 0, // 산 자전거 부품 수 (D.BIKE_PARTS)

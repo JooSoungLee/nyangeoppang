@@ -138,6 +138,10 @@ await sleep(600);
 await tap('(()=>{const s=NG.dev.game.s; s.decor=[]; s.wear=null; s.lv.mold=4; const g=NG.G.nextGoal(s); s.money=Math.round(g.cost*0.6); return g.name})()');
 await sleep(1500);
 await shot('19-next-bar');
+// 업그레이드가 새 생김새로 바뀌는 순간 (숯불 화로 → 무쇠 화로): "○○로 바뀌었어요!" + 반짝이
+await tap('(()=>{const s=NG.dev.game.s; s.lv.heat=8; NG.dev.money(1e6); return NG.UI.act("up","heat")})()');
+await sleep(350);
+await shot('19b-look-change');
 // 다 모이면 반짝 → 누르면 바로 사요 (자전거 바퀴)
 await tap('NG.dev.money(NG.G.nextGoal(NG.dev.game.s).cost)');
 await sleep(800);

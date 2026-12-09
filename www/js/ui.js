@@ -83,11 +83,12 @@
   UI.act = function (act, id, repeat, btn) {
     const s = st(), rt = rtm();
     if (act === 'up') {
-      const before = G.incomePerMin(s);
+      const before = G.incomePerMin(s), tier0 = D.upLook(id, s.lv[id]).tier;
       if (!G.buyUp(s, rt, id)) { if (!repeat) AU.fx('sad'); return false; }
       const gain = Math.round(G.incomePerMin(s) - before);
-      S.upFx(s, id, gain); rateFlash(gain);
-      AU.fx('buy'); UI.dirty = true; game.save(); return true;
+      const look = D.upLook(id, s.lv[id]);
+      S.upFx(s, id, gain, look.tier > tier0 ? look.name : null); rateFlash(gain);
+      AU.fx(look.tier > tier0 ? 'unlock' : 'buy'); UI.dirty = true; game.save(); return true;
     }
     if (act === 'cos') {
       if (!G.buyCos(s, id)) return AU.fx('sad');
@@ -186,6 +187,9 @@
     const g = s.story.prologue && !NG.STORY.playing ? G.nextGoal(s) : null;
     el.hidden = !g;
     if (!g) return;
+    // 장면 큰 글씨("분당 +○", "○○로 바뀌었어요!")가 같은 높이에 뜨는 동안엔 비켜 줘요
+    const L = S.line;
+    el.classList.toggle('dim', !!(L && L.kind === 'big' && L.t < L.life));
     const pct = NG.clamp(s.money / g.cost, 0, 1);
     const sig = g.name + (g.can ? 'y' : '') + NG.fmt(Math.min(s.money, g.cost)) + g.wait;
     if (sig !== nextSig) {
@@ -883,12 +887,45 @@
   };
 
   // ── 돌아왔을 때 ─────────────────────────────
+  // 콩이 일기 한 줄: 본 하루 방문 수에 맞는 묶음에서 날마다 하나씩 (같은 날엔 같은 줄)
+  UI.diaryLine = function (s) {
+    const L = s.story.chapterDone ? D.DIARY_END : D.DIARY[Math.min(s.story.visit, D.DIARY.length - 1)];
+    const day = Math.floor((NG.now() + 9 * 3600000) / 86400000);
+    return L[day % L.length];
+  };
+  // 아직 안 된 하루 방문 조건을 짧게: ['콩이 용기 1단계', '자전거 바퀴']
+  UI.visitNeeds = function (s, r) {
+    const out = [];
+    if (!r) return out;
+    if (r.hired && !G.hired(s, r.hired)) out.push(`${D.CATS[r.hired].name} 고용`);
+    if (r.cats && s.hired.length < r.cats) out.push(`고양이 ${r.cats}마리`);
+    if (r.menu && !s.menus.includes(r.menu)) out.push(`${D.MENUS.find((m) => m.id === r.menu).name} 메뉴`);
+    if (r.stage && s.courage.stage < r.stage) out.push(`콩이 용기 ${r.stage}단계`);
+    if (r.parts && s.bike < r.parts) out.push(`자전거 ${D.BIKE_PARTS[r.parts - 1].name}`);
+    if (r.shop && s.shop < r.shop) out.push(D.SHOP_STAGES[r.shop].name);
+    if (r.decor && !G.has(s, r.decor)) out.push(D.DECOR.find((d) => d.id === r.decor).name);
+    return out;
+  };
+  // 다음 하루 예고 한 줄
+  UI.visitTeaser = function (s) {
+    const nv = G.nextVisit(s);
+    if (!nv) return G.nextPart(s) ? `자전거 부품을 다 모으면 하루에게 선물할 수 있어요 (${s.bike}/${D.BIKE_PARTS.length})` : '';
+    const left = (nv.readyAt - NG.now()) / 1000;
+    if (nv.daily) return left > 0 ? `하루가 ${NG.fmtTime(left)} 뒤에 또 놀러 와요` : '하루가 곧 놀러 와요!';
+    const t = `다음 이야기 「${esc(nv.visit.title)}」`;
+    const need = UI.visitNeeds(s, nv.visit.req);
+    if (need.length) return `${t} · ${need.map(esc).join(' + ')}${NG.josa(need[need.length - 1], '이', '가')} 있으면 하루가 와요`;
+    return left > 0 ? `${t} · ${NG.fmtTime(left)} 뒤에 하루가 와요` : `${t} · 하루가 곧 와요!`;
+  };
   UI.returnCard = function (r, onDone) {
     const s = st();
     const who = Object.entries(r.who).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const newOnes = who.filter(([id]) => s.dex[id] === r.who[id]);
     const capped = r.awaySec > r.cappedSec + 60;
-    const el = UI.modal(`<h2>가게를 비운 동안</h2><p class="muted">${NG.fmtTime(r.awaySec)} 동안 고양이들이 가게를 지켰어요</p>
+    const teaser = s.story.prologue ? UI.visitTeaser(s) : '';
+    const el = UI.modal(`${s.story.prologue ? `<div class="diary"><img src="${A.catIcon('kongi')}" alt=""><div><small>콩이의 일기</small><p>${esc(UI.diaryLine(s))}</p></div></div>` : ''}
+      ${teaser ? `<p class="teaser">${ic('heart', 'sm')} ${teaser}</p>` : ''}
+      <h2>가게를 비운 동안</h2><p class="muted">${NG.fmtTime(r.awaySec)} 동안 고양이들이 가게를 지켰어요</p>
       <div class="ret"><div class="big">${ic('coin')} +${NG.fmt(r.money)}</div><small>손님 ${NG.fmtNum(r.served)}명</small></div>
       ${who.length ? `<div class="who">${who.map(([id, n]) => `<div class="w"><img src="${A.custIcon(id, true)}" alt=""><small>${esc(D.CUSTOMERS.find((c) => c.id === id).name)} ${n}</small>${newOnes.some(([q]) => q === id) ? '<i class="new">새</i>' : ''}</div>`).join('')}</div>` : ''}
       ${r.gifts.length ? `<p>${ic('gift', 'sm')} 기념품을 두고 간 손님이 있어요!</p>` : ''}

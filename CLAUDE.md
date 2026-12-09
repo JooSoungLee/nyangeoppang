@@ -41,14 +41,14 @@
 - Capacitor 플러그인은 `www/js/vendor/capacitor.js`(@capacitor/core 복사본)의 `capacitorExports.registerPlugin`으로 (`npm run vendor`)
 
 ## 숫자를 바꿀 때
-- `data.js`를 고치면 **`npm run sim`으로 1장이 며칠에 끝나는지 확인**. 지금 5일째 12시 (3일보다 빠르거나 8일보다 느리면 다시 맞추기)
+- `data.js`를 고치면 **`npm run sim`으로 1장이 며칠에 끝나는지 확인**. 지금 5일째 08시 (3일보다 빠르거나 8일보다 느리면 다시 맞추기)
 - 하루 방문 시간·조건(`D.VISITS`), 용기(`D.COURAGE`), 고양이 값(`D.CATS`), 가게 단계(`D.SHOP_STAGES`), 자전거 부품(`D.BIKE_PARTS`), "다음" 순서(`D.ROADMAP`), 누르기(`D.TAP`, 앞발 힘 `D.UPGRADES.paw`), 하루 빨리 부르기(`D.CALL_HARU`)
 - 게임 돈 단위는 **냥** (`NG.fmt`). 실제 결제 가격만 원
 
 ## 출시 전에 사용자가 할 것 (자세히: `docs/release.md`)
-- Play Console 개발자 계정(25달러), AdMob 앱·보상형 광고 단위 → `data.js` `D.ADMOB` + `strings.xml`
-- 인앱 상품 8개를 같은 ID로 만들기, `www/privacy.html` 문의 이메일
-- 개인 계정은 **12명 × 14일 비공개 테스트** 뒤에 프로덕션 신청
+- **조직 계정으로** (2026-12-09): 사업자 등록 → D-U-N-S(나이스디앤비) → Play Console 조직 계정(25달러). 조직은 12명 × 14일 테스트 조건 없음. 순서·주의는 `docs/release.md` 0번
+- AdMob 앱·보상형 광고 단위 → `data.js` `D.ADMOB` + `strings.xml`
+- 인앱 상품 8개를 같은 ID로 만들기, `www/privacy.html` 문의 이메일 (사용자가 정한 이메일로만, 묻고 넣기)
 - 서명 열쇠는 `%USERPROFILE%\android-dev\nyangeoppang-release.jks` + `nyangeoppang-signing.properties` (**저장소에 올리지 않기, 따로 백업**)
 
 ## 일부러 안 한 것
@@ -93,6 +93,11 @@
 - `tools/shot.mjs`에서 3시간 비우기(`18-return`) 뒤엔 고비 장면이 이어질 수 있어 이야기·입어 보기를 다 닫고 찍음
 
 ## 최근 작업 기록
+### 2026-12-09 AI 테스트 3·4번: 복귀 창 콩이 일기, 9분 벽 (main에서 작업, 커밋 안 함)
+- 3번: 가게를 비웠다 돌아오면 창 맨 위에 **콩이 일기 한 줄**(`D.DIARY`[본 하루 방문 수], 날마다 바뀜, 1장 끝은 `D.DIARY_END`) + **다음 이야기 예고**(`UI.visitTeaser`: 「제목」 + 남은 조건 또는 남은 시간). `UI.visitNeeds`는 조건을 짧게
+- 4번: 모찌 50만 → 20만, 바퀴 40만 → 30만, 포장마차 120만 → 90만. 치즈와 모찌 사이 목표 4개(간판 8, 무쇠 화로 9, 진열장 6, 손님 100명) → **저장 v4** (`migrate`: 목표 번호 8 이상이면 +4). 생김새 첫 변화를 앞당김(화로 3·9·16·22, 진열장 3·7, 간판 4·11·19, 반죽 3·9·17, 앞발 3·10·20). 생김새가 바뀌는 단계를 사면 "○○로 바뀌었어요!" + 반짝이 많이 + `unlock` 소리. 큰 글씨가 뜨는 동안 위쪽 "다음:" 띠는 흐려져요(`#nextBar.dim`, 예전엔 큰 글씨를 가렸음)
+- sim: 치즈 0:48, 모찌 4:09(전 9:48), 바퀴 6:51(전 10:42), 처음 15분 가장 긴 기다림 75초(전 138초), 포장마차는 아직 15분 뒤. 1장 끝 5일째 08시 그대로. story-test 통과. 사진 `18-return`·`19b-look-change`. **안드로이드 빌드 안 함**
+- 남은 것: 5번 AI 테스터 다시 돌리기
 ### 2026-12-08 AI 사용자 테스트 3명 + 1·2번 고침 (main에 합치고 push)
 - 테스트: 사용자가 직접 해 보고 "재미없다, 뭘 하는지 모르겠다, 하트를 눌러도 달라지는 게 없다". 냥어빵을 모르는 Claude 세션 3명(Opus high, 플레이어 정보만 다르게)에게 15분 플레이 → 진단 → 경쟁작 비교. 프롬프트 `docs/user-test-prompts.md`, 결과 요약 `docs/user-test-results.md`, 원문 `docs/user-tests/p1~p3/`. 테스트 폴더는 `C:\nyang-test`, `C:\nyang-test2`, `C:\nyang-test3` (`.mcp.json`에 Playwright `--isolated`, `c:\project` 밖이어야 이 CLAUDE.md를 안 읽음)
 - 세 명 공통 결론: 핵심 동기는 "콩이가 겁을 이겨 내는 걸 보는 것"(숫자는 약해도 됨), 하트·신바람 빼기, 얼어붙은 콩이 응원을 눈에 띄게, 9~10분에 모찌 50만에서 셋 다 멈춤, 산 것이 화면에 남아야 함, 내일 다시 열 이유 약함(복귀 창에 콩이 이야기 한 줄 제안), 광고 단추 아무도 안 누름. 테스터 처방 중 "3초 안에 안 누르면 손님이 떠남"·"늦으면 탄다" 같은 건 철칙 위반이라 뺌

@@ -232,6 +232,13 @@ iframe.doc { flex: 1; width: 100%; border: 0; background: #fff; border-radius: 4
 .ret { text-align: center; padding: 10px; margin: 8px 0; background: var(--card); border-radius: 6px; }
 .ret .big { font-size: 22px; color: var(--yellow); display: flex; align-items: center; justify-content: center; gap: 6px; }
 .ret small { color: var(--muted); }
+/* 돌아왔을 때 맨 위: 콩이 일기 한 줄 + 다음 하루 예고 */
+.diary { display: flex; gap: 10px; align-items: center; padding: 10px; margin: 0 0 8px; background: #f3e6cf; color: #3b2418; border-radius: 6px; border: 2px solid #c99a3e; }
+.diary img { width: 52px; height: auto; flex: none; }
+.diary small { color: #9e6a3a; font-size: 11px; }
+.diary p { margin: 2px 0 0; line-height: 1.45; }
+.teaser { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; color: var(--pink); font-size: 13px; line-height: 1.4; }
+.teaser .ic { margin-top: 1px; }
 .who { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .who .w { position: relative; display: flex; flex-direction: column; align-items: center; width: 64px; }
 .who img { width: 30px; height: 36px; }
@@ -311,6 +318,8 @@ iframe.doc { flex: 1; width: 100%; border: 0; background: #fff; border-radius: 4
 #nextBar .nb-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 #nextBar .nb-m { color: #cfc6dc; font-variant-numeric: tabular-nums; }
 #nextBar .nb-f { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--yellow, #f2c94c); transition: width 0.25s; }
+#nextBar { transition: opacity 0.2s; }
+#nextBar.dim { opacity: 0; pointer-events: none; }
 #nextBar.can { border-color: var(--yellow, #f2c94c); animation: nbGlow 1.2s infinite ease-in-out; }
 #nextBar.can .nb-m { color: var(--yellow, #f2c94c); font-weight: 700; }
 @keyframes nbGlow { 50% { box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.35); } }
