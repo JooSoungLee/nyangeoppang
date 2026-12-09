@@ -580,10 +580,11 @@
     { text: '콩이를 다시 주문대에 세우기', counter: 1, r: { min: 0.3 } },
     { text: '간판을 3단계로 올리기', lv: 'sign', n: 3, go: 'shop:sign', r: { min: 0.3 } },
     { text: '얼어붙은 콩이를 5번 응원하기', stat: 'cheers', n: 5, tip: 'kongi', r: { min: 0.3 } },
-    // 치즈와 모찌 사이 (2026-12-09): 모찌를 기다리는 동안에도 할 일이 있게. 생김새가 바뀌는 단계에 맞췄어요
-    { text: '간판을 8단계로 올리기', lv: 'sign', n: 8, go: 'shop:sign', r: { min: 0.3 } },
+    // 치즈와 모찌 사이 (2026-12-09): 모찌를 기다리는 동안에도 할 일이 있게. 단계 올리기만 잇달지 않게 선물·그림·이야기를 섞었어요
+    // (AI 2차 테스트: 간판 8단계는 분당 +0이라 뺐고, 제일 큰 돈인 출석 첫날 선물이 숨어 있어서 목표로 안내)
+    { text: '달력에서 오늘 선물 받기', attend: 1, go: 'today', r: { min: 0.3 } },
     { text: '무쇠 화로로 바꾸기 (화로 9단계)', lv: 'heat', n: 9, go: 'shop:heat', r: { min: 0.3 } },
-    { text: '진열장을 6단계로 올리기', lv: 'tray', n: 6, go: 'shop:tray', r: { min: 0.4 } },
+    { text: '뒷이야기 「치즈의 수첩」 보기', side: 'cheese', go: 'book', r: { min: 0.4 } },
     { text: '손님 100명 받기', stat: 'served', n: 100, r: { min: 0.4 } },
     { text: '모찌 고용하기', hire: 'mochi', go: 'shop:hire', r: { min: 0.5 } },
     { text: '콩이 용기 1단계 만들기', courage: 1, tip: 'kongi', r: { coupon: 1 } }, // 예전: 하트 가득 채우기 (자리 그대로라 저장 번호가 안 어긋나요)

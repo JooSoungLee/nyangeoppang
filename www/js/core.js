@@ -597,7 +597,15 @@
     const cat = rt.want.cat, w = D.WANTS[cat], now = NG.now();
     rt.want = null; rt.wantT = NG.rand(D.WANT.every[0], D.WANT.every[1]);
     let money = G.wantReward(s);
-    if (w.fx === 'courage') { if (s.courage.stage === 1) G.addCheer(s, rt, 1); else if (s.courage.stage < 3) G.addMeet(s, rt, w.courage); }
+    // 콩이 "무서워…"를 쓰다듬는 것도 응원으로 세요 (2026-12-09 AI 테스트: 셋 다 이걸 응원인 줄 알고 눌렀는데 목표가 안 올랐어요)
+    let prog = null;
+    if (w.fx === 'courage') {
+      const st0 = s.courage.stage;
+      s.stats.cheers++;
+      if (st0 < 2) G.addCheer(s, rt, 1); else if (st0 < 3) G.addMeet(s, rt, w.courage);
+      const pg = G.courageProg(s);
+      if (s.courage.stage === st0 && pg && pg.unit === '응원') prog = pg;
+    }
     if (w.fx === 'full' && G.hired(s, 'cheese')) rt.cats.cheese.eatT = Math.max(rt.cats.cheese.eatT, 0) + 60;
     if (w.fx === 'bake') { s.boost.bake = Math.max(s.boost.bake, now) + D.WANT.boostSec * 1000; if (cat === 'mochi') { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; } }
     if (w.fx === 'cust') { s.boost.cust = Math.max(s.boost.cust, now) + D.WANT.boostSec * 1000; rt.spawnT = Math.min(rt.spawnT, 0.3); }
@@ -605,7 +613,7 @@
     if (w.fx === 'money2') money *= 2;
     s.money += money; s.totalEarned += money; s.stats.earned += money; s.stats.wants++;
     ev(rt, 'wantDone', { cat, money });
-    return { text: `${w.done} +${NG.fmt(money)}`, good: 1, heart: true, want: true, money };
+    return { text: `${w.done} +${NG.fmt(money)}${prog ? ` · 용기 ${prog.have}/${prog.need}` : ''}`, good: 1, heart: true, want: true, money };
   };
   // 손님 도감: 만남 1 · 단골 2 · 기념품 4. 이야기책에서 본 것보다 늘었으면 빨간 점
   G.dexMask = (s, id) => ((s.dex[id] || 0) > 0 ? 1 : 0) | ((s.dex[id] || 0) >= D.REGULAR_AT ? 2 : 0) | (s.gifts.includes(id) ? 4 : 0);
@@ -658,6 +666,8 @@
     else if (m.bike) prog = s.bike >= m.bike ? 1 : 0;
     else if (m.outfit) { prog = s.cos.owned.filter((id) => D.COSMETICS[id] && D.COSMETICS[id].cat).length; need = m.outfit; }
     else if (m.rate) { prog = Math.floor(G.incomePerMin(s)); need = m.rate; }
+    else if (m.attend) prog = s.attend.count >= 1 && !s.attend.pending ? 1 : 0;
+    else if (m.side) prog = G.sideOpen(s, m.side) ? 1 : 0;
     prog = Math.min(prog, need);
     return { m, prog, need, done: prog >= need, reward: G.missionReward(s, m), no: s.mission.i + 1 };
   };
@@ -688,7 +698,7 @@
     shop: (s) => s.hired.length >= 3,
     grow: (s) => s.hired.length >= 3 || s.shop > 0 || s.bike > 0, // 가게 넓히기·자전거 부품 (모찌가 오면)
     decor: (s) => s.shop > 0 || s.decor.length > 0, // 꾸미기 탭: 첫 가게 단계 업 때
-    today: (s) => s.story.visit >= 1,
+    today: (s) => s.story.visit >= 1 || !!curMission(s).attend, // 출석 선물 목표 때도
   };
   G.checkOpen = function (s) {
     const got = [];

@@ -55,6 +55,12 @@ function buyFollow(s, rt) {
   const g = G.nextGoal(s);
   return got.concat(buyGreedy(s, rt, g ? g.cost * 0.3 : Infinity));
 }
+// 목표가 출석 선물·뒷이야기면 그걸 해요 (목표 카드의 '하러 가기'를 누르는 사람)
+function doMission(s) {
+  const mi = G.mission(s); if (!mi || mi.done) return;
+  if (mi.m.attend && s.attend.pending) G.claimAttend(s);
+  if (mi.m.side) { const x = D.SIDE.find((q) => q.id === mi.m.side); if (x && s.money >= x.cost) G.buySide(s, x.id); }
+}
 // 콩이 자리: 주문대가 더 벌면 주문대로 (이야기도 콩이가 주문대에 있어야 나아가요)
 function placeKongi(s, rt) {
   if (s.pos.counter === 'kongi') return false;
@@ -69,6 +75,7 @@ function placeKongi(s, rt) {
 function firstMinutes() {
   const s = G.newState();
   s.story.prologue = true; s.story.lastVisitAt = clock; s.money += 300;
+  G.refreshDaily(s);
   const rt = G.newRuntime(s);
   const out = [];
   const t0 = clock;
@@ -95,6 +102,7 @@ function firstMinutes() {
     buyT += dt;
     if (buyT >= 3) {
       buyT = 0;
+      doMission(s);
       const got = buyFollow(s, rt);
       if (placeKongi(s, rt)) got.push('콩이 주문대로');
       for (const g of got) if (/고용|주문대|가게 단계|자전거/.test(g)) out.push(`${mm()}  ★ ${g}  (분당 ${fmt(G.incomePerMin(s))})`);
@@ -152,6 +160,7 @@ for (let day = 0, after = 0; day < DAYS && after < 3; day++) {
       buyT += dt;
       if (buyT > 20) {
         buyT = 0;
+        doMission(s);
         if (hasHire) while (G.mission(s) && G.mission(s).done) G.claimMission(s);
         const got = buyFollow(s, rt);
         if (hasHire && placeKongi(s, rt)) got.push('콩이 주문대로');

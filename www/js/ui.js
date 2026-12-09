@@ -106,7 +106,10 @@
     }
     if (act === 'go') {
       const [tab, item] = id.split(':');
-      AU.fx('ui'); UI.setTab(tab); UI.flash(item || null); return true;
+      AU.fx('ui');
+      if (tab === 'today') { UI.open('today'); return true; } // 출석 선물 목표
+      if (tab === 'book') { openBook('side'); return true; } // 뒷이야기 목표
+      UI.setTab(tab); UI.flash(item || null); return true;
     }
     if (act === 'menu') {
       if (!G.buyMenu(s, id)) return AU.fx('sad');
