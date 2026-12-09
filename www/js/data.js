@@ -50,9 +50,9 @@
   D.SOLO_BAKE = 0.35; // 혼자 일할 때는 주문까지 받느라 굽는 손이 느려요
   D.MOLDS_PER_SEAT = { counter: 2, side: 4 }; // 자리 하나에 놓을 수 있는 틀 (혼자일 땐 주문대 앞에 2개까지)
   // 주문대에서 주문 하나 받는 데 걸리는 시간(초)
-  D.ORDER_TIME = { cheese: 1.3, mochi: 1.5, kongi: [2.5, 1.8, 1.1, 0.8] }; // 콩이는 용기 단계별 (얼어붙는 시간 포함)
+  D.ORDER_TIME = { cheese: 1.3, mochi: 1.5, kongi: [2.5, 2.2, 1.8, 1.6, 1.4, 1.3, 1.1, 1.0, 0.9, 0.8] }; // 콩이는 용기 10단계별
   // 콩이가 주문대에서 받은 손님은 붕어빵 값을 더 내요 (서툰 인사가 귀엽대요). 느린 만큼 메우고, 용기가 클수록 더
-  D.KONGI_TIP = [1.2, 1.3, 1.4, 1.5];
+  D.KONGI_TIP = [1.2, 1.22, 1.3, 1.32, 1.35, 1.37, 1.4, 1.43, 1.46, 1.5]; // 용기 10단계별
   // 콩이 응원: 용기 0·1단계 콩이는 손님 앞에서 얼어붙어요. 톡 누르면 바로 주문을 받고, 그 손님은 값을 1.5배 내요
   // (안 눌러도 천천히 받아요. 얼어 있는 동안 줄 선 손님은 기다려 줘요: 실패 없음)
   D.CHEER = { payMul: 1.5, courage: 1 };
@@ -67,19 +67,24 @@
   // 0단계 → 1단계: 얼어붙은 콩이를 응원 cheers1번 (안 눌러도 손님 stage1명을 만나면 올라요)
   // 1단계 → 2단계: 응원 cheers2번이면 결심 → 고비 장면. 2단계 → 3단계: 손님 stage3명
   // 용기 단계 이름 (숫자 대신, 콩이가 어떤지로): 얼음 → 떨림 → 씩씩 → 웃음
-  D.COURAGE_NAMES = ['얼음 콩이', '떨리는 콩이', '씩씩한 콩이', '웃는 콩이'];
-  // 용기 (2026-12-09 다시): 손님마다 얼었다 녹는 건 없앴어요. 가끔 콩이가 "해 볼래…!" → 누르면 4초 도전, 우다다 응원해서 채우면 하트 한 칸
-  // cheers1·2·3 = 단계마다 필요한 하트. 1→2는 다 차면 결심 → 고비 장면. stage1·stage3(손님 수)은 예전 값 (안 써요)
-  D.COURAGE = { stage1: 25, cheers1: 3, cheers2: 6, cheers3: 9, stage3: 2000 };
-  // perDay: 하루(이야기 날짜)에 해낼 수 있는 도전 수 → 떨리는 콩이 1일째, 씩씩한 3~4일째, 웃는 6~7일째쯤
-  D.CHAL = { first: 14, every: [40, 70], ask: 12, sec: 4, need: [8, 10, 12], rewardMin: 1.5, perDay: 3 };
+  // 용기 10단계 (2026-12-09 사용자: 더 잘게 나누고 더 자주 오르게). lv 0~9
+  // 예전 4단계(stage 0~3)는 그대로 계산해서 써요: 주문대 값(KONGI_TIP)·주문 시간·2번 창구·단골·하루 방문 조건
+  D.COURAGE_NAMES = ['얼음 콩이', '빼꼼 콩이', '떨리는 콩이', '속삭이는 콩이', '인사하는 콩이', '결심한 콩이', '씩씩한 콩이', '수다쟁이 콩이', '용감한 콩이', '웃는 콩이'];
+  // need[lv]: 다음 단계까지 하트 (0 = 결심한 콩이: 고비 장면을 봐야 씩씩한 콩이). 용감한 → 웃는은 하트 + 하루 방문(haruGate)을 봐야
+  // stageAt[lv]: 예전 단계 · bank: 문 앞에서 미리 모아 둘 수 있는 하트
+  // 하트 얻기: 용기 도전 성공 = streak[연속 성공 수] 하트 (1 → 2 → 2 → 3), 그날 첫 daily번은 +1
+  //           작은 하트(bit): 콩이가 주문대에서 손님 맞기 = 0.1, 찾던 특제 = 0.25 (둘 다 bitGap초에 한 번, 조각으로 모으는 하트는 하루 bitDay개까지)
+//           하루 앞에서 고개 내밀기 = 1, "무서워…" 쓰다듬기 = 0.5
+  D.COURAGE = { need: [2, 3, 4, 6, 8, 0, 10, 12, 14], stageAt: [0, 0, 1, 1, 1, 1, 2, 2, 2, 3], haruGate: 'v4', bank: 2, streak: [1, 2, 2, 3], daily: 3, bit: { serve: 0.1, special: 0.25, peek: 1, want: 0.5 }, bitGap: 10, bitDay: 3 };
+  // 용기 도전: 가끔 콩이가 "해 볼래…!" → 누르면 sec초 동안 need번 우다다. 하루 몇 번 제한은 없앴어요, 대신 한 번 하면 every초 쉬어요 (막대의 회색 하트가 차오름)
+  D.CHAL = { first: 14, every: [60, 120], ask: 12, sec: 4, need: 10, rewardMin: 1.5 };
   // 용기 1단계가 되는 짧은 장면 (콩이가 처음으로 "어서 오세요"를 끝까지 말해요)
   D.COURAGE1_SCENE = [
     { who: 'narr', text: '또 손님이 왔어요. 콩이 꼬리가 바르르 떨려요.', act: 'shy' },
     { who: 'kongi', text: '(혼자 연습했잖아. 할 수 있어…)', act: 'shy' },
     { who: 'kongi', text: '어, 어서… 어서 오세요!', act: 'up' },
     { who: 'cheese', text: '콩이야! 방금 끝까지 말했어!' },
-    { who: 'narr', text: '콩이 용기 1단계! 이제 손님 두 명 중 한 명 앞에서만 얼어붙어요.' },
+    { who: 'narr', text: '떨리는 콩이! 아직 떨리지만, 콩이가 받은 손님은 붕어빵 값을 더 내요.' },
   ];
 
   // ── 메뉴 ─────────────────────────────
@@ -98,7 +103,7 @@
     // 첫 생김새 변화는 처음 몇 분 안에 보이게 (2026-12-09: 화로 5→3, 진열장 4→3, 간판 6→4, 반죽 5→3)
     // looks: [레벨, 이름, 등장할 때 한마디]. 다음 모습은 목록에 실루엣으로 보여 줘요 (2026-12-09: 화로·앞발 7단계로)
     heat: { name: '화로', icon: 'flame', max: 25, base: 150, mul: 1.86, about: '더 빨리 구워져요', looks: [[0, '연탄 화로', '콩이가 처음 피운 연탄불'], [3, '숯불 화로', '불똥이 톡톡 튀어요'], [6, '무쇠 화로', '하얗게 달아오른 불'], [10, '푸른 불꽃 화로', '파란 불은 더 뜨겁대요'], [14, '마법 불꽃 화로', '보랏빛 불꽃이 춤춰요'], [18, '용암 화로', '틀 밑에 용암이 부글부글'], [22, '태양 화로', '작은 해가 붕어빵을 구워요']] },
-    paw: { name: '앞발 힘', icon: 'paw', max: 25, base: 800, mul: 2.3, keepName: true, about: '누를 때 한 번에 굽는 붕어빵이 늘고, 단계마다 새 특제 붕어빵이 열려요', looks: [[0, '말랑 앞발', '톡! 분홍 발도장'], [3, '꾹꾹 앞발', '꾹 누르면 동그란 물결이 퍼져요'], [6, '불꽃 앞발', '발도장에서 불꽃이 피어올라요'], [9, '번개 앞발', '번개가 옆 틀까지 튀어서 같이 구워요'], [13, '무지개 앞발', '누르면 무지개가 번져요'], [17, '황금 앞발', '누를 때마다 금가루가 날려요'], [21, '별빛 앞발', '별똥별이 떨어져요']] },
+    paw: { name: '손맛', icon: 'paw', max: 25, base: 800, mul: 2.3, keepName: true, about: '누를 때 한 번에 굽는 붕어빵이 늘고, 단계마다 새 특제 붕어빵이 열려요', looks: [[0, '말랑 손맛', '톡! 분홍 발도장'], [3, '꾹꾹 손맛', '꾹 누르면 동그란 물결이 퍼져요'], [6, '불꽃 손맛', '발도장에서 불꽃이 피어올라요'], [9, '번개 손맛', '번개가 옆 틀까지 튀어서 같이 구워요'], [13, '무지개 손맛', '누르면 무지개가 번져요'], [17, '황금 손맛', '누를 때마다 금가루가 날려요'], [21, '별빛 손맛', '별똥별이 떨어져요']] },
     tray: { name: '진열장', icon: 'tray', max: 10, base: 400, mul: 2.4, about: '구워 둘 수 있는 붕어빵이 늘어요', looks: [[0, '나무 진열장'], [3, '유리 진열장'], [7, '반짝 진열장']] },
     sign: { name: '간판', icon: 'sign', max: 25, base: 300, mul: 1.88, about: '손님이 더 자주 와요', looks: [[0, '나무 간판'], [4, '네온 간판'], [11, '전광판'], [19, '무지개 전광판']] },
     dough: { name: '반죽 그릇', icon: 'whisk', max: 25, base: 600, mul: 1.84, about: '붕어빵 값을 더 받아요', looks: [[0, '나무 주걱'], [3, '반죽 항아리'], [9, '전동 반죽기'], [17, '황금 반죽기']] },
@@ -130,11 +135,13 @@
   D.COMBO = { gap: 1.0 }; // 콤보는 소리 높이만 (팁은 뺐어요: 눈에 안 보여서)
   // 북적 게이지 (2026-12-09 사용자: "우다다 한 만큼 손님이 몰려오게"): 누르면 차고, 손을 떼면 천천히 내려가요
   // 찬 만큼 손님이 더 자주 오고 줄이 끝까지 차요. 꽉 차면 대박: jackSec초 동안 모든 손님이 jackMul배
+  D.SPAWN_FIT = 0.8; D.SPAWN_MAX = 14; // 손님은 굽기·주문 속도로 받을 수 있는 만큼의 1/0.8배까지만 와요 (G.spawnGap)
   D.BUZZ = { smile: 0.3, serve: 0.045, bake: 0.015, idle: 1.2, decay: 0.07, spawn: 3, jackSec: 8, jackMul: 2, after: 0.55, crowd: 8 };
   // 특제를 찾는 손님 (2026-12-09): 특제가 열리면 가끔 "특제 주세요!" 손님. 특제를 건네면 값의 mul배
-  D.SP_WANT = { chance: 0.14, mul: 4 };
-  // 딱 좋게 굽기: 거의 다 익은 틀(반짝이는 틀)을 누르면 한 개 더 + 클로즈업
-  D.PERFECT = { at: 0.8, bonus: 1 };
+  // 금빛 특제 접시 (2026-12-09 두 번째): 특제는 보통 진열장과 따로 접시에 모여요. 특제 손님(★)만 사 가요
+  // 접시가 비면 특제 손님이 안 오고, 찰수록 자주 와요: base + fill × (접시에 있는 수 / 접시 칸)
+  D.SP_WANT = { base: 0.08, fill: 0.3, mul: 4 };
+  D.SP_PLATE = { cap: 3, per: 5, max: 8 }; // 접시 칸 = cap + 특제 단계 / per (최대 max)
   // 용기 단계가 오르면 콩이에게 옷 선물
   D.COURAGE_GIFT = { 1: 'ribbon', 2: 'beanie' };
   D.LANE2_SHOP = 1; // 이 가게 단계부터 창구 둘 (포장마차)
@@ -171,13 +178,13 @@
 
   // ── 꾸미기 (한 번 사면 끝) ─────────────────
   D.DECOR = [
-    { id: 'step', name: '콩이 발판', cost: 8000, about: '콩이가 발판에 올라서면 덜 무서워해요. 용기가 1.5배 빨리 쌓여요.', brings: 'dog' },
-    { id: 'cushion', name: '모찌 방석', cost: 40000, about: '푹신한 방석 덕에 모찌가 두 배 오래 깨어 있어요.', brings: 'courier' },
-    { id: 'plate', name: '치즈 시식 접시', cost: 120000, about: '치즈가 쟁반 대신 시식 접시를 먹어요. 시식 냄새에 손님도 10% 더 와요.', brings: 'chef' },
-    { id: 'stove', name: '작은 난로', cost: 400000, about: '손님이 두 배 오래 기다려 줘요. 가게를 비운 동안 장사가 10% 더 잘돼요.', brings: 'rider' },
-    { id: 'lights', name: '줄전구', cost: 1500000, about: '반짝반짝. 손님이 15% 더 와요.', brings: 'snowman' },
-    { id: 'radio', name: '라디오', cost: 5000000, about: '노래가 흐르는 가게. 붕어빵 값을 10% 더 받아요.', brings: 'painter' },
-    { id: 'awning', name: '새 천막', cost: 15000000, about: '멀리서도 보이는 큰 천막. 손님이 20% 더 와요.', brings: 'mania' },
+    { id: 'step', name: '콩이 발판', cost: 8000, tags: { courage: 0.5 }, about: '콩이가 발판에 올라서면 덜 무서워해요. 용기가 1.5배 빨리 쌓여요.', brings: 'dog' },
+    { id: 'cushion', name: '모찌 방석', cost: 40000, tags: { bake: 0.1 }, about: '푹신한 방석 덕에 모찌가 두 배 오래 깨어 있어요.', brings: 'courier' },
+    { id: 'plate', name: '치즈 시식 접시', cost: 120000, tags: { cust: 0.1 }, about: '치즈가 쟁반 대신 시식 접시를 먹어요. 시식 냄새에 손님도 10% 더 와요.', brings: 'chef' },
+    { id: 'stove', name: '작은 난로', cost: 400000, tags: { patience: 1, offline: 0.1 }, about: '손님이 두 배 오래 기다려 줘요. 가게를 비운 동안 장사가 10% 더 잘돼요.', brings: 'rider' },
+    { id: 'lights', name: '줄전구', cost: 1500000, tags: { cust: 0.15 }, about: '반짝반짝. 손님이 15% 더 와요.', brings: 'snowman' },
+    { id: 'radio', name: '라디오', cost: 5000000, tags: { price: 0.1 }, about: '노래가 흐르는 가게. 붕어빵 값을 10% 더 받아요.', brings: 'painter' },
+    { id: 'awning', name: '새 천막', cost: 15000000, tags: { cust: 0.2 }, about: '멀리서도 보이는 큰 천막. 손님이 20% 더 와요.', brings: 'mania' },
     // ── 세트 아이템 (2026-12-09): fx = 작은 효과 (cust 손님·price 값·bake 굽기·patience 기다림·offline 비운 동안·tray 진열장 칸·tap 누르기·courage 용기) ──
     // 콩이의 인사 연습
     { id: 'greet', name: '인사 팻말', cost: 25000, fx: { cust: 0.04 }, about: '앞은 "어서 오세요", 뒤는 하트. 콩이가 자꾸 뒤집어 봐요.' },
@@ -204,12 +211,15 @@
     { id: 'snowman', name: '붕어 눈사람', cost: 80000000, fx: { cust: 0.1 }, about: '붕어빵 모자를 쓴 눈사람. 골목 아이들이 제일 좋아해요.' },
   ];
   // ── 꾸미기 세트: 차례대로 하나씩 열려요. 다음 것은 이름·값, 그 뒤는 실루엣. 다 모으면 세트 효과 ──
+  // shop: 이 가게 단계부터 열려요 (2026-12-09: 값을 가게 단계에 묶기. 가게를 넓히면 새 세트가 열리는 게 성장 보상)
+  // flag: 세트를 다 모으면 간판 아래 깃발 줄에 이 색 깃발이 하나 걸려요
+  // tags (위 예전 7개): 화면에 보여 주는 효과 표시만 (실제 효과는 core.js에서 따로)
   D.DECOR_SETS = [
-    { id: 'kongi', name: '콩이의 인사 연습', items: ['step', 'greet', 'wordbook', 'mirror', 'opensign'], fx: { price: 0.1 }, done: '콩이가 거울 없이도 웃어요. 붕어빵 값 +10%' },
-    { id: 'kitchen', name: '붕어빵 주방 도구', items: ['tongs', 'kettle', 'rack', 'timer', 'bags'], fx: { bake: 0.12 }, done: '장인의 주방 완성! 굽기 +12%' },
-    { id: 'front', name: '가게 앞 풍경', items: ['paws', 'bench', 'fishlamp', 'photo', 'lantern'], fx: { cust: 0.12 }, done: '골목 명소가 됐어요! 손님 +12%' },
-    { id: 'rest', name: '고양이 쉼터', items: ['cushion', 'plate', 'yarn', 'radio', 'groupphoto'], fx: { tap: 0.3 }, done: '고양이들이 신나서 틀을 더 세게 눌러요. 누를 때 붕어빵 +30%' },
-    { id: 'winter', name: '겨울 골목', items: ['stove', 'pot', 'lights', 'awning', 'snowman'], fx: { offline: 0.1 }, done: '눈 오는 골목에서 제일 따뜻한 가게. 비운 동안 수입 +10%' },
+    { id: 'kongi', name: '콩이의 인사 연습', shop: 0, flag: '#f591ad', items: ['step', 'greet', 'wordbook', 'mirror', 'opensign'], fx: { price: 0.1 }, done: '콩이가 거울 없이도 웃어요. 붕어빵 값 +10%' },
+    { id: 'kitchen', name: '붕어빵 주방 도구', shop: 0, flag: '#f2a03a', items: ['tongs', 'kettle', 'rack', 'timer', 'bags'], fx: { bake: 0.12 }, done: '장인의 주방 완성! 굽기 +12%' },
+    { id: 'front', name: '가게 앞 풍경', shop: 1, flag: '#7cc576', items: ['paws', 'bench', 'fishlamp', 'photo', 'lantern'], fx: { cust: 0.12 }, done: '골목 명소가 됐어요! 손님 +12%' },
+    { id: 'rest', name: '고양이 쉼터', shop: 2, flag: '#7fb0e8', items: ['cushion', 'plate', 'yarn', 'radio', 'groupphoto'], fx: { tap: 0.3 }, done: '고양이들이 신나서 틀을 더 세게 눌러요. 누를 때 붕어빵 +30%' },
+    { id: 'winter', name: '겨울 골목', shop: 2, flag: '#e9eef5', items: ['stove', 'pot', 'lights', 'awning', 'snowman'], fx: { offline: 0.1 }, done: '눈 오는 골목에서 제일 따뜻한 가게. 비운 동안 수입 +10%' },
   ];
   // ── 조합: 둘 이상을 갖추면 숨은 효과가 터져요 (이야기책 "조합"에 ??? + 힌트) ──
   // need: look {업그레이드: 생김새 단계 이상}, hired [고양이], decor [꾸미기], menus [메뉴], cos [옷 입힌 것]
@@ -228,7 +238,7 @@
     { id: 'cust', name: '소문난 가게', about: '손님이 8% 더 와요', icon: 'sign' },
     { id: 'price', name: '고급 반죽', about: '붕어빵 값을 7% 더 받아요', icon: 'whisk' },
     { id: 'bake', name: '불 조절 달인', about: '굽기가 8% 빨라요', icon: 'flame' },
-    { id: 'paw', name: '말랑 앞발', about: '누를 때 붕어빵이 30% 더 구워져요', icon: 'paw' },
+    { id: 'paw', name: '말랑 손맛', about: '누를 때 붕어빵이 30% 더 구워져요', icon: 'paw' },
     { id: 'tip', name: '콩이 팬클럽', about: '콩이 손님이 10% 더 내요', icon: 'heart' },
     { id: 'gold', name: '반짝 행운', about: '황금 붕어빵이 더 자주 나와요 (조합을 찾으면)', icon: 'star' },
     { id: 'coupon', name: '단골 쿠폰', about: '손님 몰려오기 쿠폰 3장 바로', icon: 'ticket' },
@@ -558,7 +568,7 @@
     },
     {
       id: 'v4', title: '분홍 귀', wait: 120, req: { stage: 1, parts: 1 },
-      hint: '콩이 용기 1단계 + 자전거 바퀴. 콩이를 주문대에 세워 손님을 만나게 해 주세요.',
+      hint: '떨리는 콩이 + 자전거 바퀴. 콩이가 "해 볼래…!" 하면 콩이를 우다다 눌러 주세요.',
       lines: [
         { who: 'narr', text: '오늘은 콩이가 숨지 않고 살짝 고개를 내밀었어요.', act: 'peek' },
         { who: 'haru', text: '…어? 너.' },
@@ -808,7 +818,7 @@
     { text: '고양이 말풍선 3번 들어주기', stat: 'wants', n: 3, r: { min: 0.4 } }, // 예전: 뒷이야기 「치즈의 수첩」 (이제 4일째에 오는 이야기라)
     { text: '손님 100명 받기', stat: 'served', n: 100, r: { min: 0.4 } },
     { text: '모찌 고용하기', hire: 'mochi', go: 'shop:hire', r: { min: 0.5 } },
-    { text: '콩이 용기 1단계 만들기', courage: 1, tip: 'kongi', r: { coupon: 1 } }, // 예전: 하트 가득 채우기 (자리 그대로라 저장 번호가 안 어긋나요)
+    { text: '떨리는 콩이 만들기', courage: 2, tip: 'kongi', r: { coupon: 1 } }, // 예전: 하트 가득 채우기 (자리 그대로라 저장 번호가 안 어긋나요)
     { text: '반죽 그릇을 3단계로 올리기', lv: 'dough', n: 3, go: 'shop:dough', r: { min: 0.4 } },
     { text: '슈크림 붕어빵 메뉴 열기', menu: 'cream', go: 'menu', r: { min: 0.4 } },
     { text: '붕어빵 틀을 4개로 늘리기', lv: 'mold', n: 3, go: 'shop:mold', r: { min: 0.4 } },
@@ -819,7 +829,7 @@
     { text: '콩이 발판 들여놓기', decor: 'step', go: 'decor', r: { min: 0.5 } },
     { text: '분당 50만 냥 벌기', rate: 500000, go: 'shop', r: { min: 0.5 } },
     { text: '자전거 안장 사기', bike: 2, go: 'shop:bike', r: { min: 0.6 } },
-    { text: '콩이 용기 2단계 만들기', courage: 2, tip: 'kongi', r: { coupon: 1 } }, // 예전: 신바람 5번
+    { text: '씩씩한 콩이 만들기', courage: 6, tip: 'kongi', r: { coupon: 1 } }, // 예전: 신바람 5번
     { text: '고구마 붕어빵 메뉴 열기', menu: 'goguma', go: 'menu', r: { min: 0.6 } },
     { text: '작은 가게로 넓히기', shop: 2, go: 'shop:stage', r: { min: 0.8 } },
     { text: '단추 고용하기', hire: 'danchu', go: 'shop:hire', r: { min: 0.8 } },

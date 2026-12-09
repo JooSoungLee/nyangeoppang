@@ -24,8 +24,24 @@ b { font-weight: 700; }
 #app { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; padding-top: var(--safe-t); background: var(--panel); position: relative; overflow: hidden; }
 
 /* 위: 돈과 단추 */
-#hud { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--dark); border-bottom: 2px solid var(--line); }
-.money { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#hud { position: relative; z-index: 7; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--dark); border-bottom: 2px solid var(--line); }
+.money { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* 번 돈 (2026-12-09): 동전이 날아와 돈 칸에 쏙 → 동전이 통통, 숫자가 반짝, 아래에 "+○냥" */
+.money.bump > img { animation: coinBump 0.22s ease-out; }
+.money.bump b { animation: moneyGlow 0.3s ease-out; }
+.money.bigbump > img { animation: coinBump 0.32s ease-out; }
+.money.bigbump b { animation: moneyGlowBig 0.45s ease-out; }
+@keyframes coinBump { 40% { transform: scale(1.32) rotate(-10deg); filter: brightness(1.45); } }
+@keyframes moneyGlow { 30% { color: #fffbe0; text-shadow: 0 0 8px rgba(255, 220, 120, 0.9); } }
+@keyframes moneyGlowBig { 30% { color: #ffffff; transform: scale(1.12); text-shadow: 0 0 12px rgba(255, 210, 90, 1); } }
+/* 돈 숫자 바로 아래 줄(분당)을 잠깐 덮어요: "다음" 띠·말풍선과 안 겹치게 */
+#gain { position: absolute; left: 30px; bottom: -7px; padding: 1px 8px 2px; font-style: normal; font-size: 13px; line-height: 1.15; color: #fff3b0; white-space: nowrap; background: #14111b; border: 2px solid #6a5420; border-radius: 999px; pointer-events: none; transform-origin: left center; animation: gainPop 0.26s cubic-bezier(0.2, 1.6, 0.4, 1); }
+#gain.big { font-size: 15px; color: #ffd25a; border-color: #ffd25a; box-shadow: 0 0 10px rgba(255, 210, 90, 0.55); }
+#gain.out { opacity: 0; transform: translateY(-5px); transition: opacity 0.35s, transform 0.35s; }
+@keyframes gainPop { 0% { transform: scale(0.55); } 100% { transform: none; } }
+.flycoin { position: absolute; left: 0; top: 0; z-index: 9; width: 18px; height: 18px; pointer-events: none; image-rendering: pixelated; }
+.flycoin.big { width: 22px; height: 22px; filter: drop-shadow(0 0 3px rgba(255, 220, 120, 0.85)); }
+#rate.upc { color: #9be38a; }
 .money .ic { width: 28px; height: 28px; }
 .money b { display: block; font-size: 19px; color: var(--yellow); line-height: 1.1; white-space: nowrap; }
 .money small { display: block; font-family: 'Galmuri9', sans-serif; font-size: 11px; color: var(--muted); }
@@ -56,6 +72,11 @@ b { font-weight: 700; }
 @keyframes drawerUp { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 .dr-handle { flex: none; display: flex; justify-content: center; align-items: center; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
 .dr-handle i { width: 44px; height: 5px; border-radius: 3px; background: var(--line); }
+/* 서랍 닫기 ✕ (손잡이만으로는 닫는 줄 몰라서) */
+#drawer { position: relative; }
+.dr-handle { height: 32px; }
+.dr-x { position: absolute; top: 2px; right: 6px; z-index: 2; width: 28px; height: 28px; padding: 0; font-size: 15px; line-height: 1; color: var(--ink); background: var(--card2); border: 2px solid var(--line); border-radius: 50%; cursor: pointer; }
+.dr-x:active { transform: scale(0.92); background: var(--card); }
 #tabs button.can::after { content: ''; position: absolute; top: 5px; margin-left: 22px; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--dark); }
 #dock:not(.open) #tabs button.on { color: var(--muted); background: none; }
 #dock:not(.open) #tabs button.on .ic { opacity: 0.6; }
@@ -101,13 +122,32 @@ b { font-weight: 700; }
 .hpill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 9px; background: var(--card); border: 2px solid var(--line); border-radius: 6px; }
 .hpill .ic, .hpill img { width: 22px; height: 22px; flex: none; }
 .h-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
-.h-txt { font-size: 12px; color: var(--pink); white-space: nowrap; }
-.hbar { display: block; height: 7px; background: var(--dark); border-radius: 3px; overflow: hidden; }
-.hbar i { display: block; height: 100%; background: var(--pink); transition: width 0.2s; }
+.h-txt { display: block; font-size: 12px; color: var(--pink); white-space: nowrap; overflow: hidden; line-height: 1.15; }
+/* 용기 하트 칸: 찬 하트 · 빈 하트 → 다음 콩이 실루엣 */
+.h-pips { display: flex; align-items: center; gap: 2px; height: 12px; white-space: nowrap; }
+.h-pips .pp { width: 11px !important; height: 11px !important; image-rendering: pixelated; }
+.h-pips .pp.off { filter: grayscale(1) brightness(0.45); opacity: 0.8; }
+.h-pips .pp.new { animation: ppPop 0.5s ease-out; }
+@keyframes ppPop { 0% { transform: scale(2.2); } 60% { transform: scale(0.85); } 100% { transform: scale(1); } }
+.h-pips .pbar { display: block; width: 46px; height: 6px; margin-left: 2px; background: var(--dark); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.h-pips .pbar i { display: block; height: 100%; background: var(--pink); transition: width 0.3s; }
+.h-pips .ar { margin: 0 1px 0 3px; color: var(--muted); font-size: 10px; }
+.h-pips .sil { width: 15px !important; height: 13px !important; filter: brightness(0) opacity(0.55); }
+.h-pips .gate { font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--yellow); }
+.h-pips .gate img { width: 11px !important; height: 11px !important; vertical-align: -2px; margin-right: 2px; }
+/* 쉬는 동안 회색 하트가 아래부터 분홍으로 차올라요. 다 차면 콩이가 "해 볼래…!" */
+.h-rest { position: relative; flex: none; width: 18px; height: 18px; }
+.h-rest img { position: absolute; inset: 0; width: 18px !important; height: 18px !important; image-rendering: pixelated; }
+.h-rest .hr-off { filter: grayscale(1) brightness(0.45); }
+.h-rest[hidden] { display: none; }
+.hpill.ask { border-color: var(--pink); background: #3a2533; animation: glowAsk 0.45s infinite alternate; }
+.hpill.ask .h-rest { animation: restBounce 0.45s infinite alternate; }
+@keyframes glowAsk { to { border-color: #fff3b0; box-shadow: 0 0 8px rgba(255, 158, 194, 0.6); } }
+@keyframes restBounce { to { transform: translateY(-3px) scale(1.15); } }
 .hpill.on { border-color: var(--yellow); background: #3a2f2a; animation: glow 0.8s infinite alternate; }
 .hpill.on .h-txt { color: var(--yellow); }
-.hpill.on .hbar i { background: var(--yellow); }
 @keyframes glow { to { border-color: var(--pink); } }
+.flyheart.mini { width: 12px; height: 12px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: var(--yellow); color: #2a2530; border: 2px solid #2a2530; border-bottom-width: 4px; border-radius: 6px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
 .btn:disabled { opacity: 0.45; }
@@ -227,7 +267,10 @@ h3.sub { margin: 14px 2px 6px; font-size: 13px; color: var(--yellow); }
 .chip.ghost { border-style: dashed; color: var(--muted); }
 .chip.cosb { color: var(--muted); }
 .chip.cosb.can { background: var(--yellow); color: #2a2530; border-color: #2a2530; font-weight: 700; }
-.courage { margin: 4px 0; font-size: 12px; }
+.courage { display: block; width: 100%; margin: 4px 0; padding: 4px 6px; font-size: 12px; text-align: left; color: var(--pink); background: var(--dark); border: 2px solid var(--line); border-radius: 6px; }
+.courage > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.courage small .ic { width: 11px; height: 11px; vertical-align: -2px; image-rendering: pixelated; }
+.courage small .ic.offh { filter: grayscale(1) brightness(0.45); }
 .courage .bar { margin: 3px 0; }
 .courage .bar i { background: linear-gradient(#a8e07a, #6fae5a); }
 .courage small, .cc-main > small { font-family: 'Galmuri9', sans-serif; font-size: 11px; color: var(--muted); }
@@ -455,3 +498,78 @@ iframe.doc { flex: 1; width: 100%; border: 0; background: #fff; border-radius: 4
 .spc.next img { opacity: 0.9; }
 .spc.locked { justify-content: center; color: #6a5f80; font-size: 22px; font-weight: bold; }
 .nextlook .sil.spx { width: 40px; height: 28px; }
+
+/* ── B 보이게 안내 (2026-12-09) ── */
+/* 고양이 특성 꼬리표: 좋은 점(초록) · 아쉬운 점(회색) */
+.tags { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: 2px; }
+.tg { padding: 1px 5px 2px; font-style: normal; font-weight: 400; font-family: 'Galmuri9', sans-serif; font-size: 10px; line-height: 1.2; border-radius: 8px; white-space: nowrap; }
+.tg.good { color: #1f2a1a; background: #9be38a; }
+.tg.bad { color: #e8dcef; background: #5a4d6a; }
+/* 자리 바꾸면 수입이 어떻게 되는지 */
+.chip em { margin-left: 4px; font-style: normal; font-weight: 700; font-size: 11px; }
+.chip em.up { color: #6fd36a; }
+.chip em.dn { color: #ff8a8a; }
+.chip.on em { display: none; }
+/* 안 가진 옷: 자물쇠 + 값. 누르면 미리 보기 */
+.chip.lockc { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); border-style: dashed; }
+.chip.lockc .ic { opacity: 0.8; }
+.chip.lockc.can { color: var(--ink); border-color: var(--yellow); border-style: solid; }
+/* 아직 모르는 고양이 = 실루엣 */
+img.silimg { filter: brightness(0) opacity(0.55); }
+.nextlook .sil img.silimg { object-fit: contain; }
+/* 자리가 꽉 찼을 때: 자리 칸이 다 찬 그림 */
+.item.hire.full { border-color: var(--line); background: var(--card); }
+.item.hire.full .catic { filter: grayscale(0.4); }
+.seats { display: flex !important; align-items: center; gap: 6px; }
+.seats .sd { display: inline-flex; gap: 2px; }
+.seats .sd i { width: 9px; height: 9px; background: var(--pink); border: 1px solid #2a2530; border-radius: 2px; }
+.catcard .buy.ghost { line-height: 1.25; font-size: 12px; min-width: 80px; }
+#tryBar small { font-size: 11px; }
+/* 북적 게이지로 날아가는 하트·반짝이 */
+.buzzfly { position: absolute; left: 0; top: 0; z-index: 8; width: 8px; height: 8px; pointer-events: none; background: #ffd25a; border-radius: 50%; box-shadow: 0 0 5px #ffe9a0; }
+img.buzzfly { width: 14px; height: 14px; background: none; box-shadow: none; border-radius: 0; image-rendering: pixelated; }
+#buzz.bump .bz-bar { animation: bzbump 0.2s ease-out; }
+@keyframes bzbump { 50% { transform: scaleY(1.7); box-shadow: 0 0 6px #ffd25a; } }
+/* 이야기 달력 칩: 하트 = 하루가 와요, 책 = 뒷이야기. 오늘은 반짝, 본 건 ✓ */
+.g-story .cal { flex: none; display: inline-flex; gap: 3px; overflow: visible; }
+.g-story .cal[hidden] { display: none; }
+.cd { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px 1px 3px; font-style: normal; background: var(--card2); border: 1px solid var(--line); border-radius: 9px; }
+.cd img { width: 13px; height: 13px; image-rendering: pixelated; }
+.cd b { font-family: 'Galmuri9', sans-serif; font-weight: 400; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.cd.haru { border-color: #7a4a5a; }
+.cd.now { border-color: var(--yellow); background: #3a2f2a; animation: glow 0.9s infinite alternate; }
+.cd.now b { color: var(--yellow); }
+.cd.done { opacity: 0.55; }
+.cd.done::after { content: '✓'; position: absolute; right: -3px; top: -6px; font-size: 10px; color: #9be38a; text-shadow: 0 1px 0 #000; }
+.g-story .g-st[hidden] { display: none; }
+
+/* 콩이 용기 10단계 사다리 (용기 칸을 누르면) */
+.cv-ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 4px; margin: 8px 0 6px; padding: 0; list-style: none; }
+.cv-ladder li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 3px; border: 2px solid transparent; border-radius: 6px; }
+.cv-ladder img { width: 34px; height: 30px; image-rendering: pixelated; }
+.cv-ladder span { font-family: 'Galmuri9', sans-serif; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.cv-ladder li.past span { color: var(--ink); }
+.cv-ladder li.now { border-color: var(--pink); background: #3a2533; }
+.cv-ladder li.now span { color: var(--pink); }
+.cv-next { text-align: center; color: var(--yellow); }
+.cv-next .ic { width: 14px; height: 14px; vertical-align: -2px; }
+.cv-how { margin: 6px 0; padding: 0; list-style: none; font-size: 12px; }
+.cv-how li { padding: 4px 0; border-top: 1px dashed var(--line); }
+.cv-how .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.cv-how small { color: var(--muted); font-size: 10px; }
+
+/* 꾸미기 효과 칩 (숫자 대신 그림 + ▲) */
+.fxrow { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 1px; }
+.fxc { display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px 1px 3px; background: #2a2236; border: 1px solid var(--line); border-radius: 9px; font-family: 'Galmuri9', sans-serif; font-size: 10px; line-height: 1.2; white-space: nowrap; }
+.fxc .ic { width: 12px; height: 12px; }
+.fxc i { font-style: normal; color: var(--ink); }
+.fxc b { color: #9be38a; font-size: 8px; letter-spacing: -1px; }
+.it-main .fxrow { display: flex; overflow: visible; white-space: normal; margin: 3px 0 2px; }
+.it-main .fxc { display: inline-flex; font-size: 10.5px; color: var(--ink); }
+.it-main .fxc b { display: inline; font-size: 8px; color: #9be38a; }
+.it-main .fxc i { color: var(--ink); }
+.dset-done .fxrow, .nextlook .fxrow { display: inline-flex; vertical-align: middle; margin: 0 0 0 3px; }
+.dset .dflag { display: inline-block; width: 7px; height: 9px; margin-right: 5px; clip-path: polygon(0 0, 100% 0, 50% 100%); vertical-align: -1px; }
+.dset.locked { opacity: 0.75; }
+.dset.locked .dset-h b .ic { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+.dset-at { color: var(--yellow) !important; font-family: 'Galmuri9', sans-serif; }
