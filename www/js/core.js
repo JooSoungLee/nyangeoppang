@@ -329,10 +329,14 @@
       if (queueList(rt, k).filter((c) => !c.haru).length < G.laneCap(s, k)) { const n = spawnCustomer(s, rt, { lane: k }); n.rush = true; n.x = n.from < 0 ? -12 : 172; ev(rt, 'rush', { id: n.id }); }
     }
     // 손님 오기
-    rt.spawnT -= dt;
+    // 북적 게이지: 손을 떼면 천천히 내려가요
+    if (rt.jackpot && rt.t >= rt.jackpot) { rt.jackpot = 0; rt.buzz = D.BUZZ.after; rt.lastTap = rt.t; ev(rt, 'jackpotEnd'); }
+    const bz = rt.buzz || 0;
+    if (bz > 0 && rt.t - (rt.lastTap || -99) > D.BUZZ.idle && !G.jackpotOn(rt)) rt.buzz = Math.max(0, bz - D.BUZZ.decay * dt);
+    rt.spawnT -= dt * (1 + (rt.buzz || 0) * D.BUZZ.spawn);
     if (rt.spawnT <= 0) {
       rt.spawnT = d.custInterval * NG.rand(0.6, 1.4);
-      const qm = G.flow(s, d).queueMax, k = pickLane(s, rt);
+      const k = pickLane(s, rt), qm = Math.round(G.flow(s, d).queueMax + (rt.buzz || 0) * G.LANE_X[G.lanes(s)].flat().length);
       // 그냥 둘 땐 창구가 늘어도 전체 줄 길이는 그대로 (손으로 건네야 손님이 더 와요)
       if (queueList(rt).filter((c) => !c.haru).length < qm && queueList(rt, k).filter((c) => !c.haru).length < G.laneCap(s, k)) spawnCustomer(s, rt, { lane: k });
     }
@@ -481,7 +485,8 @@
     // 콩이 손님은 값을 더 내고, 응원받은 손님은 1.5배
     // 황금 붕어빵 조합: 가끔 황금 붕어빵이 섞여 8배 (특기 "반짝 행운"이면 더 자주)
     const gold = !c.haru && G.comboOn(s, 'goldfish') && Math.random() < D.GOLDFISH.chance + D.GOLDFISH.perk * G.perkN(s, 'gold');
-    const earned = Math.round(menu.price * d.priceMul * n * G.tip(s) * (c.cheered ? D.CHEER.payMul : 1) * (regular ? D.REGULAR_TIP : 1) * (gold ? D.GOLDFISH.mul : 1));
+    const jack = !c.haru && G.jackpotOn(rt);
+    const earned = Math.round(menu.price * d.priceMul * n * G.tip(s) * (c.cheered ? D.CHEER.payMul : 1) * (regular ? D.REGULAR_TIP : 1) * (gold ? D.GOLDFISH.mul : 1) * (jack ? D.BUZZ.jackMul : 1));
     if (gold) ev(rt, 'goldfish', { x: c.x, amount: earned });
     s.money += earned; s.totalEarned += earned; s.stats.earned += earned; s.stats.served++; s.stats.sold += n0; s.stats.special = (s.stats.special || 0) + sp;
     c.state = 'leave';
@@ -494,7 +499,7 @@
       if (c.type === 'mania' && s.dex.mania >= 3) G.giveLetter(s, rt, 'mania');
       if (c.type === 'painter' && s.dex.painter >= D.REGULAR_AT && s.secrets.mochi === 1) { s.secrets.mochi = 2; ev(rt, 'secret', { key: 'mochi', part: 2 }); }
     }
-    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual, kongi: kongiAt && !(c.lane || 0) && !c.haru });
+    ev(rt, 'coin', { amount: earned, x: c.x, regular, cheered: !!c.cheered, sp, manual: !!c.manual, kongi: kongiAt && !(c.lane || 0) && !c.haru, jack });
     return earned;
   }
 
@@ -708,10 +713,18 @@
   // 주문대 고양이를 누르면 맨 앞 손님에게 바로 건네고, 그 손님 대신 새 손님이 서둘러 와요
   G.tapBreads = (s, lv) => D.TAP.breads(lv === undefined ? s.lv.paw : lv) * (1 + 0.3 * G.perkN(s, 'paw') + G.decorFx(s, 'tap'));
   G.specChance = (s) => (G.specialTier(s) ? D.TAP.spec + (G.hired(s, 'byeol') ? D.TAP.byeol : 0) : 0);
+  // 북적 게이지 올리기 (꽉 차면 대박)
+  G.jackpotOn = (rt) => !!rt && (rt.jackpot || 0) > rt.t;
+  G.addBuzz = function (s, rt, v) {
+    if (G.jackpotOn(rt) || rt.quiet) return;
+    rt.buzz = Math.min(1, (rt.buzz || 0) + v);
+    if (rt.buzz >= 1) { rt.jackpot = rt.t + D.BUZZ.jackSec; rt.buzz = 1; rt.spawnT = Math.min(rt.spawnT, 0.2); s.stats.jackpots = (s.stats.jackpots || 0) + 1; ev(rt, 'jackpot'); }
+  };
   G.tapBake = function (s, rt, i) {
     const m = rt.molds[i]; if (!m) return 0;
     const cap = G.trayCap(s);
     rt.lastTap = rt.t;
+    G.addBuzz(s, rt, D.BUZZ.bake);
     if (s.tray >= cap) { ev(rt, 'trayFull', { i }); return 0; }
     const want = G.tapBreads(s);
     let n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
@@ -750,6 +763,7 @@
     // 콤보: 1초 안에 이어 누르면 올라가요
     const cb = rt.combo || (rt.combo = { n: 0, t: -9 });
     cb.n = rt.t - cb.t <= D.COMBO.gap ? cb.n + 1 : 1; cb.t = rt.t;
+    G.addBuzz(s, rt, D.BUZZ.serve);
     if (s.pos.counter === 'mochi' && rt.cats.mochi.asleep) { rt.cats.mochi.asleep = false; rt.cats.mochi.t = 0; }
     if (!c || c.haru || ctr.phase === 'story' || c.state !== 'queue' && c.state !== 'walk') {
       // 주문대에 손님이 없으면: 걸어오는 맨 앞 손님은 바로 주문대로, 줄이 비었으면 "어서 오세요~" 하고 손님을 불러요
@@ -774,9 +788,7 @@
     }
     c.manual = true;
     let money = pay(s, rt, c, G.derived(s));
-    // 콤보 팁
-    const tip = cb.n >= 3 ? Math.round(money * Math.min(D.COMBO.tipMax, cb.n * D.COMBO.tipPer)) : 0;
-    if (tip > 0) { s.money += tip; s.totalEarned += tip; s.stats.earned += tip; money += tip; ev(rt, 'tip', { x: c.x, amount: tip, combo: cb.n }); }
+
     ctr.cust = null; ctr.phase = 'idle'; ctr.shy = false;
     s.stats.served2 = (s.stats.served2 || 0) + 1;
     rt.taps = (rt.taps || []).filter((x) => rt.t - x[0] < D.TAP.window);

@@ -191,6 +191,10 @@
     shownMoney = shownMoney + (s.money - shownMoney) * Math.min(1, dt * 8);
     if (Math.abs(s.money - shownMoney) < 1) shownMoney = s.money;
     $('#money').textContent = NG.fmt(shownMoney);
+    // 북적 게이지 (매 프레임): 누르는 동안·대박 동안만 보여요
+    { const rr = rtm(), bz = $('#buzz'), jack = G.jackpotOn(rr), v = jack ? Math.max(0, (rr.jackpot - rr.t) / D.BUZZ.jackSec) : rr.buzz || 0;
+      const on = jack || v > 0.02; if (bz.hidden === on) bz.hidden = !on;
+      if (on) { bz.style.bottom = ((UI.drawerOpen ? $('#dock').offsetHeight : UI.dockH || 0) + 8) + 'px'; $('i', bz).style.width = (v * 100).toFixed(1) + '%'; bz.classList.toggle('jack', jack); const lb = jack ? `대박 ×${D.BUZZ.jackMul}` : '북적'; if ($('b', bz).textContent !== lb) $('b', bz).textContent = lb; } }
     slowT -= dt;
     if (slowT > 0) return;
     slowT = 0.25;

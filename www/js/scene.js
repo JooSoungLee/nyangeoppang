@@ -317,6 +317,7 @@
       // 주문 말풍선 (맨 앞 손님)
       if (G.counters(rt).some((k) => k.cust === c && k.phase !== 'story') && c.state !== 'leave') orderBubble(c.x, c.menu);
     }
+    if (!S.stage) drawCrowd(s, rt, t, dt);
     // 이야기 속 손님 (첫 장사 날)
     const sc = S.stage && S.stage.cust;
     if (sc) {
@@ -906,6 +907,31 @@
     return { base: hex(1), dark: hex(0.82), light: hex(1.25) };
   }
   const t0 = () => performance.now() / 1000;
+  // ── 구경꾼 (북적 게이지만큼 아래 길에 모여요, 살짝 어둡게 = 줄 선 손님과 구별) ──
+  S.crowd = [];
+  const dimCust = (type, f) => { const c = A.cached('dim:' + type + ':' + f, 30 * HD, 36 * HD, (x) => {
+    const src = A.cust(type, f); x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(24,18,36,.42)'; x.fillRect(0, 0, src.width, src.height);
+  }); c.lw = 30; c.lh = 36; return c; };
+  function drawCrowd(s, rt, t, dt) {
+    const want = Math.round((G.jackpotOn(rt) ? 1 : rt.buzz || 0) * D.BUZZ.crowd);
+    const here = S.crowd.filter((c) => !c.leave);
+    if (here.length < want && Math.random() < dt * 6) {
+      const from = Math.random() < 0.5 ? -1 : 1, types = D.CUSTOMERS.filter((c) => !c.rare);
+      const type = types[Math.floor(Math.random() * types.length)].id;
+      S.crowd.push({ type, x: from < 0 ? -14 : 174, tx: 10 + ((S.crowd.length * 47 + Math.random() * 30) % 140), y: 16 + Math.random() * 8, ph: Math.random() * 6, from });
+    } else if (here.length > want && Math.random() < dt * 2) { const c = here[0]; c.leave = true; c.tx = c.from < 0 ? -20 : 180; }
+    S.crowd.sort((a, b) => a.y - b.y);
+    for (const c of S.crowd) {
+      const d = c.tx - c.x, moving = Math.abs(d) > 0.6;
+      if (moving) c.x += Math.sign(d) * Math.min(Math.abs(d), 46 * dt);
+      const f = moving ? (Math.floor(t * 8 + c.ph) % 2) + 1 : 0;
+      const bob = !moving && G.jackpotOn(rt) ? -Math.abs(Math.sin(t * 9 + c.ph)) * 2 : 0; // 대박 땐 들썩들썩
+      A.put(L, dimCust(c.type, f), q4(c.x - 15), q4(146 - 35 + c.y + bob));
+      if (!moving && Math.random() < dt * 0.25) S.parts.push({ kind: Math.random() < 0.5 ? 'heart' : 'spark', x: c.x, y: 111 + c.y - 4, vy: -10, t: 0, life: 0.8 });
+    }
+    S.crowd = S.crowd.filter((c) => !(c.leave && Math.abs(c.tx - c.x) < 1));
+  }
   function present(s, t, rt) {
     X.imageSmoothingEnabled = cv.width < low.width; // 화면이 그림판보다 작으면 부드럽게 줄여요
     X.imageSmoothingQuality = 'high';
@@ -934,10 +960,11 @@
       else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, n.sp ? '#ffd0f0' : '#ffe14d', n.sp ? '#6a1a5a' : '#2a2530'); }
     }
     for (const o of orders) drawOrder(o);
+    // 대박 동안: 리어카 위에 "대박! ×2" 띠가 계속 (한 칸짜리 글씨에 밀리지 않게)
+    if (G.jackpotOn(rt) && !S.stage) { const pulse = 1 + 0.06 * Math.sin(t * 10); txt(`대박! 손님 전부 ×${D.BUZZ.jackMul}`, 80, Math.max(S.view.top + 14, 30), 15 * pulse, '#ffe14d', '#5a3a10'); }
     // 콩이가 얼어붙으면 1번 줄 손님들이 "…" (줄이 멈췄다는 걸 보이게)
     if (rt.counter.shy && !S.stage) for (const c of rt.customers) if (!(c.lane || 0) && !c.haru && (c.state === 'queue' || c.state === 'walk') && c !== rt.counter.cust) txt('…', NG.clamp(c.x, 8, 152), 106 + Math.sin(t * 4 + c.id) * 0.8, 10, '#ffffff', '#2a2530');
-    // 주문대 우다다 콤보
-    if (S.combo && t0() - S.combo.at < 0.9) { const a = t0() - S.combo.at, n = S.combo.n, sz = Math.min(15, 9 + n * 0.25) * (a < 0.08 ? 1.25 : 1); txt(`${n} 콤보!`, A.CART.catX.counter + 16, 61.5 - a * 4, sz, n >= 20 ? '#ff9ec2' : '#ffe14d', '#2a2530'); }
+
     // 골목 끝에서 기다리는 하루: 머리 위 "!" (누르면 맞이하기)
     const hw = G.haruWaiting(rt);
     if (hw && !hw.moving && !S.panel && !S.stage) {
@@ -1009,6 +1036,7 @@
         S.float(`특제 ${D.SPECIALS[tier - 1].name.replace(' 붕어빵', '')} +${NG.fmt(e.amount)}`, cx, 98, { color: '#ffd25a', stroke: '#6a1a5a', size: 12, life: 1.7, rise: 16, pri: 3 });
         if (NG.AUDIO) NG.AUDIO.fx('special');
       }
+      else if (e.jack) { S.float('+' + NG.fmt(e.amount) + ' ×' + D.BUZZ.jackMul, NG.clamp(e.x, 20, 140), 110, { color: '#ffd25a', stroke: '#5a3a10', size: 12, life: 1.2, pri: 2 }); for (let j = 0; j < 4; j++) S.parts.push({ kind: 'coin', c: '#f2c94c', x: e.x, y: 106, vx: NG.rand(-18, 18), vy: NG.rand(-36, -20), g: 90, t: 0, life: 0.8 }); }
       else if (e.kongi) { S.float('+' + NG.fmt(e.amount) + ' ♥', NG.clamp(e.x, 20, 140), 112, { color: '#ffb0c8', size: 10, life: 1.2 }); if (Math.random() < 0.6) S.parts.push({ kind: 'heart', x: e.x + 2, y: 108, vy: -10, t: 0, life: 1.0 }); }
       else S.float('+' + NG.fmt(e.amount), NG.clamp(e.x, 20, 140), 112);
       if (e.regular) S.parts.push({ kind: 'heart', x: e.x - 2, y: 110, vy: -12, t: 0, life: 1.2 });
@@ -1051,7 +1079,11 @@
       if (e.combo >= 3) S.combo = { n: e.combo, at: t0() };
       if (NG.AUDIO) NG.AUDIO.fx('tapCoin', e.combo || 1);
     }
-    if (e.type === 'tip') S.float(`팁 +${NG.fmt(e.amount)}`, NG.clamp(e.x, 24, 136), 100, { color: '#ffe14d', stroke: '#5a3a10', size: 11, life: 1.3, rise: 12, pri: 3 });
+    if (e.type === 'jackpot') {
+      // 대박! 금화가 하늘에서 쏟아지고 큰 글씨
+      for (let j = 0; j < 46; j++) S.parts.push({ kind: 'coin', c: j % 3 ? '#f2c94c' : '#ffe9a0', x: NG.rand(6, 154), y: S.view.top + NG.rand(-20, 10), vx: NG.rand(-8, 8), vy: NG.rand(14, 44), g: 70, t: 0, life: NG.rand(1.2, 2) });
+      if (NG.AUDIO) NG.AUDIO.fx('rush');
+    }
     if (e.type === 'tapCall') {
       const cp = s.pos.counter;
       if (cp) { S.fx.hop[cp] = 0.3; if (performance.now() - (S.callAt || 0) > 900) { S.callAt = performance.now(); S.say(cp, e.pulled ? '이쪽이에요~!' : '어서 오세요~!', 1.2, 2); } }
