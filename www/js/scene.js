@@ -27,13 +27,13 @@
 
   S.init = function (canvas) { cv = canvas; X = cv.getContext('2d'); S.resize(); };
   // 휴대폰 화면이 짧으면 하늘(위)부터 잘라서 아래 목록 자리를 넓혀요. 이야기 화면에선 언제나 전체
-  S.setView = function (rows) { S.wantRows = NG.clamp(Math.round(rows), 110, H); S.resize(); };
+  S.setView = function (rows) { S.wantRows = NG.clamp(Math.round(rows), 100, H); S.resize(); };
   S.resize = function () {
     if (!cv) return;
     const inShop = !!cv.closest('#stage');
     const rows = inShop ? S.wantRows : H;
     const cut = H - rows;
-    S.view = { top: Math.min(36, cut), rows };
+    S.view = { top: Math.min(48, cut), rows }; // 위로 48줄(천막·간판, "다음" 띠 자리)까지, 그 뒤는 아래 길바닥 2줄
     const r = cv.getBoundingClientRect();
     const cssH = (r.width * rows) / W;
     cv.style.height = cssH + 'px';
@@ -280,6 +280,7 @@
     if (stationOn(s)) drawStations(s, rt, t, 'front');
 
     // 손님 (뒤에 선 사람부터)
+    orders = [];
     const cs = rt.customers.slice().sort((a, b) => b.x - a.x);
     for (const c of cs) {
       const f = c.moving || c.state === 'leave' || c.state === 'sad' ? (Math.floor(c.walkPhase) % 2) + 1 : 0;
@@ -384,11 +385,27 @@
     if (gold && Math.floor(t * 3) % 4 === 0) { x.fillStyle = '#ffffff'; x.fillRect(14, 80.5, 0.5, 0.5); }
   }
 
-  function orderBubble(cx, menu) {
-    const bx = Math.round(cx) + 3, by = 104;
-    R(L, bx, by, 18, 8, '#ffffff'); R(L, bx + 1, by - 1, 16, 1, '#ffffff'); R(L, bx + 1, by + 8, 16, 1, '#ffffff'); R(L, bx - 1, by + 8, 2, 2, '#ffffff');
-    const m = D.MENUS.find((q) => q.id === menu);
-    A.put(L, A.fish(m ? m.fill : '#7a3b2e'), bx + 1.5, by + 1.25, 0.75);
+  // 주문 말풍선은 글씨 층(X)에 또렷하게 그려요. 여기선 자리만 모아 두고 present에서 그려요
+  let orders = [];
+  function orderBubble(cx, menu) { orders.push({ x: cx, menu }); }
+  function drawOrder(o) {
+    const m = D.MENUS.find((q) => q.id === o.menu) || D.MENUS[0];
+    const px = 9, fw = 14, fh = 7; // 붕어빵은 논리 14×7칸
+    X.font = `${Math.round(px * dpr)}px Galmuri11, 'Malgun Gothic', sans-serif`;
+    const tw = X.measureText(m.name).width, pad = 5 * dpr, gap = 4 * dpr;
+    const bw = pad + fw * k + gap + tw + pad, bh = Math.max(fh * k, px * dpr) + pad * 1.4;
+    const tipX = (o.x + 2) * k, tipY = (113 - S.view.top) * k, tail = 6 * dpr;
+    const bx = NG.clamp(tipX - 12 * dpr, 2 * dpr, cv.width - bw - 2 * dpr), by = tipY - tail - bh;
+    X.fillStyle = '#ffffff'; X.strokeStyle = '#4a2c1e'; X.lineWidth = 2 * dpr;
+    rrect(bx, by, bw, bh, 6 * dpr); X.fill(); X.stroke();
+    const base = NG.clamp(tipX, bx + 9 * dpr, bx + bw - 9 * dpr);
+    X.beginPath(); X.moveTo(base - 4 * dpr, by + bh - 1.5 * dpr); X.lineTo(tipX, tipY); X.lineTo(base + 4 * dpr, by + bh - 1.5 * dpr); X.fill();
+    X.beginPath(); X.moveTo(base - 4 * dpr, by + bh); X.lineTo(tipX, tipY); X.lineTo(base + 4 * dpr, by + bh); X.stroke();
+    const sm = X.imageSmoothingEnabled; X.imageSmoothingEnabled = false;
+    const img = A.fish(m.fill);
+    X.drawImage(img, bx + pad, by + (bh - fh * k) / 2, fw * k, fh * k);
+    X.imageSmoothingEnabled = sm;
+    X.fillStyle = '#4a2c1e'; X.textAlign = 'left'; X.textBaseline = 'middle'; X.fillText(m.name, bx + pad + fw * k + gap, by + bh / 2 + dpr);
   }
   function drawMenuBoard(x, s) {
     const C = A.CART;
@@ -594,6 +611,7 @@
       if (n.t > 0.75 || !rt.molds[n.i]) S.tapNum = null;
       else { const p = moldPos(s, n.i), pop = n.t < 0.08 ? 1.25 : 1; txt(n.text, NG.clamp(p.x + 4.5, 16, W - 16), p.y - 35 - n.t * 7, 9.5 * pop, '#ffe14d', '#2a2530'); }
     }
+    for (const o of orders) drawOrder(o);
     // 장면 글자는 한 번에 하나만. 얼어붙은 콩이의 응원 풍선이 먼저예요 (큰 글자만 잠깐 덮어요)
     const L = S.line && S.line.t < S.line.life ? S.line : null;
     if (S.line) { S.line.t += 1 / 60; if (!L) S.line = null; }
@@ -616,7 +634,8 @@
     } else if (L) drawLine(s, rt, L);
     // 몰려오기·신바람은 아래 단추 줄에 시간이 나와요. 장면엔 짧게만 (큰 글자가 뜨면 잠깐 비켜요)
     const vt = S.view.top;
-    if (!big) {
+    const nb = typeof document !== 'undefined' && document.getElementById('nextBar');
+    if (!big && !(nb && !nb.hidden)) { // "다음" 띠가 있으면 그 뒤에 비치니 안 써요 (아래 단추 줄에 시간이 나와요)
       if (s.fever && s.fever.until > NG.now()) txt('신바람 타임! 굽기 ×2', 80, bandY((11 * dpr) / k), 11, '#ffd25a', '#2a2530');
       else if (s.rush.until > NG.now()) txt(`손님 몰려오는 중 ×${D.RUSH.mul}`, 80, bandY((10 * dpr) / k), 10, '#ffe08a', '#2a2530');
     }
