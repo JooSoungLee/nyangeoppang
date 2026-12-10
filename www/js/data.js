@@ -40,10 +40,14 @@
     { id: 'wheel', name: '바퀴', cost: 300000 }, // 40만 → 30만 (2026-12-09)
     { id: 'saddle', name: '안장', cost: 10000000 },
     { id: 'basket', name: '바구니', cost: 300000000 }, // 20일 이야기에 맞춰 (2026-12-09): 바구니부터 ×2, 단추·2층부터 고양이·가게 ×3
-    { id: 'bell', name: '벨', cost: 2400000000 },
-    { id: 'paint', name: '빨간 페인트', cost: 6000000000 },
+    // 생일 마감 (2026-12-10): 광고 보면 생일에 넉넉히, 광고 없이 하루 2번이면 생일날 겨우, 광고 없이 하루 1번이면 며칠 늦게 (tools/pace.mjs)
+    // 벨을 중간(7~18일째)에 사게 나눠서 달력의 "자전거 n/5"가 중간에도 올라가요
+    { id: 'bell', name: '벨', cost: 10000000000 },
+    { id: 'paint', name: '빨간 페인트', cost: 30000000000 },
   ];
   D.OLD_BIKE_COST = 300000; // 예전 저금통 (저장 옮길 때만)
+  // 생일(20일째)이 지나도 자전거가 안 됐으면 하루 친구들이 붕어빵을 사 가요: 값 ×(1 + step × 늦은 날, 최대 max)
+  D.LATE_HELP = { step: 1, max: 3 }; // 생일날 ×2 → ×3 → ×4
   // 화면 위 "다음:" 한 줄 차례. 고용 → 가게 단계 → 자전거 부품이 번갈아 나와요
   D.ROADMAP = ['hire:cheese', 'hire:mochi', 'bike:1', 'shop:1', 'hire:nabi', 'bike:2', 'shop:2', 'hire:danchu', 'bike:3', 'shop:3', 'hire:latte', 'bike:4', 'shop:4', 'bike:5', 'hire:kkamang', 'shop:5', 'hire:bori', 'shop:6', 'hire:hodu', 'shop:7', 'hire:byeol'];
   D.POS = { left: '왼쪽 굽기', counter: '주문대', right: '오른쪽 굽기' };
@@ -77,7 +81,8 @@
 //           하루 앞에서 고개 내밀기 = 1, "무서워…" 쓰다듬기 = 0.5
   D.COURAGE = { need: [2, 3, 4, 6, 8, 0, 10, 12, 14], stageAt: [0, 0, 1, 1, 1, 1, 2, 2, 2, 3], haruGate: 'v4', bank: 2, streak: [1, 2, 2, 3], daily: 3, bit: { serve: 0.1, special: 0.25, peek: 1, want: 0.5 }, bitGap: 10, bitDay: 3 };
   // 용기 도전: 가끔 콩이가 "해 볼래…!" → 누르면 sec초 동안 need번 우다다. 하루 몇 번 제한은 없앴어요, 대신 한 번 하면 every초 쉬어요 (막대의 회색 하트가 차오름)
-  D.CHAL = { first: 14, every: [60, 120], ask: 12, sec: 4, need: 10, rewardMin: 1.5 };
+  // perDay: 하루 도전 횟수 (2026-12-10 되살림: 제한이 없으니 한 시간 만에 10단계 가까이 컸어요. 하루 5번이면 씩씩한 1~2일째, 웃는 7일째)
+  D.CHAL = { first: 14, every: [60, 120], ask: 12, sec: 4, need: 10, rewardMin: 1.5, perDay: 5 };
   // 용기 1단계가 되는 짧은 장면 (콩이가 처음으로 "어서 오세요"를 끝까지 말해요)
   D.COURAGE1_SCENE = [
     { who: 'narr', text: '또 손님이 왔어요. 콩이 꼬리가 바르르 떨려요.', act: 'shy' },
@@ -325,6 +330,14 @@
       { who: 'latte', text: '처음 붕어빵을 준 사람이 알려 준 비율이야. 잊으면 안 돼.' },
       { who: 'narr', text: '라떼는 그 사람이 누군지는 끝까지 말하지 않았어요.' },
     ] },
+    // 생일에 못 맞췄을 때만 (21일째). 늦어진 날이 비지 않게, 하루 친구들이 오는 이유
+    { id: 'after', title: '생일 다음 날', need: { cat: 'cheese' }, late: true, lines: [
+      { who: 'narr', text: '생일 다음 날 아침, 리어카 앞에 아이들이 줄을 섰어요.', stage: { cust: { type: 'student' } } },
+      { who: 'guest', text: '하루가 여기 붕어빵이 세상에서 제일 맛있댔어요!' },
+      { who: 'cheese', text: '콩이야, 하루가 친구들을 몽땅 보냈나 봐.' },
+      { who: 'kongi', text: '(하루는… 생일날에도 우리 가게 자랑을 했구나.)', act: 'shy' },
+      { who: 'kongi', text: '(이번엔 꼭. 바구니에 리본까지 달아서.)', act: 'up' },
+    ] },
     { id: 'kkamang', title: '까망의 봉투', need: { cat: 'kkamang' }, lines: [
       { who: 'narr', text: '까망은 말이 없어요. 대신 봉투를 접어요.' },
       { who: 'narr', text: '어느 날 콩이 앞에 작은 종이 고양이가 놓여 있었어요.' },
@@ -381,24 +394,30 @@
   D.PROLOGUE_SHORT = [
     { panel: 'rain', who: 'narr', text: '비 오는 겨울밤, 떨던 아기 고양이를 한 아이가 안아 들었어요.' },
     { panel: 'home', who: 'haru', text: '이제 넌 콩이야. 우리 집 고양이.' },
+    // 목표를 처음부터 (2026-12-10): 하루 입으로 듣는 소원 + 마지막 그림이 달력 동그라미 (가게 벽 달력과 같은 것)
+    { panel: 'homeBike', who: 'haru', text: '빨간 자전거 생기면, 바구니에 너 태우고 달릴 거야!' },
     { panel: 'baby', who: 'narr', text: '그런데 아기 동생은 콩이 곁에만 오면 콜록콜록 기침을 했어요.' },
     { panel: 'leave', who: 'kongi', text: '(…나 때문이구나. 미안해, 하루야.)' },
     { panel: 'cart', who: 'narr', text: '콩이는 몰래 집을 나와, 골목 붕어빵 리어카에서 일하게 되었어요.' },
-    { panel: 'cart', who: 'kongi', text: '(하루가 갖고 싶던 빨간 자전거, 꼭 사 줄 거야. 대신 절대 들키지 않게.)' },
+    { panel: 'cart', who: 'kongi', text: '(하루 생일까지 20일. 빨간 자전거, 내가 사 줄 거야.)' },
+    { panel: 'calendar', who: 'narr', text: '콩이는 리어카 옆 달력, 하루 생일에 빨간 동그라미를 쳤어요.' },
+    { panel: 'calendar', who: 'kongi', text: '(대신, 절대 들키지 않게.)' },
   ];
   D.PROLOGUE = [
     { panel: 'rain', who: 'narr', text: '비 오는 겨울밤, 골목에서 작은 고양이가 떨고 있었어요.' },
     { panel: 'rain', who: 'narr', text: '한 아이가 우산을 내려놓고 고양이를 꼭 안아 들었어요.' },
     { panel: 'home', who: 'haru', text: '이제 넌 콩이야. 우리 집 고양이.' },
     { panel: 'home', who: 'narr', text: '콩이는 태어나서 처음으로 따뜻한 밤을 보냈어요.' },
+    { panel: 'homeBike', who: 'haru', text: '빨간 자전거 생기면, 바구니에 너 태우고 달릴 거야!' },
     { panel: 'baby', who: 'narr', text: '봄이 되자 하루에게 아기 동생이 생겼어요.' },
     { panel: 'baby', who: 'narr', text: '그런데 아기는 콩이 곁에만 오면 콜록콜록 기침을 했어요.' },
     { panel: 'baby', who: 'kongi', text: '(…나 때문이구나.)' },
     { panel: 'leave', who: 'narr', text: '어느 밤, 콩이는 아무도 모르게 문을 나섰어요.' },
     { panel: 'leave', who: 'kongi', text: '(미안해, 하루야. 들키면 넌 또 나를 데려가려 할 거야.)' },
     { panel: 'cart', who: 'narr', text: '다시 겨울. 콩이는 골목 붕어빵 리어카에서 일하게 되었어요.' },
-    { panel: 'cart', who: 'kongi', text: '(하루가 갖고 싶어 하던 빨간 자전거… 내가 번 돈으로 꼭 사 줄 거야.)' },
-    { panel: 'cart', who: 'kongi', text: '(대신, 절대 들키지 않게.)' },
+    { panel: 'cart', who: 'kongi', text: '(하루 생일까지 20일. 빨간 자전거… 내가 번 돈으로 꼭 사 줄 거야.)' },
+    { panel: 'calendar', who: 'narr', text: '콩이는 리어카 옆 달력, 하루 생일에 빨간 동그라미를 쳤어요.' },
+    { panel: 'calendar', who: 'kongi', text: '(대신, 절대 들키지 않게.)' },
   ];
 
   // 고용 장면: 가게 장면 그대로 (stage: 이 장면에서만 쓰는 자리·손님)
@@ -526,7 +545,8 @@
   // ── 20일 이야기 (2026-12-09): 하루에 새 장면 하나. 하루 방문과 뒷이야기를 번갈아, 20일째가 「생일 소원」 → 빨간 자전거
   // n번째 칸 = n일째에 열려요 (첫날이 1일째, 날은 한국 새벽 DAY_START_H시에 바뀜). 못 들어온 날 것은 밀려 있다가 들어오면 이어서 봐요
   D.DAY_START_H = 5;
-  D.SCHEDULE = ['v1', 'side:kongi', 'v2', 'side:cheese', 'v3', 'side:mochi', 'v4', 'side:grandma', 'v5', 'side:nabi', 'v6', 'side:danchu', 'v7', 'side:painter', 'v8', 'side:latte', 'v9', 'side:snowman', 'side:kkamang', 'v10'];
+  D.SCHEDULE = ['v1', 'side:kongi', 'v2', 'side:cheese', 'v3', 'side:mochi', 'v4', 'side:grandma', 'v5', 'side:nabi', 'v6', 'side:danchu', 'v7', 'side:painter', 'v8', 'side:latte', 'v9', 'side:snowman', 'side:kkamang', 'v10', 'side:after'];
+  // 21일째 'side:after'는 생일에 자전거를 못 맞춘 사람만 봐요 (late: true)
   D.VISITS = [
     {
       id: 'v1', title: '빨간 모자', wait: 60, req: { hired: 'cheese' }, order: { menu: 'pat', n: 2 },
@@ -537,7 +557,8 @@
         { who: 'haru', text: '와, 고양이들이 붕어빵을 구워!' },
         { who: 'cheese', text: '어서 와, 꼬마 손님. 뭐 줄까?' },
         { who: 'haru', text: '팥 붕어빵 두 개요! 하나는 동생 거예요.' },
-        { who: 'kongi', text: '(동생… 이제 괜찮아졌을까.)' },
+        { who: 'haru', text: '곧 제 생일인데, 빨간 자전거는 올해 안 된대요. 동생 병원비가 많이 들었대요.' },
+        { who: 'kongi', text: '(동생이 아팠구나… 자전거는 내가 사 줄게. 꼭.)' },
         { who: 'narr', text: '하루는 붕어빵 봉투를 품에 안고 골목으로 뛰어갔어요.' },
       ],
       after: 'tipCounter',
@@ -609,14 +630,15 @@
       hint: '작은 가게로 넓히면 하루가 다시 와요.',
       lines: [
         { who: 'haru', text: '오늘 자전거 가게 앞을 지나왔어요. 빨간 자전거가 아직 있었어요.' },
-        { who: 'haru', text: '생일 선물로 갖고 싶었는데, 엄마가 올해는 어렵대요. 동생 병원비가 많이 들었대요.' },
-        { who: 'kongi', text: '(그거, 내가 사 줄 거야. 꼭.)', act: 'peek' },
+        { who: 'haru', text: '유리창에 코를 대고 한참 봤어요. 이제 생일까지 일주일이에요.' },
+        { who: 'kongi', text: '(일주일… 조금만 기다려, 하루야.)', act: 'peek' },
         { who: 'narr', text: '그날부터 콩이는 손님 한 명 한 명에게 더 힘을 냈어요. (콩이가 받은 손님이 값을 10% 더 내요)' },
       ],
+      letter: 'l4',
     },
     {
-      id: 'v8', title: '함박눈', wait: 120, req: { parts: 3 },
-      hint: '자전거 부품 3개(바구니까지). 그리고 하룻밤 자고 나면 함박눈이 와요.',
+      id: 'v8', title: '함박눈', wait: 120, // 부품 조건은 뺐어요 (2026-12-10: 생일 마감. 이야기는 날짜대로, 자전거는 따라잡기)
+      hint: '하룻밤 자고 나면 함박눈이 와요.',
       lines: [
         { who: 'narr', text: '함박눈이 내리는 날, 하루가 리어카 옆에 쪼그려 앉아 있었어요.' },
         { who: 'haru', text: '집에 들어가기 싫어요. 아기가 울면 엄마가 바빠서…' },
@@ -638,15 +660,23 @@
       ],
     },
     {
-      id: 'v10', title: '생일 소원', wait: 120, req: { parts: 4, cats: 5 },
-      hint: '자전거 부품 4개(벨까지) + 고양이 다섯 마리가 모이면 하루가 생일 이야기를 해요.',
+      id: 'v10', title: '생일 소원', wait: 120, // 생일은 무슨 일이 있어도 20일째 (2026-12-10). 자전거가 다 됐으면 그날 엔딩, 아니면 「늦은 생일 선물」
+      hint: '하루 생일이에요.',
       lines: [
-        { who: 'haru', text: '다음 주가 내 생일이에요!' },
+        { who: 'haru', text: '오늘 내 생일이에요!' },
         { who: 'haru', text: '소원은… 콩이가 돌아오는 거. 자전거는 그다음이에요.' },
         { who: 'kongi', text: '(…)', act: 'peek' },
-        { who: 'narr', text: '콩이는 그날 밤, 반쯤 조립된 자전거를 오래오래 쳐다봤어요.' },
       ],
-      letter: 'l4',
+      // 자전거가 다 됐으면 (그날 밤 엔딩으로)
+      ready: [
+        { who: 'narr', text: '그날 밤, 콩이는 리어카 뒤에 덮어 둔 천을 걷었어요. 빨간 자전거가 반짝였어요.' },
+      ],
+      // 아직이면: 늦은 생일 선물 (하루 친구들이 붕어빵을 사러 와요 = G.lateMul)
+      late: [
+        { who: 'narr', text: '콩이는 그날 밤, 천 밑의 덜 된 자전거를 오래오래 쳐다봤어요.' },
+        { who: 'kongi', text: '(못 맞췄어… 미안해, 하루야. 조금만 더 기다려 줘.)' },
+        { who: 'cheese', text: '늦은 선물이 더 기억에 남는대. 마저 만들자.' },
+      ],
     },
   ];
   // 콩이 일기: 가게를 비웠다 돌아오면 창 맨 위에 한 줄. [본 하루 방문 수]번째 줄 묶음에서 날마다 하나씩 (2026-12-09)
@@ -661,7 +691,7 @@
     ['빨간 자전거. 바퀴부터 하나씩. 내가 사 줄 거다.', '손님 한 명, 붕어빵 하나. 그게 다 자전거가 된다.'],
     ['하루가 여기가 집 같대. 나도 그래.', '함박눈이 왔다. 치즈가 준 붕어빵은 원래 치즈 몫이었다.'],
     ['하루 옆에서 손을 녹였다. 따뜻했다. 난로보다 하루가.', '모찌가 난로 앞에서 코를 골았다. 하루가 따라 웃었다.'],
-    ['하루의 소원은 내가 돌아오는 거래. 자전거를 보다가 잠들었다.', '벨만 남았다. 아니, 페인트도. 조금만 더.'],
+    ['생일에 못 맞췄다. 하루는 웃었다. 그래서 더 미안했다.', '하루 친구들이 우르르 왔다. 하루가 우리 가게 자랑을 했대.', '하루의 소원은 내가 돌아오는 거래. 자전거를 보다가 잠들었다.'],
   ];
   D.DIARY_END = ['하루가 자전거를 타고 골목을 돌았다. 벨 소리가 아직 귀에 남아 있다.', '하루가 오늘도 붕어빵을 사 갔다. 이제는 숨지 않는다. 가끔만.'];
   // 하루를 직접 맞이하기: 하루가 골목 끝에 보이면 콩이가 어떻게 할지 골라요. 실패는 없어요
@@ -689,6 +719,13 @@
   D.CALL_HARU = { sec: 3600, perVisit: 3 }; // 광고 보고 하루 빨리 부르기: 한 번에 1시간, 방문마다 3번까지
 
   // 자전거 부품을 다 모아 선물하면: 1장 끝
+  // 늦었으면 앞 두 줄을 이걸로 (2026-12-10 생일 마감)
+  D.FINALE_LATE = [
+    { panel: 'door', who: 'narr', text: '생일이 지나고 며칠 뒤, 늦은 밤. 콩이는 빨간 자전거를 끌고 하루네 집 앞에 섰어요.' },
+    { panel: 'door', who: 'kongi', text: '(늦었지만… 생일 축하해, 하루야.)' },
+  ];
+  // 생일날 맞췄으면 끝에 한 장면 더
+  D.FINALE_ONTIME = { panel: 'hug', who: 'narr', text: '그날 밤, 하루는 생일 케이크 촛불을 끄면서 소원을 하나 더 빌었대요.' };
   D.FINALE = [
     { panel: 'door', who: 'narr', text: '늦은 밤, 콩이는 빨간 자전거를 끌고 하루네 집 앞에 섰어요.' },
     { panel: 'door', who: 'kongi', text: '(생일 축하해, 하루야.)' },
@@ -729,7 +766,7 @@
     l1: { from: '하루', title: '고양이 가게에게', body: '안녕하세요. 저는 하루예요.\n오늘 슈크림 붕어빵 정말 맛있었어요.\n동생이 반 먹고 제가 반 먹었어요.\n매일 갈게요!' },
     l2: { from: '하루', title: '목소리', body: '오늘 주문 받아 준 고양이 목소리가\n우리 콩이 목소리랑 비슷했어요.\n콩이는 말을 못 했는데…\n그냥 그런 느낌이 들었어요.' },
     l3: { from: '하루', title: '치즈에게', body: '치즈야, 공짜 붕어빵 고마워.\n다음엔 내가 용돈 모아서 살게.\n회색 고양이한테도 안부 전해 줘.\n걔는 왜 맨날 숨어?' },
-    l4: { from: '하루', title: '생일 초대장', body: '다음 주 토요일이 내 생일이에요.\n고양이 가게 친구들 다 초대할게요.\n회색 고양이도 꼭 와.\n숨으면 안 돼!' },
+    l4: { from: '하루', title: '생일 초대장', body: '일주일 뒤가 내 생일이에요.\n고양이 가게 친구들 다 초대할게요.\n회색 고양이도 꼭 와.\n숨으면 안 돼!' },
     l5: { from: '하루', title: '콩이에게', body: '콩아, 자전거 고마워.\n근데 자전거보다 네가 더 좋아.\n매일 갈게. 약속했잖아.\n- 하루가' },
     grandma: { from: '할머니 손님', title: '손주 이야기', body: '고양이 양반들, 늘 고마워요.\n우리 손주가 여기 붕어빵만 찾아요.\n추운데 감기 조심하구려.' },
     mania: { from: '붕어빵 마니아', title: '순위 발표', body: '전국 붕어빵 순위를 다시 매겼습니다.\n이 골목 고양이 붕어빵, 1등입니다.\n축하드립니다. 내일 또 오겠습니다.' },
@@ -961,14 +998,14 @@
     { id: 'nyang_m', name: '냥 보따리', price: '3,900원', type: 'consumable', pack: 1, about: '가게 10시간치 냥이 바로 들어와요.', badge: '덤 +50%' },
     { id: 'nyang_l', name: '냥 금고', price: '9,900원', type: 'consumable', pack: 1, about: '가게 36시간치 냥이 바로 들어와요.', badge: '덤 +120%' },
     { id: 'lucky', name: '행운의 복고양이', price: '9,900원', type: 'once', about: '주문대 위에서 손을 흔들며 손님을 불러요. 번 돈이 언제나 2배예요. 가게를 비운 동안에도요.' },
-    { id: 'remove_ads', name: '광고 없이 보상 받기', price: '3,900원', type: 'once', about: '"광고 보고 받기" 버튼을 누르면 광고 없이 바로 보상을 받아요.', badge: '인기' },
+    { id: 'remove_ads', name: '광고 없이 보상 받기', price: '3,900원', type: 'once', about: '"광고 보고 받기" 버튼을 누르면 광고 없이 바로 보상을 받아요. 돌아올 때마다 번 돈 2배도 바로. 하루 생일에 넉넉히 맞출 수 있어요.', badge: '인기' },
     { id: 'supporter', name: '단골 응원 팩', price: '6,900원', type: 'once', about: '광고 없이 보상 받기 + 콩이 빨간 목도리 + 금빛 간판 + 가게를 비워도 12시간까지 장사해요(원래 8시간).', badge: '제일 이득' },
     { id: 'outfit_kongi', name: '콩이 빨간 목도리', price: '1,900원', type: 'once', cosmetic: 'scarf', about: '하루가 좋아하던 색이에요.' },
     { id: 'outfit_mochi', name: '모찌 베레모', price: '1,900원', type: 'once', cosmetic: 'beret', about: '어쩐지 그림을 잘 그릴 것 같은 모자.' },
     { id: 'outfit_cheese', name: '치즈 요리사 모자', price: '1,900원', type: 'once', cosmetic: 'chefhat', about: '수첩 속 비법을 찾을 때까지 벗지 않을 거래요.' },
     { id: 'theme_xmas', name: '크리스마스 리어카', price: '2,900원', type: 'once', cosmetic: 'xmas', about: '트리와 반짝이 전구, 산타 모자 쓴 간판.' },
     { id: 'theme_starry', name: '별빛 리어카', price: '2,900원', type: 'once', cosmetic: 'starry', about: '별 무늬 천막과 은하수 밤하늘.' },
-    { id: 'tip', name: '만든 사람에게 붕어빵 사 주기', price: '1,200원', type: 'consumable', about: '혼자 만드는 사람에게 힘이 돼요. 고마움을 담은 편지가 와요.' },
+    // 'tip'(만든 사람에게 붕어빵 사 주기)은 2026-12-10에 뺐어요: 효과 없는 결제는 환불·별점 위험. 예전에 산 사람의 편지(dev)는 그대로
   ];
 
   // ── 광고 보상 ─────────────────────────

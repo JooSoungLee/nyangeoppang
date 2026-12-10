@@ -191,6 +191,45 @@
   function catAt(x, id, eyes, px, py, clipH) {
     A.putPart(x, A.cat(id, eyes), 0, 0, 32, clipH || 30, px, py);
   }
+  // ── 하루 생일 달력 (2026-12-10): 20칸 = 1장 20일. 지난 날은 X, 오늘은 노랑, 마지막 칸(생일)에 빨간 동그라미 ──
+  // o: { done: X 친 날 수, today: 오늘 칸(-1 = 없음), ring: 동그라미 그린 정도 0~1, newX: done번째 칸에 막 치는 X 0~1, late: 생일이 지났어요 }
+  A.calendar = function (x, px, py, w, h, o) {
+    const q = (v) => Math.round(v * 4) / 4;
+    const f = (x0, y0, w0, h0, c) => { x.fillStyle = c; x.fillRect(q(x0), q(y0), Math.max(0.25, q(w0)), Math.max(0.25, q(h0))); };
+    const hb = h * 0.2, pad = w * 0.07, cw = (w - pad * 2) / 5, ch = (h - hb - pad * 2) / 4;
+    f(px + 0.5, py + 0.5, w, h, 'rgba(0,0,0,.28)');
+    f(px, py, w, h, '#f6efe0'); f(px + w - 0.5, py, 0.5, h, '#ddd2bd'); f(px, py + h - 0.5, w, 0.5, '#ddd2bd');
+    f(px, py, w, hb, '#d9403a'); f(px, py + hb - 0.25, w, 0.25, '#a83a3a');
+    for (const r of [0.28, 0.72]) f(px + w * r - 0.25, py - 0.75, 0.75, 1.5, '#3a2a2a');
+    const line = (x0, y0, x1, y1, lw, c) => { x.strokeStyle = c; x.lineWidth = lw; x.lineCap = 'round'; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+    const lw = Math.max(0.35, cw * 0.16);
+    for (let i = 0; i < 20; i++) {
+      const cx = px + pad + (i % 5) * cw, cy = py + hb + pad + Math.floor(i / 5) * ch;
+      if (i === o.today) f(cx + cw * 0.06, cy + ch * 0.06, cw * 0.88, ch * 0.88, '#ffe08a');
+      f(cx + cw * 0.2, cy + ch * 0.78, cw * 0.6, Math.max(0.25, ch * 0.08), '#d8cdb8');
+      const xp = i < o.done ? 1 : i === o.done ? o.newX || 0 : 0;
+      if (xp > 0) {
+        const a = Math.min(1, xp * 2), b = Math.max(0, xp * 2 - 1);
+        line(cx + cw * 0.22, cy + ch * 0.22, cx + cw * (0.22 + 0.56 * a), cy + ch * (0.22 + 0.56 * a), lw, '#c0392b');
+        if (b > 0) line(cx + cw * 0.78, cy + ch * 0.22, cx + cw * (0.78 - 0.56 * b), cy + ch * (0.22 + 0.56 * b), lw, '#c0392b');
+      }
+      if (i === 19 && o.ring > 0) {
+        x.strokeStyle = o.late ? '#b06a6a' : '#e0302a'; x.lineWidth = lw * 1.1; x.beginPath();
+        x.arc(cx + cw / 2, cy + ch / 2, Math.min(cw, ch) * 0.62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, o.ring)); x.stroke();
+        f(cx + cw * 0.38, cy + ch * 0.36, cw * 0.24, ch * 0.24, '#f19aa8'); // 작은 하트 대신 분홍 점
+      }
+    }
+  };
+  // 프롤로그 끝: 콩이가 리어카 옆 달력 생일 칸에 빨간 동그라미 (가게 벽 달력과 같은 그림)
+  P.calendar = (x, t, k) => {
+    bricks(x, 0, 150, '#4a3438', '#3a282c');
+    x.fillStyle = 'rgba(255,196,120,.08)'; x.fillRect(0, 0, W, H);
+    R(x, 79, 14, 2, 4, '#8a8296'); // 못
+    A.calendar(x, 40, 18, 80, 92, { done: 0, today: 0, ring: k === 0 ? Math.min(1, t * 0.8) : 1 });
+    // 콩이가 앞발로 (아래에서 빼꼼)
+    catAt(x, 'kongi', k === 0 ? 'open' : 'blink', 104, 112, 30);
+    snow(x, t, 14, 0.35);
+  };
   P.rain = (x, t, k) => {
     nightSky(x, 0, 40);
     bricks(x, 30, 120, '#2e2633', '#241e29');
@@ -237,11 +276,19 @@
     A.putPart(x, A.cat('kongi', k === 0 ? 'happy' : 'blink'), 0, 6, 32, 20, 64, 88, 32, 20);
     if (Math.floor(t * 2) % 2 === 0) heart(x, 99, 74 - ((t * 6) % 10));
     snowIn(x, t, 21, 23, 38, 34);
+    if (k === 'bike') {
+      // 하루의 소원: 머리 위 생각 풍선에 빨간 자전거 (바구니에 콩이)
+      for (const [cx, cy, r] of [[92, 58, 1.5], [97, 50, 2.5]]) ell(x, cx, cy, r, r, '#f6efe0');
+      ell(x, 122, 30, 26, 15, '#f6efe0');
+      A.put(x, A.bikeBuild(5), 106, 22);
+      A.putPart(x, A.cat('kongi', 'happy'), 6, 2, 20, 12, 125, 16, 10, 6);
+    }
   };
   function snowIn(x, t, rx, ry, rw, rh) {
     for (let i = 0; i < 12; i++) { const y = ry + ((i * 11 + t * 8) % rh); const px = rx + ((i * 17) % rw); R(x, px, y, 1, 1, '#e9eef5'); }
   }
   const heart = (x, px, py) => A.heart(x, px, py); // 하트 그림은 art-hd.js
+  P.homeBike = (x, t) => P.home(x, t, 'bike'); // 프롤로그 "빨간 자전거 생기면…"
   P.baby = (x, t, k) => {
     R(x, 0, 0, W, H, '#c9b8a8'); for (let px = 0; px < W; px += 10) R(x, px, 0, 1, 110, '#bba897');
     R(x, 0, 110, W, 40, '#9a7a5a'); R(x, 0, 110, W, 2, '#7a5a3a');

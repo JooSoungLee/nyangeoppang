@@ -38,6 +38,9 @@
       outfit: cos ? cos.name.replace(/^(콩이|모찌|치즈) /, '') : null,
       tier: look.tier, tierName: look.name, tierShort: look.name.split(' ')[0],
       combo: (rt && rt.combo && rt.combo.n) || 0, jack: !!(rt && NG.G.jackpotOn(rt)),
+      // 하루 생일까지 남은 날 (1장 중에만, 아니면 null)과 다음 부품
+      left: s.story && s.story.prologue && !s.story.chapterDone ? NG.G.daysLeft(s) : null,
+      part: NG.G.nextPart(s) ? NG.G.nextPart(s).name : null,
     };
   };
 
@@ -198,11 +201,28 @@
     danchu: { cheese: ['치즈, 그거 내려놔', '치즈 또 먹었지'], _: ['{n}, 줄 맞춰', '{n} 자리 정돈 좋아'] },
     _: { _: ['{n}{이} 열심이네', '{n} 오늘 컨디션 좋대'] },
   };
+  // 하루 생일이 다가오면 (2026-12-10): 사흘 남았을 때부터 자주, 그 전엔 콩이만 가끔
+  const BDAY = {
+    near: { kongi: ['생일까지 {d}일', '{p}만 더…', '시간이 모자라', '오늘 많이 팔아야 해', '하루 생일 곧이야'], cheese: ['D-{d}! 많이 팔자', '생일 선물 대작전', '{p}만 사면 돼!'], mochi: ['생일… 안 졸게', '자전거… 힘낼게'], _: ['생일까지 {d}일!', '자전거 모으자!', '{p}까지 조금만!'] },
+    today: { kongi: ['오늘이 생일이야', '하루야 축하해', '오늘 안에 꼭'], cheese: ['오늘이 그날이야!', '케이크는 내가 먹을게'], _: ['생일 축하해 하루!', '오늘이 생일이래!'] },
+    late: { kongi: ['늦었지만 꼭', '하루가 기다려 줘', '{p}만 더…'], cheese: ['늦은 선물 작전!', '하루 친구들 또 왔어'], _: ['조금만 더!', '하루 친구들 최고!'] },
+  };
+  function bday(cat, ctx) {
+    const d = ctx.left;
+    if (d === null || d === undefined) return null;
+    const near = d >= 0 && d <= 3, far = d > 3;
+    if (far ? !(cat === 'kongi' && chance(0.12)) : !chance(0.45)) return null;
+    const set = far ? { kongi: ['생일까지 {d}일', '자전거… 꼭 사 줄 거야'] } : d === 0 ? BDAY.today : d < 0 ? BDAY.late : BDAY.near;
+    const list = set[cat] || set._ || set.kongi;
+    const line = pick(list).replace('{d}', String(Math.max(0, d))).replace('{p}', ctx.part || '페인트');
+    return ctx.part || !line.includes('만') ? line : null;
+  }
   T.idle = function (cat, s, rt) {
     const ctx = T.ctx(s, rt, cat);
     return fresh(cat, () => {
       const r = Math.random();
-      let core;
+      let core = bday(cat, ctx);
+      if (core) { if (cat === 'mochi' || (cat === 'kongi' && ctx.cv < 6)) return `(${core}…)`; return endV(cat, ctx, core); }
       const muse = MUSE[cat] ? (cat === 'kongi' ? MUSE.kongi[ctx.cv >= 6 ? 'brave' : 'shy'] : MUSE[cat]) : MUSE.cheese;
       if (r < 0.2) core = pick(TOD[ctx.tod]);
       else if (r < 0.3 && ctx.snow) core = pick(SNOW);

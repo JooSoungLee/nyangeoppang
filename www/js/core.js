@@ -126,6 +126,7 @@
     priceMul *= 1 + G.decorFx(s, 'price');
     if (s.courage.stage >= 3) priceMul *= 1.05;
     if (s.iap.lucky) priceMul *= D.LUCKY_MUL; // 행운의 복고양이 (상점)
+    priceMul *= G.lateMul(s); // 생일이 지나도 자전거가 안 됐으면: 하루 친구들이 사 가요 (날마다 더)
     const menus = D.MENUS.filter((m) => s.menus.includes(m.id));
     let wSum = 0, pSum = 0;
     menus.forEach((m, i) => { wSum += i + 1; pSum += m.price * (i + 1); });
@@ -540,6 +541,13 @@
   G.storyDay = (s) => G.dayNum(NG.now()) - (s.story.startDay || 0) + 1; // 첫날이 1일째
   G.dayOf = (key) => D.SCHEDULE.indexOf(key) + 1; // 그 장면이 열리는 날 (없으면 0 = 언제나)
   G.dayOpensAt = (s, key) => G.dayStartAt((s.story.startDay || 0) + Math.max(1, G.dayOf(key)) - 1);
+  // ── 하루 생일 마감 (2026-12-10): 생일 = 「생일 소원」이 열리는 날 (20일째) ──
+  G.birthdayDay = () => G.dayOf('v10');
+  G.daysLeft = (s) => G.birthdayDay() - G.storyDay(s); // 0 = 오늘이 생일, 음수 = 지났어요
+  // 생일 장면을 봤는데 자전거가 아직이면 「늦은 생일 선물」을 기다리는 중
+  G.lateGift = (s) => !s.story.chapterDone && G.visitDone(s, 'v10');
+  // 늦은 날마다 하루 친구들이 붕어빵을 더 사 가요 (생일날 ×2 → 하루마다 +1, 최대 ×4). 며칠씩 돈만 모으지 않게
+  G.lateMul = (s) => (G.lateGift(s) ? 1 + D.LATE_HELP.step * Math.min(D.LATE_HELP.max, 1 + Math.max(0, -G.daysLeft(s))) : 1);
   // ── 하루의 방문 ─────────────────────────────
   G.reqMet = function (s, req) {
     if (!req) return true;
@@ -687,6 +695,7 @@
   G.canBuyBike = (s) => !s.story.bikeBought && s.bike >= D.BIKE_PARTS.length && s.story.visit >= D.VISITS.length;
   G.buyBike = function (s) {
     s.story.bikeBought = true; s.story.chapterDone = true; s.story.haruDailyAt = NG.now();
+    s.story.late = G.daysLeft(s) < 0; // 생일(20일째)이 지났으면 「늦은 생일 선물」
     s.letters.l5 = { at: NG.now(), read: false };
     if (s.secrets.mochi === 2) s.secrets.mochi = 3;
   };
@@ -811,12 +820,13 @@
     n = norm + sp;
     if (!n) { ev(rt, 'trayFull', { i }); return 0; }
     s.tray += norm; s.traySp = (s.traySp || 0) + sp;
+    const ripe = m.p >= 0.92; // 다 익어 반짝이던 틀 (효과만 달라요, 값은 같아요)
     m.p = 0; m.flash = 0.18; s.stats.taps++;
     // 번개 앞발부터는 번개가 옆 틀로 튀어 같이 구워져요
     if (D.upLook('paw', s.lv.paw).tier >= 3) { const z = G.comboOn(s, 'electric') ? 0.3 : 0.12; rt.molds.forEach((o) => { if (o !== m && o.p < 1) o.p = Math.min(1, o.p + z); }); }
     const tier = G.specialTier(s);
     if (tier > (s.specSeen || 0)) s.specSeen = tier; // 예전 저장 (특제가 생기기 전에 앞발 힘을 올린 사람)
-    ev(rt, 'tapBake', { i, n, sp });
+    ev(rt, 'tapBake', { i, n, sp, ripe });
     return n;
   };
   G.tapMold = G.tapBake; // 예전 이름 (도구들)
@@ -865,7 +875,7 @@
     if (c.got < c.want) {
       if (ctr.phase === 'order') ctr.t = Math.max(ctr.t, 0.5); // 누르는 동안엔 고양이가 혼자 다 담아 버리지 않게
       ctr.shy = false;
-      ev(rt, 'tapServe', { x: c.x, n: 1, part: true, lane: c.lane || 0, quick, sp: gaveSp, combo: cb.n, got: c.got, want: c.want }); return { ok: true, money: 0 };
+      ev(rt, 'tapServe', { id: c.id, x: c.x, n: 1, part: true, lane: c.lane || 0, quick, sp: gaveSp, combo: cb.n, got: c.got, want: c.want }); return { ok: true, money: 0 };
     }
     c.manual = true;
     let money = pay(s, rt, c, G.derived(s));
@@ -878,7 +888,7 @@
     // 텀은 간판(손님 오는 간격)에 맞춰요. 줄은 가게가 받을 수 있는 길이까지만 (처음 작은 가게에서 손님이 끝없이 몰리지 않게)
     const d1 = G.derived(s), k = c.lane || 0, qmax = Math.min(G.laneCap(s, k), G.flow(s, d1).queueMax + 1);
     if (queueList(rt, k).filter((q) => !q.haru).length + (rt.rushQ || []).filter((q) => q.lane === k).length < qmax) (rt.rushQ = rt.rushQ || []).push({ t: rt.t + Math.max(D.TAP.rushDelay, d1.custInterval * D.TAP.rushK), lane: k });
-    ev(rt, 'tapServe', { x: c.x, n: 1, money, lane: k, quick, sp: gaveSp, combo: cb.n, done: true });
+    ev(rt, 'tapServe', { id: c.id, x: c.x, n: 1, money, lane: k, quick, sp: gaveSp, combo: cb.n, done: true });
     return { ok: true, money };
   };
   // 요구 말풍선 누르기: 뜬 지 0.8초가 지나야 돼요 (연타하다 모르고 눌리지 않게)
@@ -907,7 +917,7 @@
     return { heart };
   };
   // 뒷이야기: 그 고양이를 고용했거나 그 손님을 만났고, 그날(D.SCHEDULE)이 되면 "오늘의 이야기"로 와요 (돈 안 들어요)
-  G.sideMet = (s, x) => (x.need.cat ? G.hired(s, x.need.cat) : (s.dex[x.need.cust] || 0) > 0);
+  G.sideMet = (s, x) => (!x.late || G.lateGift(s)) && (x.need.cat ? G.hired(s, x.need.cat) : (s.dex[x.need.cust] || 0) > 0);
   G.sideOpen = (s, id) => (s.sides || []).includes(id);
   G.sideDayOk = (s, id) => G.storyDay(s) >= G.dayOf('side:' + id);
   G.sideReady = (s, x) => !G.sideOpen(s, x.id) && G.sideMet(s, x) && G.sideDayOk(s, x.id);
@@ -948,7 +958,9 @@
   // ── 용기 도전 (2026-12-09) ─────────────────
   // 가끔 콩이가 "해 볼래…!" (ask) → 콩이를 누르면 4초 동안 도전 (go) → 우다다 응원으로 칸을 채우면 하트 한 칸 + 손님이 큰돈
   G.chalOn = (rt) => !!rt.chal;
-  G.chalCan = (s) => { if (!s.story.prologue || !Object.values(s.pos).includes('kongi') || s.story.kongiTalk) return false; const pg = G.courageProg(s); return !!pg && pg.gate !== 'crisis'; }; // 하루를 기다리는 동안에도 도전은 돼요 (큰돈)
+  // 오늘 남은 도전 횟수 (날은 새벽 5시에 바뀌어요)
+  G.chalLeft = (s) => Math.max(0, D.CHAL.perDay - (s.courage.chalDay === G.storyDay(s) ? s.courage.chalN || 0 : 0));
+  G.chalCan = (s) => { if (!s.story.prologue || !Object.values(s.pos).includes('kongi') || s.story.kongiTalk || !G.chalLeft(s)) return false; const pg = G.courageProg(s); return !!pg && pg.gate !== 'crisis'; }; // 하루를 기다리는 동안에도 도전은 돼요 (큰돈)
   function stepChal(s, rt, dt) {
     const ch = rt.chal;
     if (!ch) {

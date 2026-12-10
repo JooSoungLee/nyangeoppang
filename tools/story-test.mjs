@@ -94,6 +94,49 @@ await ev('document.querySelector(\'[data-bt="letters"]\').click(); 1'); await sl
 await ev('document.querySelector(\'[data-letter="l5"]\').click(); 1'); await sleep(400); await b.shot('after-04-letter.png');
 await ev('NG.UI.closeAll(); document.querySelector(\'[data-bt]\') ; NG.UI.open("book"); document.querySelector(\'[data-bt="secrets"]\').click(); 1'); await sleep(300); await b.shot('after-05-secrets.png');
 await ev('NG.UI.closeAll(); 1');
+// ── 하루 생일 마감 (2026-12-10): 20일째 「생일 소원」 ──
+async function birthday(tag, bike) {
+  const left = await ev(`(()=>{const s=NG.dev.game.s; Object.assign(s.story,{chapterDone:false,bikeBought:false,late:false,visit:9,seen:NG.DATA.VISITS.slice(0,9).map(v=>v.id),lastVisitAt:0,skipWait:false,startDay:NG.G.dayNum(Date.now())-19}); s.bike=${bike}; s.sides=NG.DATA.SIDE.filter(x=>!x.late).map(x=>x.id); NG.dev.game.rt.customers=NG.dev.game.rt.customers.filter(c=>!c.haru); NG.UI.closeAll(); return NG.G.daysLeft(s)})()`);
+  check(left === 0, `${tag}: 오늘이 하루 생일 (D-${left})`);
+  await b.until('!!NG.G.haruWaiting(NG.dev.game.rt)', 15000).catch(() => {});
+  await sleep(1500);
+  await b.shot(`${tag}-00-cover.png`);
+  check(!!(await ev('!!document.querySelector(\'#goal [data-act="greetHaru"]\')')), `${tag}: 생일날 하루가 와요`);
+  ev('document.querySelector(\'#goal [data-act="greetHaru"]\').click(); 1');
+  await b.until('NG.STORY.playing', 3000).catch(() => {});
+  // 맞이하기 고르기만 직접 고르고, 생일 이야기 첫 줄에서 건너뛰기 단추를 봐요
+  await b.until('!!document.querySelector("#story .st-choices:not(.wait) [data-choice]")', 8000).catch(() => {});
+  await ev('document.querySelector("#story .st-choices:not(.wait) [data-choice]").click(); 1');
+  for (let i = 0; i < 20 && !(await ev('NG.STORY.playing && /생일 소원/.test(document.querySelector("#story .st-title").textContent)')); i++) { await ev('NG.STORY.playing && document.getElementById("story").click(); 1'); await sleep(250); }
+  check(!(await ev('!document.querySelector("#story .st-skip").hidden')), `${tag}: 처음 보는 하루 이야기는 건너뛰기 없음`);
+  await runStory(`${tag}-visit`);
+  await sleep(800);
+}
+await birthday('bday-ontime', 5);
+for (let i = 0; i < 3; i++) { await b.until('NG.STORY.playing', 3000).catch(() => {}); await runStory('bday-ontime-finale' + i); }
+await sleep(500);
+check(!!(await ev('NG.dev.game.s.story.chapterDone')) && !(await ev('NG.dev.game.s.story.late')), '생일날 자전거가 다 됐으면 단추 없이 바로 엔딩 (늦지 않음)');
+await ev('NG.UI.closeAll(); 1');
+await birthday('bday-late', 3);
+check(!(await ev('NG.dev.game.s.story.chapterDone')) && !!(await ev('NG.G.lateGift(NG.dev.game.s)')), '자전거가 아직이면 늦은 생일 선물을 기다려요');
+check((await ev('NG.G.lateMul(NG.dev.game.s)')) === 2, '생일날 하루 친구들: 값 ×2');
+await ev('NG.UI.closeAll(); 1'); await sleep(600);
+await b.shot('bday-late-01-goal.png');
+check(/늦은/.test(await ev('document.querySelector("#goal").textContent')), '목표 카드에 늦은 생일 선물');
+await ev('(()=>{const s=NG.dev.game.s; s.story.startDay--; return 1})()'); await sleep(800);
+check((await ev('(NG.G.todaySide(NG.dev.game.s)||{}).id')) === 'after', '21일째 「생일 다음 날」');
+ev('document.querySelector(\'#goal [data-act="side"]\').click(); 1');
+await b.until('NG.STORY.playing', 3000).catch(() => {});
+await runStory('bday-after');
+await ev('(()=>{const s=NG.dev.game.s; s.bike=5; NG.UI.closeAll(); return 1})()'); await sleep(800);
+ev('document.querySelector(\'#goal [data-act="bike"]\').click(); 1');
+await b.until('NG.STORY.playing', 3000).catch(() => {});
+check((await ev('document.querySelector("#story .st-title").textContent')) === '늦은 생일 선물', '늦으면 엔딩 제목 「늦은 생일 선물」');
+await runStory('bday-late-finale');
+await b.until('NG.STORY.playing', 3000).catch(() => {}); await runStory('bday-late-tease');
+await sleep(500);
+check(!!(await ev('NG.dev.game.s.story.late')), '늦은 생일 선물로 1장 끝');
+await ev('NG.UI.closeAll(); 1');
 check(b.errors.length === 0, '페이지 오류 없음 ' + (b.errors.length ? JSON.stringify(b.errors) : ''));
 console.log(fails ? `실패 ${fails}개` : '모두 통과');
 b.close();

@@ -20,6 +20,12 @@ const fmt = (n) => ctx.NG.fmt(Math.round(n));
 const MAX_DAYS = Number(process.argv[2] || 30);
 // 비교용 (data.js는 그대로): PAINT=빨간 페인트 값, SWAP=1이면 "다음:"에서 페인트를 붕어빵 거리보다 먼저
 if (process.env.PAINT) D.BIKE_PARTS[4].cost = Number(process.env.PAINT);
+// PARTS=바퀴,안장,바구니,벨,페인트 (빈칸은 그대로): 부품 값 시험
+if (process.env.PARTS) process.env.PARTS.split(',').forEach((v, i) => { if (v) D.BIKE_PARTS[i].cost = Number(v); });
+// LATEHELP=step,max: 늦은 생일 선물 도움 시험
+if (process.env.LATEHELP) { const [a, b] = process.env.LATEHELP.split(",").map(Number); D.LATE_HELP.step = a; D.LATE_HELP.max = b; }
+// ROAD=키,키,…: "다음:" 차례 시험
+if (process.env.ROAD) D.ROADMAP.splice(0, D.ROADMAP.length, ...process.env.ROAD.split(','));
 // LATE=k[,g]: 작은 가게 다음부터(2층·단추·바구니…) 값을 k배, 그 뒤로 한 칸마다 g배 더 (값 맞추기 시험)
 if (process.env.LATE) {
   const [k, g = 1] = process.env.LATE.split(',').map(Number);
@@ -73,7 +79,8 @@ function placeKongi(s, rt) {
   if (G.incomePerMin(s) + 1 >= before) G.resetCounters(rt); else s.pos = JSON.parse(save);
 }
 
-function run(P) {
+// AD = 광고 보는 사람: 돌아올 때마다 복귀 창 "2배로 받기"를 눌러요 (비운 동안 번 돈을 한 번 더, ui.js UI.returnCard와 같게)
+function run(P, AD) {
   clock = START + P.sessions[0][0] * 3600000; // 첫 접속에 게임을 처음 깔아요
   const rnd = mulberry(7); // 같은 씨앗
   ctx.Math = Object.assign(Object.create(Math), { random: rnd }); // core 안의 Math.random도 같은 순서로
@@ -83,7 +90,7 @@ function run(P) {
   const ev = []; // 이정표 [실제 경과(시간), 접속 번호, 누적 접속 분, 글]
   const money = { offline: 0, auto: 0, manual: 0, reward: 0 };
   let teIn = 0, rewardTE = 0; // 들어와 있는 동안 totalEarned가 는 양, 그중 보상(목표·요구·하루)
-  let sessions = 0, playMin = 0, taps = 0, cheers = 0;
+  let sessions = 0, playMin = 0, taps = 0, cheers = 0, ads = 0;
   let lastNew = 0, quiet = 0, maxQuiet = 0, quietAt = '';
   const stalls = []; // 새 변화 없는 접속이 2번 이상 이어진 곳
   let lastLeave = clock;
@@ -100,6 +107,7 @@ function run(P) {
         clock = start;
         const before = s.money;
         G.offline(s, away);
+        if (AD) { const got = s.money - before; s.money += got; s.totalEarned += got; ads++; }
         money.offline += s.money - before;
         rt = G.newRuntime(s);
       }
@@ -169,17 +177,21 @@ function run(P) {
     }
   }
   money.auto = teIn - money.manual - rewardTE;
-  return { P, s, ev, money, sessions, playMin, taps, cheers, maxQuiet, quietAt, stalls, done: s.story.chapterDone, hours: T() };
+  return { P, AD, ads, s, ev, money, sessions, playMin, taps, cheers, maxQuiet, quietAt, stalls, done: s.story.chapterDone, hours: T() };
 }
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 const KEY = process.env.ALL ? [/./] : [/치즈 고용/, /모찌 고용/, /자전거 바퀴/, /포장마차/, /떨리는 콩이/, /고비 장면/, /용감한 콩이/, /웃는 콩이/, /v4/, /v5/, /v8/, /자전거 .*\(5\/5\)/, /v10/, /1장 끝/];
-const out = [];
-for (const P of PROFILES) {
-  const r = run(P);
+const out = [], sum = [];
+// 광고를 보는지에 따라 두 번씩 (AD=0: 안 보는 사람만, AD=1: 보는 사람만)
+const ADS = process.env.AD === '0' ? [false] : process.env.AD === '1' ? [true] : [false, true];
+for (const P of PROFILES) for (const AD of ADS) {
+  const r = run(P, AD);
+  const partDay = (n) => { const e = r.ev.find((x) => x.txt.includes(`(${n}/5)`)); return e ? e.when.split(' ')[0] : '-'; };
+  sum.push(`${(P.name + (AD ? '+광고' : '')).padEnd(6)} 부품 ${[1, 2, 3, 4, 5].map(partDay).join(' / ')} · 1장 끝 ${r.done ? r.ev.at(-1).when.split(' ')[0] : '못 끝냄'} · 남은 돈 ${fmt(r.s.money)}`);
   const tot = r.money.offline + r.money.auto + r.money.manual + r.money.reward || 1;
   const pc = (v) => Math.round((v / tot) * 100) + '%';
-  out.push(`\n== ${P.name}: ${P.about} ==`);
+  out.push(`\n== ${P.name}${AD ? ' · 광고 2배 봄' : ' · 광고 안 봄'}: ${P.about} ==`);
   out.push(r.done
     ? `1장 끝: 실제 경과 ${(r.hours / 24).toFixed(1)}일 (${r.ev.at(-1).when}) · 접속 ${r.sessions}번 · 들어와 있던 시간 ${Math.round(r.playMin)}분 · 누른 횟수 ${r.taps}번 · 응원 ${r.cheers}번`
     : `${MAX_DAYS}일 안에 1장을 못 끝냄 · 접속 ${r.sessions}번 · ${Math.round(r.playMin)}분 · 하루 방문 ${r.s.story.visit}/10 · 부품 ${r.s.bike}/5`);
@@ -194,3 +206,4 @@ for (const P of PROFILES) {
   out.push(`끝 상태: ${G.stage(r.s).name} · 고양이 ${r.s.hired.length} · 분당 ${fmt(G.incomePerMin(r.s))} · 가진 돈 ${fmt(r.s.money)}`);
 }
 console.log(out.join('\n'));
+console.log('\n== 요약: 자전거 부품 바퀴 / 안장 / 바구니 / 벨 / 페인트 산 날 ==\n' + sum.join('\n'));

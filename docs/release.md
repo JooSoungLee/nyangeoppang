@@ -70,6 +70,7 @@ $env:ANDROID_HOME = "$env:USERPROFILE\android-dev\sdk"
 ### 3-2. 인앱 상품 (Play Console → 수익 창출 → 제품 → 인앱 상품)
 - 상품을 만들려면 **결제 권한이 들어간 AAB를 한 번 올려야** 해요 (내부 테스트 트랙에 올리면 됨)
 - 아래 ID를 **똑같이** 만들기 (`www/js/data.js` `D.PRODUCTS`와 같아야 함). 이름·설명은 그대로 붙여 넣어도 돼요
+- `tip`(만든 사람에게 붕어빵 사 주기)은 2026-12-10에 뺐어요. 만들지 않기 (효과 없는 결제는 환불·별점 위험)
 
 | 상품 ID | 이름 | 값(안) |
 |---|---|---|
@@ -80,7 +81,6 @@ $env:ANDROID_HOME = "$env:USERPROFILE\android-dev\sdk"
 | `outfit_cheese` | 치즈 요리사 모자 | 1,900원 |
 | `theme_xmas` | 크리스마스 리어카 | 2,900원 |
 | `theme_starry` | 별빛 리어카 | 2,900원 |
-| `tip` | 만든 사람에게 붕어빵 사 주기 | 1,200원 (소비성: 여러 번 살 수 있음) |
 | `starter` | 첫 장사 꾸러미 | 1,900원 (한 번만) |
 | `nyang_s` | 냥 주머니 | 1,200원 (소비성) |
 | `nyang_m` | 냥 보따리 | 3,900원 (소비성) |

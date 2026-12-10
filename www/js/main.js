@@ -81,6 +81,9 @@
     const h = new Date().getHours();
     S.tod = h >= 7 && h < 17 ? 'day' : (h >= 17 && h < 19) || h === 6 ? 'dusk' : 'night';
     G.env.night = S.tod === 'night';
+    // 하루 생일 전날은 하루 종일 노을 (2026-12-10)
+    const s = game.s;
+    if (s && s.story.prologue && !s.story.chapterDone && G.daysLeft(s) === 1 && S.tod === 'day') S.tod = 'dusk';
   }
 
   // ── 시작 ─────────────────────────────
@@ -118,7 +121,7 @@
   }
   async function firstTime() {
     const s = game.s;
-    await ST.play(D.PROLOGUE_SHORT, { title: '프롤로그' }); // 긴 프롤로그는 이야기책에서 다시 보기로
+    await ST.play(D.PROLOGUE_SHORT, { title: '프롤로그', noSkip: true }); // 처음 보는 이야기는 건너뛰기 없음 (빨리 넘기기는 돼요, 2026-12-10) // 긴 프롤로그는 이야기책에서 다시 보기로
     // 첫 장사 날 이야기는 치즈를 고용할 때 나와요
     s.story.prologue = true; s.story.lastVisitAt = NG.now(); s.story.haruDailyAt = NG.now(); s.lastSeen = NG.now();
     G.refreshDaily(s); // 첫날 출석 선물은 달력(빨간 점)에서 직접 받아요. 예전엔 받은 표시만 하고 선물은 안 줬어요
@@ -166,10 +169,12 @@
     let dt = (now - last) / 1000; last = now;
     if (dt > 0.5) dt = 0.016; // 잠깐 멈췄다 온 건 따로 계산해요
     dt = Math.min(dt, 0.1);
-    T += dt;
+    // 히트 스톱 (scene.js S.hitStop): 큰일이 터진 순간 아주 잠깐 장면·게임 시간이 멈칫해요
+    const vdt = S.stopDt ? S.stopDt(dt) : dt;
+    T += vdt;
     const s = game.s, rt = game.rt;
     if (running) {
-      G.step(s, rt, dt);
+      G.step(s, rt, vdt);
       // 하루가 골목 끝에 나타나 기다려요. 창은 안 띄우고, 맞이하기(목표 카드·하루 누르기)를 눌러야 이야기가 시작돼요. 응원이 다 차면 고비 장면
       if (!ST.playing && G.trySpawnHaru(s, rt)) { AU.fx('haru'); UI.toast('하루가 골목 끝에 왔어요! 맞이해 주세요.', 'heart'); UI.dirty = true; }
       handleEvents();
@@ -179,7 +184,7 @@
     } else rt.events.length = 0;
     todT += dt; if (todT > 30) { todT = 0; updateTod(); }
     ST.tick(dt);
-    S.frame(s, rt, T, dt);
+    S.frame(s, rt, T, vdt);
     if (NG.TALK && running) NG.TALK.tick(s, rt);
     UI.tick(dt);
     requestAnimationFrame(frame);
@@ -301,12 +306,14 @@
       // 고개를 내밀었으면 들킬 뻔한 장면부터. 이야기가 끝나면 하루 주문을 직접 골라 건네요
       const ord = G.haruOrder(s, v), mn = D.MENUS.find((m) => m.id === ord.menu).name, KN = ['', '한', '두', '세'];
       const owned = D.MENUS.filter((m) => s.menus.includes(m.id));
+      // 생일 (v10): 하루가 간 뒤 그날 밤. 자전거가 다 됐는지에 따라 (ready / late)
+      const night = v.ready ? (s.bike >= D.BIKE_PARTS.length ? v.ready : v.late) : [];
       const lines = (choice === 'peek' ? H.near : []).concat(v.lines, [
         { who: 'haru', text: `${mn} 붕어빵 ${KN[ord.n]} 개 주세요!`, key: 'menu', choices: owned.map((m) => ({ id: m.id, text: `${m.name} 붕어빵` })) },
-      ]);
+      ], night);
       let served = false;
       await ST.play(lines, {
-        title: `${n}. ${v.title}`,
+        title: `${n}. ${v.title}`, noSkip: true,
         onChoice: (k, id, a) => {
           if (k === 'menu') return [{ who: 'narr', text: '몇 개 건넬까요?', key: 'n', choices: [1, 2, 3].map((q) => ({ id: String(q), text: `${q}개` })) }];
           const ok = a.menu === ord.menu && Number(id) === ord.n;
@@ -323,8 +330,9 @@
       game.save();
       if (v.after === 'tipCounter') counterTip();
       const next = G.nextVisit(s);
+      if (G.canBuyBike(s)) { await game.buyBike(); return; } // 생일날 자전거가 다 됐으면 바로 엔딩
       if (next && next.visit) UI.toast(`다음 이야기 「${next.visit.title}」${next.met ? ` · ${NG.fmtTime((next.readyAt - NG.now()) / 1000)} 뒤` : ''}`, 'book');
-      else if (!s.story.chapterDone) UI.toast('자전거 부품을 다 모으면 하루에게 선물할 수 있어요!', 'bike');
+      else if (!s.story.chapterDone) UI.toast('하루 친구들이 붕어빵을 사러 와요! 자전거를 마저 만들어요', 'bike');
     } else if (nv && nv.daily) {
       const line = D.HARU_DAILY[Math.floor(Math.random() * D.HARU_DAILY.length)];
       await ST.play([{ who: 'haru', text: line }, { who: 'kongi', text: KONGI_REPLY[Math.floor(Math.random() * KONGI_REPLY.length)], act: 'up' }], { title: '하루가 놀러 왔어요' });
@@ -400,7 +408,7 @@
     if (!G.buyPart(s)) return false;
     AU.fx('unlock'); S.big(`자전거 ${p.name}!`, '#f07a6a');
     const n = D.BIKE_PARTS.length;
-    UI.toast(s.bike >= n ? '빨간 자전거 완성! 하루 이야기를 다 보면 선물할 수 있어요' : `자전거 ${p.name}${NG.josa(p.name, '을', '를')} 샀어요 (${s.bike}/${n}) · 리어카 옆에서 조립 중`, 'bike');
+    UI.toast(s.bike >= n ? (G.canBuyBike(s) ? '빨간 자전거 완성! 하루에게 선물하러 가요' : `빨간 자전거 완성! 하루 생일(${UI.dday(s)})에 선물해요`) : `자전거 ${p.name}${NG.josa(p.name, '을', '를')} 샀어요 (${s.bike}/${n}) · 리어카 옆에서 조립 중`, 'bike');
     UI.dirty = true; game.save();
     return true;
   };
@@ -427,11 +435,16 @@
     { panel: 'tease2', who: 'mochi', text: '(…아무한테도 말하면 안 돼.)' },
     { panel: 'tease2', who: 'narr', text: '2장 · 봄 「모찌의 그림」. 준비 중이에요.' },
   ];
+  // 엔딩: 생일날 맞췄으면 한 장면 더, 늦었으면 앞 두 줄이 「늦은 생일 선물」로
+  function finaleLines(s) {
+    const F = D.FINALE;
+    return s.story.late ? D.FINALE_LATE.concat(F.slice(D.FINALE_LATE.length)) : F.slice(0, -1).concat([D.FINALE_ONTIME, F[F.length - 1]]);
+  }
   game.buyBike = async function () {
     const s = game.s;
     if (!G.canBuyBike(s)) return;
     G.buyBike(s); game.save(); AU.fx('unlock');
-    await ST.play(D.FINALE, { music: 'finale', title: '빨간 자전거' });
+    await ST.play(finaleLines(s), { music: 'finale', title: s.story.late ? '늦은 생일 선물' : '빨간 자전거', noSkip: true });
     await ST.play(TEASE2, { title: '다음 이야기' });
     UI.toast('하루에게서 편지가 왔어요!', 'letter');
     UI.dirty = true; game.save();
@@ -453,7 +466,7 @@
     if (id === 'prologue') return ST.play(D.PROLOGUE, { title: '프롤로그' });
     if (id === 'first' || id === 'hire_cheese') return ST.play(D.HIRE_SCENES.cheese, { title: HIRE_TITLE.cheese });
     if (id.startsWith('hire_') && D.HIRE_SCENES[id.slice(5)]) return ST.play(D.HIRE_SCENES[id.slice(5)], { title: HIRE_TITLE[id.slice(5)] });
-    if (id === 'finale') return ST.play(D.FINALE, { music: 'finale', title: '빨간 자전거' });
+    if (id === 'finale') return ST.play(finaleLines(game.s), { music: 'finale', title: game.s.story.late ? '늦은 생일 선물' : '빨간 자전거' });
     const st = D.SHOP_STAGES.find((x) => 'stage_' + x.id === id);
     if (st) return ST.play(stageLines(st), { title: st.name });
     if (id === 'tease2') return ST.play(TEASE2, { title: '다음 이야기' });
@@ -612,6 +625,12 @@
     const noteAt = (t) => (kHour(t) < 9 ? t + (9 - kHour(t)) * 3600000 : t);
     if (nv && nv.met && nv.readyAt > now) list.push({ id: 1, at: noteAt(nv.readyAt), title: '하루가 리어카 앞에 왔어요', body: nv.visit ? `「${nv.visit.title}」 이야기가 기다려요.` : '콩이가 하루를 기다리고 있어요.' });
     list.push({ id: 2, at: now + G.derived(s).offlineMaxH * 3600000, title: '가게가 꽉 찼어요', body: '고양이들이 번 돈을 받으러 와 주세요.' });
+    // 하루 생일이 사흘 안으로 다가오면 다음 날 아침 9시에 (2026-12-10)
+    const dl = G.daysLeft(s) - 1, np = G.nextPart(s);
+    if (!s.story.chapterDone && dl >= 0 && dl <= 3) {
+      const bike = np ? `자전거 ${s.bike}/${D.BIKE_PARTS.length} · 다음: ${np.name}` : '자전거가 다 됐어요! 선물하러 가요';
+      list.push({ id: 3, at: noteAt(G.dayStartAt(G.dayNum(now) + 1)), title: dl ? `하루 생일까지 ${dl}일` : '오늘은 하루 생일이에요!', body: bike });
+    }
     PF.schedule(list);
   }
   function onBack() {
